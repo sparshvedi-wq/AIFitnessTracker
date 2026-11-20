@@ -13,6 +13,8 @@ import { findExercise } from './exercises.js'
 import { exerciseThumb } from './exercise-thumbs.js'
 import { onboardingDemoPlan, OFFER_PRICES, pickedBarriers } from './onboarding-demo.js'
 import { PAYWALL_STEPS } from './onboarding.js'
+import { addDays, fromKey } from './date.js'
+import { BASELINE_MINUTES, BASELINE_NAME, baselineDue, baselineMoves } from './baseline.js'
 
 /** Full-screen story steps, drawn by OnboardingStory.jsx. */
 export const STORY_STEPS = [
@@ -280,10 +282,6 @@ export function fixCards(profile) {
 
 /* ── Act 1 demos, all on the real planner ──────────────────────────── */
 
-const dayKey = (t) => {
-  const d = new Date(t)
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-}
 const withProfile = (state, profile) => ({ ...state, settings: { ...state.settings, training: profile } })
 const detailOf = (m) => (m.reps ? `${m.sets} × ${m.reps}` : `${m.sets} ${m.sets === 1 ? 'set' : 'sets'}`)
 const planMoves = (state, plan) =>
@@ -353,13 +351,14 @@ export function placesDemo(state, profile, { today, now }) {
  * over the next days, and what today's plan trains instead.
  */
 export function recentDemo(state, profile, { today, now }) {
-  const at = now - 18 * 3600000
+  const yesterday = addDays(today, -1)
+  const at = Math.min(now - 18 * 3600000, +fromKey(today) - 1)
   const example = {
     ...withProfile(state, profile),
     workouts: [
       {
         id: 'demo-press',
-        date: dayKey(at),
+        date: yesterday,
         startedAt: at - 1800000,
         endedAt: at,
         unit: 'lb',
@@ -403,7 +402,24 @@ export function energyDemo(state, profile, { today, now, energy = 'normal', sore
   return planMoves(state, onboardingDemoPlan(state, profile, { today, now, energy, sore: sore ? [sore] : [] }))
 }
 
-/** Session 1, as the person will see it. */
+/** The starting-weights session shown before the person commits to it. */
+export function startingSessionPreview(state, profile, { today, now }) {
+  const candidate = withProfile(state, { ...profile, completed: true, baseline: null })
+  if (!baselineDue(candidate, today)) return null
+  const { moves } = baselineMoves(candidate, { today, now })
+  if (!moves.length) return null
+  return {
+    name: BASELINE_NAME,
+    minutes: BASELINE_MINUTES,
+    moves: moves.map(({ exId }) => ({
+      ...moveOf(exId, state.customExercises),
+      muscle: findExercise(exId, state.customExercises)?.muscle,
+      detail: '1 set',
+    })),
+  }
+}
+
+/** The first regular training session, as the person will see it. */
 export function firstSession(state, profile, { today, now }) {
   const plan = onboardingDemoPlan(state, profile, { today, now })
   return { name: plan.name, minutes: plan.estimatedMinutes, moves: planMoves(state, plan) }

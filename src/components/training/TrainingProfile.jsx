@@ -25,7 +25,8 @@ import { INTRO_CTA, INTRO_SLIDES } from './OnboardingIntro.jsx'
 import { reducedMotion } from './story-kit.jsx'
 // After the story styles, so Paper wins where both style the same thing.
 import './onboarding-paper.css'
-import { BASELINE_MINUTES, baselineDue, baselineMoves, preferShortFirstSession } from '../../lib/baseline.js'
+import { BASELINE_MINUTES, preferShortFirstSession } from '../../lib/baseline.js'
+import { startingSessionPreview } from '../../lib/onboarding-story.js'
 import {
   hasStartingProfile,
   initialBaselineMetric,
@@ -196,23 +197,14 @@ export default function TrainingProfile({ onClose }) {
   const fills = ['welcome', 'goal', ...PAYWALL_STEPS].includes(step)
     ? null
     : editingGroup
-      ? [1, 1, 1, 1, 1]
+      ? chapterFills('review', p, true)
       : chapterFills(step, p, Boolean(recap))
   // Someone new starts with the starting-point session (lib/baseline.js)
   // when it is due; the review says so, and lets them skip it.
-  const startingMoves = useMemo(() => {
-    if (step !== 'review') return 0
-    const candidate = {
-      ...state,
-      settings: { ...state.settings, training: { ...p, completed: true, baseline: null } },
-    }
-    if (!baselineDue(candidate, today)) return 0
-    try {
-      return baselineMoves(candidate, { today, now: demoNow }).moves.length
-    } catch {
-      return 0
-    }
-  }, [step, state, p, today, demoNow])
+  const startingSession = useMemo(() => {
+    if (returning || !['review', 'paywall'].includes(step)) return null
+    return startingSessionPreview(state, p, { today, now: demoNow })
+  }, [returning, step, state, p, today, demoNow])
   useEffect(() => {
     heading.current?.focus({ preventScroll: true })
   }, [step, responseFor])
@@ -329,7 +321,6 @@ export default function TrainingProfile({ onClose }) {
         training: {
           ...profile,
           completed: true,
-          eventMode: 'one-off',
           onboardingVersion: ONBOARDING_VERSION,
           onboardingDraft: undefined,
           ...(p.ageGroup === '13-17'
@@ -449,6 +440,7 @@ export default function TrainingProfile({ onClose }) {
     setIntroSlide,
     onBack: back,
     onSubscribe: finish,
+    startingSession: skipStart ? null : startingSession,
   }
   if (step === 'photos')
     return (
@@ -811,9 +803,9 @@ export default function TrainingProfile({ onClose }) {
             {step === 'review' && (
               <>
                 {!returning && (
-                  <FirstSession {...storyProps} startingPoint={startingMoves > 0 && !skipStart} />
+                  <FirstSession {...storyProps} />
                 )}
-                {startingMoves > 0 && !returning && (
+                {startingSession && !returning && (
                   <label className="baseline-preview-option">
                     <input
                       type="checkbox"

@@ -505,8 +505,8 @@ function Proof({ headingRef, profile }) {
 
 /* ── Session 1 ────────────────────────────────────────────────────── */
 
-export function FirstSession({ headingRef, state, profile, name, today, now, startingPoint }) {
-  const session = useMemo(() => firstSession(state, profile, { today, now }), [state, profile, today, now])
+export function FirstSession({ headingRef, state, profile, name, today, now, startingSession }) {
+  const session = useMemo(() => startingSession || firstSession(state, profile, { today, now }), [startingSession, state, profile, today, now])
   const first = name.trim().split(' ')[0]
   // Every area they train, minus any they asked to leave out; today's are lit.
   const trained = new Set(session.moves.map((m) => m.muscle))
@@ -515,7 +515,7 @@ export function FirstSession({ headingRef, state, profile, name, today, now, sta
   return (
     <div className="story story--flush first-session">
       <Title headingRef={headingRef}>
-        {startingPoint || !first ? 'Here’s day 1 of your plan.' : `${first}, here’s day 1 of your plan.`}
+        {startingSession || !first ? 'Here’s day 1 of your plan.' : `${first}, here’s day 1 of your plan.`}
       </Title>
       <Lede>It changes every day. Tally tracks each muscle and trains whatever is due next.</Lede>
       <div className="day-areas story-in" style={delay(0.12)}>

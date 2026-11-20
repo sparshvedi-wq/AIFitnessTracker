@@ -16,6 +16,7 @@ import { ONBOARDING_ART } from '../../lib/onboarding-art.js'
 import PhotoReviewStory, { PhotoReviewLoading } from './PhotoReviewStory.jsx'
 import { photoReviewSlides } from '../../lib/photo-review.js'
 import { shortLabel } from '../../lib/date.js'
+import { chapterFills, onboardingStage } from '../../lib/onboarding.js'
 
 const DEV = import.meta.env.DEV
 const viewName = (angle) => `${angle.charAt(0).toUpperCase()}${angle.slice(1)} view`
@@ -131,6 +132,12 @@ export default function PhotoCheckins({
     onClose()
   }
   const all = PHOTO_ANGLES.every((a) => photos[a])
+  const fills = onboarding ? chapterFills('photos', p).map((fill, i) => {
+    if (i !== onboardingStage('photos').index) return fill
+    return adding
+      ? Math.min(0.75, 0.25 + Object.keys(photos).length * 0.17)
+      : 0.8 + (0.2 * (reviewStep + 1)) / (reviewLast + 1)
+  }) : null
   const simulate = DEV && synthetic && !liveTest
   const allowed = all && (simulate || (consent && (synthetic || p.ageGroup !== '13-17' || guardian)))
   const accept = async (photo) => {
@@ -375,15 +382,7 @@ export default function PhotoCheckins({
           onboarding ? (
             <SetupHeader
               label="Your body"
-              fills={[
-                1,
-                1,
-                1,
-                1,
-                adding
-                  ? Math.min(0.75, 0.25 + Object.keys(photos).length * 0.17)
-                  : 0.8 + (0.2 * (reviewStep + 1)) / (reviewLast + 1),
-              ]}
+              fills={fills}
               onBack={!adding && detail?.review && reviewStep > 0 ? () => setReviewStep(reviewStep - 1) : onBack}
               action={
                 DEV ? (

@@ -2,6 +2,7 @@
 // live demos of the real planner, the commitment and the paywall. Each one is
 // one headline and one visual; the work is shown, not described.
 import './onboarding-story.css'
+import useDialogAccessibility from '../useDialogAccessibility.js'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   Check,
@@ -922,9 +923,9 @@ function PayBack({ onBack }) {
 
 // The first paywall page sells their own plan: session 1 as the planner built
 // it, and three things the trial does with it. No stock hero, no badges.
-function TryFree({ headingRef, state, profile, name, today, now, onNext }) {
+function TryFree({ headingRef, state, profile, name, today, now, onNext, onBack, startingSession }) {
   const first = name.trim().split(' ')[0]
-  const session = useMemo(() => firstSession(state, profile, { today, now }), [state, profile, today, now])
+  const session = useMemo(() => startingSession || firstSession(state, profile, { today, now }), [startingSession, state, profile, today, now])
   const gets = [
     profile.flexibleTime ? 'Every workout fits the time you have' : `Every workout fits ${profile.minutes} minutes`,
     'Your next weight, picked from each set',
@@ -932,6 +933,7 @@ function TryFree({ headingRef, state, profile, name, today, now, onNext }) {
   ]
   return (
     <div className="story story-pay">
+      <PayBack onBack={onBack} />
       <div className="pay-body pay-body--top pay-body--first">
         <p className="pay-eyebrow story-in">
           <TallyMark />
@@ -970,7 +972,7 @@ function TryFree({ headingRef, state, profile, name, today, now, onNext }) {
         <button type="button" className="pay-cta" onClick={onNext}>
           Try for $0
         </button>
-        <p className="pay-fine">No payment now. Cancel anytime.</p>
+        <p className="pay-fine">Preview · No trial starts and nothing is charged.</p>
       </div>
     </div>
   )
@@ -981,7 +983,7 @@ function TrialReminder({ headingRef, onNext, onBack }) {
     <div className="story story-pay">
       <PayBack onBack={onBack} />
       <div className="pay-body pay-body--top">
-        <Title headingRef={headingRef}>No surprises. We’ll remind you.</Title>
+        <Title headingRef={headingRef}>How the trial would work.</Title>
         <div className="pay-timeline">
           <span className="pay-rail" aria-hidden="true"><b /></span>
           {[
@@ -1004,7 +1006,7 @@ function TrialReminder({ headingRef, onNext, onBack }) {
         <button type="button" className="pay-cta" onClick={onNext}>
           Try for $0
         </button>
-        <p className="pay-fine">Cancel before day {TRIAL_DAYS} and pay nothing.</p>
+        <p className="pay-fine">Preview · This timeline schedules no reminder.</p>
       </div>
     </div>
   )
@@ -1087,7 +1089,7 @@ function Plans({ headingRef, name, profile, set, onBack, onSubscribe }) {
         <button type="button" className="pay-cta" onClick={() => open({ plan, trial: freeYear, price: plan === 'year' ? year : OFFER_PRICES.month })}>
           {freeYear ? 'Try for $0' : 'Continue'}
         </button>
-        <p className="pay-fine">{fine}</p>
+        <p className="pay-fine">Preview · {fine}</p>
       </div>
       {sheet && (
         <PreviewStoreSheet
@@ -1115,15 +1117,10 @@ function Plans({ headingRef, name, profile, set, onBack, onSubscribe }) {
 
 // Stands in for the phone's own purchase sheet until a store is connected.
 function PreviewStoreSheet({ choice, onCancel, onSubscribe }) {
+  const dialog = useRef(null)
   const ref = useRef(null)
-  const cancel = useRef(onCancel)
-  cancel.current = onCancel
-  useEffect(() => {
-    ref.current?.focus()
-    const key = (e) => e.key === 'Escape' && cancel.current()
-    window.addEventListener('keydown', key)
-    return () => window.removeEventListener('keydown', key)
-  }, [])
+  useDialogAccessibility(dialog, true, onCancel)
+  useEffect(() => { ref.current?.focus() }, [])
   const label = choice.plan === 'year' ? 'Tally · Yearly' : 'Tally · Monthly'
   const terms = choice.trial
     ? choice.offer
@@ -1133,7 +1130,7 @@ function PreviewStoreSheet({ choice, onCancel, onSubscribe }) {
       ? `${money(choice.price)} a year`
       : `${money(choice.price)} a month`
   return (
-    <div className="store-layer" role="dialog" aria-modal="true" aria-label="Confirm subscription">
+    <div ref={dialog} tabIndex={-1} className="store-layer" role="dialog" aria-modal="true" aria-label="Confirm subscription">
       <div className="store-scrim" aria-hidden="true" onClick={onCancel} />
       <div className="store-sheet">
         <span className="store-grab" aria-hidden="true" />
@@ -1161,12 +1158,14 @@ function PreviewStoreSheet({ choice, onCancel, onSubscribe }) {
 function SaveOffer({ price, onClaim, onDecline }) {
   const pricing = offerPricing()
   const [plan, setPlan] = useState('year')
+  const dialog = useRef(null)
   const ref = useRef(null)
+  useDialogAccessibility(dialog, true, onDecline)
   useEffect(() => {
     ref.current?.focus()
   }, [])
   return (
-    <div className="store-layer" role="dialog" aria-modal="true" aria-labelledby="save-offer-title">
+    <div ref={dialog} tabIndex={-1} className="store-layer" role="dialog" aria-modal="true" aria-labelledby="save-offer-title">
       <div className="store-scrim is-dark" aria-hidden="true" />
       <div className="offer-sheet">
         <span className="offer-tag" aria-hidden="true">

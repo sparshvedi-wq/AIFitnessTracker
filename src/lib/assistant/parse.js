@@ -28,7 +28,9 @@ export function normalizeText(text) {
   return String(text || '')
     .toLowerCase()
     .replace(/[’']/g, '')
-    .replace(/[^a-z0-9\s-]/g, ' ')
+    .replace(/(\d),(?=\d)/g, '$1.')
+    .replace(/[^a-z0-9\s.-]/g, ' ')
+    .replace(/(^|[^\d])\.|\.(?!\d)/g, '$1 ')
     .replace(/\s+/g, ' ')
     .trim()
     .slice(0, 200)
@@ -62,10 +64,10 @@ export function parseMinutes(text) {
   if (/ (an|one|1) hour /.test(t)) return 60
   const hours = t.match(/ (\d+(?:\.\d+)?) hours? /)
   if (hours) return Math.round(Number(hours[1]) * 60)
-  const m = t.match(/ (\d{1,3}|[a-z-]+) minutes? /)
+  const m = t.match(/ (\d{1,3}(?:\.\d+)?|[a-z-]+) minutes? /)
   if (m) {
-    const n = /^\d+$/.test(m[1]) ? Number(m[1]) : WORD_NUMBERS[m[1]]
-    if (n) return n
+    const n = /^\d/.test(m[1]) ? Number(m[1]) : WORD_NUMBERS[m[1]]
+    if (n) return Math.max(1, Math.round(n))
   }
   const bare = t.match(/ only (\d{1,3}) /) || t.match(/ (\d{1,3}) today /)
   if (bare) return Number(bare[1])

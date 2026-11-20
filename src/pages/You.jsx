@@ -4,7 +4,8 @@ import { useMemo, useRef, useState } from 'react'
 import { useApp } from '../store/AppContext.jsx'
 import { MONTHS_LONG, addDays, fromKey, shortLabel } from '../lib/date.js'
 import { EXERCISES, findExercise } from '../lib/exercises.js'
-import { bestLifts, fmtNum, workoutVolume } from '../lib/workout.js'
+import { bestLifts, fmtNum, isAssisted } from '../lib/workout.js'
+import { liftedTotal } from '../lib/personal-records.js'
 import { exportData, importData, pickNativeBackup } from '../lib/backup.js'
 import { isNativeApp } from '../lib/native.js'
 import Icon from '../components/Icon.jsx'
@@ -26,7 +27,7 @@ function compact(n) {
 const initialOf = (name) => (name ? [...name.trim()][0]?.toUpperCase() : null)
 
 export default function You({ nav }) {
-  const { state, dispatch, toast, today } = useApp()
+  const { state, dispatch, toast, today, restoreBackup: restoreStateFromBackup } = useApp()
   const { settings } = state
   const workouts = state.workouts.filter((w) => !w.sample && w.date <= today)
   const unit = settings.weightUnit
@@ -37,6 +38,7 @@ export default function You({ nav }) {
   const fileRef = useRef(null)
   const [sheet, setSheet] = useState(null) // 'name' | 'weight' | 'lift' | 'goal'
   const [pendingImport, setPendingImport] = useState(null)
+  const [restoring, setRestoring] = useState(false)
   const [confirmReset, setConfirmReset] = useState(false)
   const [testingReset, setTestingReset] = useState(null)
 
@@ -50,7 +52,7 @@ export default function You({ nav }) {
     bw && weights.filter((w) => w.date <= addDays(bw.date, -5) && w.date >= addDays(bw.date, -14)).at(-1)
   const bwChange = earlier ? Math.round((bw.value - earlier.value) * 10) / 10 : null
 
-  const lifted = workouts.reduce((s, w) => s + workoutVolume(w), 0)
+  const lifted = liftedTotal(workouts, unit, today)
   const totals = [
     { v: fmtNum(workouts.length), l: workouts.length === 1 ? 'Session' : 'Sessions' },
     {
@@ -64,7 +66,11 @@ export default function You({ nav }) {
   const sinceDate = fromKey(since)
   const lift = settings.liftGoal || { exId: 'bench-press', target: 0 }
   const liftDef = findExercise(lift.exId, state.customExercises)
-  const liftBest = bestLifts(workouts, lift.exId).weight
+  const liftAssisted = isAssisted(lift.exId)
+  const best = bestLifts(workouts, lift.exId, unit)
+  const liftBest = liftAssisted ? best.assistance : best.weight || null
+  const liftReached = liftBest != null && (liftAssisted ? liftBest <= lift.target : liftBest >= lift.target)
+  const liftProgress = liftBest == null ? 0 : liftReached ? 100 : liftAssisted ? (lift.target / liftBest) * 100 : (liftBest / lift.target) * 100
 
   function handleFile(e) {
     const file = e.target.files?.[0]
@@ -76,6 +82,7 @@ export default function You({ nav }) {
   }
 
   async function restoreBackup() {
+    if (restoring) return
     if (!isNativeApp()) {
       fileRef.current?.click()
       return
@@ -143,16 +150,16 @@ export default function You({ nav }) {
       <section className="page-section">
         <SectionHead title="Goals" />
         <div className="mt-2.5 space-y-2.5">
-          {lift.target ? (
+          {settings.liftGoal ? (
             <GoalCard
-              title={`${liftDef?.name || 'Lift'} · ${fmtNum(lift.target)} ${unit}`}
-              value={liftBest ? `${fmtNum(liftBest)}` : null}
-              pct={Math.min(100, (liftBest / lift.target) * 100)}
+              title={`${liftDef?.name || 'Lift'} · ${fmtNum(lift.target)} ${unit}${liftAssisted ? ' assistance' : ''}`}
+              value={liftBest == null ? null : fmtNum(liftBest)}
+              pct={liftProgress}
               note={
-                liftBest >= lift.target
+                liftReached
                   ? 'Reached. Set a new target when you’re ready.'
-                  : liftBest
-                    ? `${fmtNum(lift.target - liftBest)} ${unit} to go`
+                  : liftBest != null
+                    ? `${fmtNum(Math.abs(lift.target - liftBest))} ${unit}${liftAssisted ? ' less assistance to go' : ' to go'}`
                     : 'Log this lift to start tracking'
               }
               onClick={() => setSheet('lift')}
@@ -324,7 +331,7 @@ export default function You({ nav }) {
             <RowIcon name="download" />
             <span className="flex-1 text-[15px]">Export backup</span>
           </button>
-          <button className="list-row border-t border-line" onClick={() => void restoreBackup()}>
+          <button className="list-row border-t border-line" disabled={restoring} onClick={() => void restoreBackup()}>
             <RowIcon name="upload" />
             <span className="flex-1 text-[15px]">Restore from backup</span>
           </button>
@@ -380,9 +387,11 @@ export default function You({ nav }) {
         message={`${pendingImport?.workouts?.length || 0} workouts, ${pendingImport?.routines?.length || 0} routines and ${pendingImport?.checkins?.length || 0} photo reviews. Replaces what’s on this device now.`}
         confirmLabel="Replace"
         onConfirm={() => {
-          dispatch({ type: 'IMPORT_STATE', state: pendingImport })
-          setPendingImport(null)
-          toast('Backup restored')
+          setRestoring(true)
+          void restoreStateFromBackup(pendingImport)
+            .then(() => toast('Backup restored'))
+            .catch((error) => toast(error.message || 'The backup could not be restored.', 'error'))
+            .finally(() => setRestoring(false))
         }}
         onClose={() => setPendingImport(null)}
       />
@@ -541,18 +550,20 @@ function WeightSheet({ onClose, unit, today, last, onSave }) {
 
 function LiftSheet({ onClose, goal, unit, onSave }) {
   const [exId, setExId] = useState(goal.exId)
-  const [target, setTarget] = useState(goal.target ? String(Math.round(goal.target * 10) / 10) : '')
+  const [target, setTarget] = useState(goal.target || isAssisted(goal.exId) ? String(Math.round(goal.target * 10) / 10) : '')
+  const assistance = isAssisted(exId)
+  const value = Number(target)
   const lifts = EXERCISES.filter((e) => e.weighted && e.type !== 'time')
   return (
     <SheetForm
       onClose={onClose}
       title="Strength goal"
       subtitle="A lift and a weight to reach."
-      canSave={Number(target) > 0}
-      onSave={() => onSave({ exId, target: Number(target) })}
+      canSave={target.trim() !== '' && Number.isFinite(value) && (assistance ? value >= 0 : value > 0)}
+      onSave={() => onSave({ exId, target: value })}
     >
       <label className="field-label mt-2" htmlFor="lift-target">
-        Target ({unit})
+        Target ({unit}{assistance ? ' assistance' : ''})
       </label>
       <input
         id="lift-target"
@@ -581,7 +592,7 @@ function LiftSheet({ onClose, goal, unit, onSave }) {
           </button>
         ))}
       </div>
-      {goal.target > 0 && (
+      {(goal.target > 0 || isAssisted(goal.exId)) && (
         <button
           className="btn-ghost mt-3 w-full"
           onClick={() => {

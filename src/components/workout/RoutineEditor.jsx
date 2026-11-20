@@ -4,7 +4,7 @@
 import { useRef, useState } from 'react'
 import { useApp } from '../../store/AppContext.jsx'
 import { findExercise } from '../../lib/exercises.js'
-import { estimateMinutes } from '../../lib/workout.js'
+import { estimateMinutes, MAX_ROUTINE_SETS } from '../../lib/workout.js'
 import { uid } from '../../lib/id.js'
 import Modal from '../Modal.jsx'
 import Icon from '../Icon.jsx'
@@ -174,7 +174,7 @@ function RoutineDraft({ open, routine, onClose }) {
                   <MiniField
                     label="Sets"
                     value={item.sets}
-                    onChange={(v) => setItem(i, { sets: Math.max(1, v) })}
+                    onChange={(v) => setItem(i, { sets: Math.min(MAX_ROUTINE_SETS, Math.max(1, v)) })}
                   />
                   {timed ? (
                     <MiniField

@@ -361,6 +361,7 @@ function recordEvidence(G, record, { live = false, skip = () => false } = {}) {
   let t = 0
   const byKey = new Map()
   const stimulus = {}
+  const timeline = []
   for (const { e, profile, sets, ignore } of entries) {
     const tied = !ignore && profile.tie && ['load', 'bodyweight', 'assist'].includes(profile.mode)
     const meta = metaOf(e.exId)
@@ -373,7 +374,7 @@ function recordEvidence(G, record, { live = false, skip = () => false } = {}) {
     }
     let workIndex = 0
     const attempts = (Array.isArray(e.attempts) ? e.attempts : []).filter((a) => a && Number.isInteger(a.setIndex) && a.setIndex >= start)
-    const pushAttempts = (index, final) => {
+    const queueAttempts = (index, final, fallbackAt) => {
       if (!tied) return
       for (const a of attempts) {
         if (final ? a.setIndex < index : a.setIndex !== index) continue
@@ -385,74 +386,83 @@ function recordEvidence(G, record, { live = false, skip = () => false } = {}) {
         // planned reps). Without: not even one.
         const most = isNum(a.reps) && a.reps >= 1 ? Math.min(MAX_MODEL_REPS, Math.round(a.reps)) : 0
         const bound = most ? IMPLICIT.tooHeavyForReps : IMPLICIT.tooHeavy
-        group(a.location ?? e.location ?? record.location).observations.push({ kind: 'upper', reps: most, rir: bound.atMost, sd: bound.sd, L, a: availability(G.fatigue, profile), explicit: true, source: 'too-heavy', setIndex: a.setIndex, bwKnown: bw.known, bwShare: (profile.bw * bw.value) / L, ...(a.test ? { test: 'missed' } : {}) })
+        const at = isNum(a.at) ? a.at + shift : fallbackAt
+        timeline.push({ at, apply: () => {
+          group(a.location ?? e.location ?? record.location).observations.push({ kind: 'upper', reps: most, rir: bound.atMost, sd: bound.sd, L, a: availability(G.fatigue, profile), explicit: true, source: 'too-heavy', setIndex: a.setIndex, bwKnown: bw.known, bwShare: (profile.bw * bw.value) / L, ...(a.test ? { test: 'missed' } : {}) })
+        } })
       }
     }
     for (const s of sets) {
       // The time the set was logged, when saved; otherwise spread over the session.
-      const out = group(s.location ?? e.location ?? record.location)
       const loggedAt = isNum(s.at) ? s.at + shift : isNum(s.doneAt) ? s.doneAt + shift : null
-      const at = loggedAt ?? times[Math.min(t, times.length - 1)] ?? recordTime(record)
+      const at = loggedAt ?? times[t] ?? recordTime(record)
       t++
-      G.fatigue = decayFatigue(G.fatigue, at)
       const warmup = s.kind === 'warmup'
-      const rir = fatigueRir(s, { experience: G.experience, effort })
-      if (warmup) {
-        G.fatigue = addSetFatigue(G.fatigue, profile, { rir, warmup: true, at })
-        continue
-      }
-      const index = workIndex++
-      pushAttempts(index, false)
-      const avail = availability(G.fatigue, profile)
-      G.fatigue = addSetFatigue(G.fatigue, profile, { rir, at })
-      for (const [m, v] of Object.entries(setStimulus(profile, rir))) stimulus[m] = (stimulus[m] || 0) + v
-      if (index < start || !tied) continue
-      const reps = Number(s.reps)
-      const logged = profile.mode === 'bodyweight' ? 0 : convertWeight(Number(s.weight), fromUnit, unit)
-      const usable =
-        isNum(reps) && reps >= 1 && reps <= MAX_MODEL_REPS && isNum(logged) && logged >= 0 && logged <= ceiling && (profile.mode !== 'load' || logged > 0)
-      const L = usable ? effectiveLoad(profile, logged, bw.value) : NaN
-      if (!usable || !(L > 0)) {
-        out.rejected.push({ setIndex: index, reason: 'unusable', reps: s.reps, weight: s.weight })
-        continue
-      }
-      const feel = FEELS.includes(s.feel) ? s.feel : null
-      const target = Number(s.targetReps)
-      const missed = !feel && isNum(target) && target > 0 && reps < target
-      const exceeded = !feel && isNum(target) && target > 0 && reps > target
-      const base = { reps: Math.round(reps), L, a: avail, setIndex: index, bwKnown: bw.known, bwShare: (profile.bw * bw.value) / L, logged, manual: Boolean(s.manual), ...(s.test ? { test: s.test } : {}) }
-      out.sets.push({ ...base, feel, missed })
-      const table = tableFor(G.experience)
-      if (feel) {
-        // An answer with how many more were possible is a real number, not a guess.
-        const reserve = reserveFor(feel, s.reserve)
-        if (reserve) {
-          out.observations.push({ ...base, kind: 'two', rir: reserve.mean, sd: reserve.sd, source: feel, explicit: true, reserve: s.reserve })
-          if (isNum(reserve.atLeast)) out.observations.push({ ...base, kind: 'lower', rir: reserve.atLeast, sd: 0.5, source: feel, explicit: true, reserve: s.reserve })
-        } else {
-          out.observations.push({ ...base, kind: 'two', rir: table[feel].mean, sd: table[feel].sd, source: feel, explicit: true })
-          if (feel === 'easy') out.observations.push({ ...base, kind: 'lower', rir: table.easy.atLeast, sd: 0.5, source: 'easy', explicit: true })
-          // In the workout, "failed" is also a limit for today: not one more
-          // rep was possible at this load, like "too heavy" (held exactly).
-          if (feel === 'failed' && live) out.observations.push({ ...base, kind: 'upper', rir: 0, sd: table.failed.sd, source: 'failed', explicit: true })
+      const index = warmup ? null : workIndex++
+      if (!warmup) queueAttempts(index, false, at)
+      timeline.push({ at, apply: () => {
+        const out = group(s.location ?? e.location ?? record.location)
+        const rir = fatigueRir(s, { experience: G.experience, effort })
+        if (warmup) {
+          G.fatigue = addSetFatigue(G.fatigue, profile, { rir, warmup: true, at })
+          return
         }
-      } else if (missed) out.observations.push({ ...base, kind: 'two', rir: IMPLICIT.missed.mean, sd: IMPLICIT.missed.sd, source: 'missed' })
-      else if (exceeded) {
-        out.observations.push({ ...base, kind: 'two', rir: IMPLICIT.exceeded.mean, sd: IMPLICIT.exceeded.sd, source: 'exceeded' })
-        out.observations.push({ ...base, kind: 'lower', rir: 0, sd: IMPLICIT.completed.sd, source: 'completed' })
-      } else {
-        const easySession = effort === 1
-        out.observations.push({
-          ...base,
-          kind: 'lower',
-          rir: easySession ? IMPLICIT.easySession.atLeast : IMPLICIT.completed.atLeast,
-          sd: easySession ? IMPLICIT.easySession.sd : IMPLICIT.completed.sd,
-          source: 'completed',
-        })
-        if (effort >= 4) out.observations.push({ ...base, kind: 'upper', rir: IMPLICIT.veryHardSession.atMost, sd: IMPLICIT.veryHardSession.sd, source: 'very-hard-session' })
-      }
+        const avail = availability(G.fatigue, profile)
+        G.fatigue = addSetFatigue(G.fatigue, profile, { rir, at })
+        for (const [m, v] of Object.entries(setStimulus(profile, rir))) stimulus[m] = (stimulus[m] || 0) + v
+        if (index < start || !tied) return
+        const reps = Number(s.reps)
+        const logged = profile.mode === 'bodyweight' ? 0 : convertWeight(Number(s.weight), fromUnit, unit)
+        const usable =
+          isNum(reps) && reps >= 1 && reps <= MAX_MODEL_REPS && isNum(logged) && logged >= 0 && logged <= ceiling && (profile.mode !== 'load' || logged > 0)
+        const L = usable ? effectiveLoad(profile, logged, bw.value) : NaN
+        if (!usable || !(L > 0)) {
+          out.rejected.push({ setIndex: index, reason: 'unusable', reps: s.reps, weight: s.weight })
+          return
+        }
+        const feel = FEELS.includes(s.feel) ? s.feel : null
+        const target = Number(s.targetReps)
+        const missed = !feel && isNum(target) && target > 0 && reps < target
+        const exceeded = !feel && isNum(target) && target > 0 && reps > target
+        const base = { reps: Math.round(reps), L, a: avail, setIndex: index, bwKnown: bw.known, bwShare: (profile.bw * bw.value) / L, logged, manual: Boolean(s.manual), ...(s.test ? { test: s.test } : {}) }
+        out.sets.push({ ...base, feel, missed })
+        const table = tableFor(G.experience)
+        if (feel) {
+          // An answer with how many more were possible is a real number, not a guess.
+          const reserve = reserveFor(feel, s.reserve)
+          if (reserve) {
+            out.observations.push({ ...base, kind: 'two', rir: reserve.mean, sd: reserve.sd, source: feel, explicit: true, reserve: s.reserve })
+            if (isNum(reserve.atLeast)) out.observations.push({ ...base, kind: 'lower', rir: reserve.atLeast, sd: 0.5, source: feel, explicit: true, reserve: s.reserve })
+          } else {
+            out.observations.push({ ...base, kind: 'two', rir: table[feel].mean, sd: table[feel].sd, source: feel, explicit: true })
+            if (feel === 'easy') out.observations.push({ ...base, kind: 'lower', rir: table.easy.atLeast, sd: 0.5, source: 'easy', explicit: true })
+            // In the workout, "failed" is also a limit for today: not one more
+            // rep was possible at this load, like "too heavy" (held exactly).
+            if (feel === 'failed' && live) out.observations.push({ ...base, kind: 'upper', rir: 0, sd: table.failed.sd, source: 'failed', explicit: true })
+          }
+        } else if (missed) out.observations.push({ ...base, kind: 'two', rir: IMPLICIT.missed.mean, sd: IMPLICIT.missed.sd, source: 'missed' })
+        else if (exceeded) {
+          out.observations.push({ ...base, kind: 'two', rir: IMPLICIT.exceeded.mean, sd: IMPLICIT.exceeded.sd, source: 'exceeded' })
+          out.observations.push({ ...base, kind: 'lower', rir: 0, sd: IMPLICIT.completed.sd, source: 'completed' })
+        } else {
+          const easySession = effort === 1
+          out.observations.push({
+            ...base,
+            kind: 'lower',
+            rir: easySession ? IMPLICIT.easySession.atLeast : IMPLICIT.completed.atLeast,
+            sd: easySession ? IMPLICIT.easySession.sd : IMPLICIT.completed.sd,
+            source: 'completed',
+          })
+          if (effort >= 4) out.observations.push({ ...base, kind: 'upper', rir: IMPLICIT.veryHardSession.atMost, sd: IMPLICIT.veryHardSession.sd, source: 'very-hard-session' })
+        }
+      } })
     }
-    pushAttempts(workIndex, true)
+    queueAttempts(workIndex, true, recordTime(record))
+  }
+  timeline.sort((a, b) => (a.at || 0) - (b.at || 0))
+  for (const entry of timeline) {
+    G.fatigue = decayFatigue(G.fatigue, entry.at)
+    entry.apply()
   }
   return { byKey, stimulus, bodyweight: bw }
 }
@@ -929,12 +939,9 @@ export function graphAt(G, at, live = null) {
   if (isNum(at)) {
     advance(C, at, { trainedKeys: [] })
     repair(C.S)
-    C.fatigue = decayFatigue(C.fatigue, at)
   }
-  if (live) {
-    applyRecord(C, live, { live: true })
-    if (isNum(at)) C.fatigue = decayFatigue(C.fatigue, at)
-  }
+  if (live) applyRecord(C, live, { live: true })
+  if (isNum(at)) C.fatigue = decayFatigue(C.fatigue, at)
   return C
 }
 

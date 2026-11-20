@@ -2,6 +2,7 @@
 
 import { addDays, fromKey, todayKey, WEEKDAY_INITIALS } from './date.js'
 import { muscleSets, weekStart, workoutVolume } from './workout.js'
+import { convertWeight } from './units.js'
 
 export function greeting(now = new Date()) {
   const h = now.getHours()
@@ -21,22 +22,22 @@ export function weekDays(workouts, today = todayKey()) {
   })
 }
 
-export function volumeBetween(workouts, from, to) {
+export function volumeBetween(workouts, from, to, unit = workouts.find((w) => w.unit)?.unit || 'lb') {
   return workouts.reduce(
     (s, w) =>
       !w.sample && !['sport', 'recovery', 'pump'].includes(w.kind) && w.date >= from && w.date <= to
-        ? s + workoutVolume(w)
+        ? s + convertWeight(workoutVolume(w), w.unit || unit, unit)
         : s,
     0,
   )
 }
 
 // This week's volume against the same days last week.
-export function weekVolume(workouts, today = todayKey()) {
+export function weekVolume(workouts, today = todayKey(), unit) {
   const start = weekStart(today)
-  const now = volumeBetween(workouts, start, today)
+  const now = volumeBetween(workouts, start, today, unit)
   const lastStart = addDays(start, -7)
-  const before = volumeBetween(workouts, lastStart, addDays(today, -7))
+  const before = volumeBetween(workouts, lastStart, addDays(today, -7), unit)
   return { now, change: before ? Math.round((now / before - 1) * 100) : null }
 }
 

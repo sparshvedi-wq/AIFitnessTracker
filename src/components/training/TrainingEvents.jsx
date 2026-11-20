@@ -434,7 +434,7 @@ export default function TrainingEvents({ onClose, onPrepare, initial = 'list' })
               </Choice>
               <Choice
                 value="tomorrow"
-                selected={draft.date === addDays(today, 1)}
+                selected={draft.status === 'planned' && draft.date === addDays(today, 1)}
                 onClick={() => patch({ date: addDays(today, 1), status: 'planned' })}
               >
                 Tomorrow

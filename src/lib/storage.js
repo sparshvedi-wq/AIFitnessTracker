@@ -1,4 +1,4 @@
-import { withSaveLock, mergeBrowserEdits } from './browser-save.js'
+import { BROWSER_CONFLICT, withSaveLock, mergeBrowserEdits } from './browser-save.js'
 import { todayKey } from './date.js'
 import { isNativeApp, persistNativeState, readNativeState } from './native.js'
 import { DEFAULT_PROFILE } from './planner.js'
@@ -74,15 +74,35 @@ function readBrowserSave() {
   return localStorage.getItem(STORAGE_KEY) ?? localStorage.getItem(LEGACY_STORAGE_KEY)
 }
 
+const CONFLICT_KEY = 'tally:conflicting-edit'
 let browserBase = null
 let browserRaw = null
+let conflictingRaw = null
+let lastWritten = null
+
+function recoverBrowserEdits() {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(CONFLICT_KEY))
+    if (!saved?.base || !saved.local) return null
+    return {
+      base: normalizeState(validateSnapshot(JSON.stringify(saved.base))),
+      local: normalizeState(validateSnapshot(JSON.stringify(saved.local))),
+    }
+  } catch {
+    return null
+  }
+}
 export function loadState() {
   try {
     const raw = isNativeApp() ? readNativeState() : readBrowserSave()
     const state = raw ? normalizeState(validateSnapshot(raw)) : defaultState()
     if (!isNativeApp()) {
-      browserBase = state
-      browserRaw = raw
+      const recovery = recoverBrowserEdits()
+      browserBase = recovery?.base || state
+      browserRaw = recovery ? null : raw
+      lastWritten = null
+      conflictingRaw = null
+      if (recovery) return recovery.local
     }
     return state
   } catch (err) {
@@ -114,7 +134,11 @@ export function normalizeState(parsed) {
     settings: {
       ...settings,
       workout: migrateCues(parsed.settings?.workout),
-      training: { ...DEFAULT_PROFILE, ...(parsed.settings?.training || {}) },
+      training: {
+        ...DEFAULT_PROFILE,
+        ...(parsed.settings?.training?.sportSchedule?.length ? { eventMode: 'schedule' } : {}),
+        ...(parsed.settings?.training || {}),
+      },
       display: { ...DEFAULT_DISPLAY, ...(parsed.settings?.display || {}) },
     },
     metrics: parsed.metrics || {},
@@ -133,8 +157,7 @@ export function normalizeState(parsed) {
   return migrateExerciseIds(normalized, CATALOG).state
 }
 
-let lastWritten = null
-export function saveState(state) {
+export function saveState(state, { keepLocal = false } = {}) {
   try {
     const raw = JSON.stringify(state)
     if (isNativeApp()) return persistNativeState(raw)
@@ -144,15 +167,19 @@ export function saveState(state) {
       if (disk && browserBase && (disk !== browserRaw || browserBase !== lastWritten)) {
         const remote = normalizeState(validateSnapshot(disk))
         try {
-          merged = mergeBrowserEdits(browserBase, state, remote)
+          merged = mergeBrowserEdits(browserBase, state, remote, { keepLocal: keepLocal && disk === conflictingRaw })
         } catch (error) {
-          // Keep this tab's copy available through refresh and explicit export.
-          sessionStorage.setItem('tally:conflicting-edit', raw)
+          if (error.message === BROWSER_CONFLICT) {
+            conflictingRaw = disk
+            try { sessionStorage.setItem(CONFLICT_KEY, JSON.stringify({ base: browserBase, local: state })) } catch { /* Export remains available when storage is full. */ }
+          }
           throw error
         }
       }
       const next = merged === state ? raw : JSON.stringify(merged)
       if (disk !== next) localStorage.setItem(STORAGE_KEY, next)
+      try { sessionStorage.removeItem(CONFLICT_KEY) } catch { /* Training is already saved. */ }
+      conflictingRaw = null
       browserRaw = next
       browserBase = state
       lastWritten = next === raw ? state : merged

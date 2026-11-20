@@ -55,7 +55,7 @@ export default function History({ nav }) {
     trend.length && trend.every((r) => r.type === trend[0].type && r.weighted === trend[0].weighted)
   const volume = historyVolumeView(state.workouts, 'month', today, unit)
   const bars = historyBars(state.workouts, today, days)
-  const bests = personalBests(state.workouts.filter((w) => w.date <= today && !w.sample)).filter(
+  const bests = personalBests(state.workouts.filter((w) => w.date <= today && !w.sample), unit).filter(
     (b) => b.weight || b.reps || b.sec,
   )
   const topBest = Math.max(1, ...bests.filter((b) => b.weighted).map((b) => b.weight || 0))
@@ -290,8 +290,10 @@ export default function History({ nav }) {
                 <span className="num text-[17px]">
                   {b.type === 'time'
                     ? `${b.sec}s`
-                    : b.weighted
-                      ? `${fmtNum(b.weight)} ${b.unit || unit} × ${b.reps}`
+                    : b.assistance != null
+                      ? `${fmtNum(b.assistance)} ${unit} assistance × ${b.reps}`
+                      : b.weighted
+                        ? `${fmtNum(b.weight)} ${unit} × ${b.reps}`
                       : `${b.reps} reps`}
                 </span>
               </div>
@@ -376,7 +378,7 @@ function ActivityBars({ bars, days }) {
         ) : (
           <>
             <span>{shortLabel(bars[0].date)}</span>
-            <span>{days ? 'Sets per day' : 'Sets per week'}</span>
+            <span>{days ? 'Sets per day' : 'Last 12 weeks'}</span>
             <span className="text-accent-ink">{days ? 'Today' : 'This week'}</span>
           </>
         )}

@@ -58,14 +58,14 @@ export function correctWorkout(workout, { date, note, exercises }, today) {
     sets: e.sets.map((s) => {
       const reps = Number(s.reps),
         sec = Number(s.sec),
-        weight = Number(s.weight)
+        weight = s.weight == null || String(s.weight).trim() === '' ? NaN : Number(s.weight)
       if (
         e.type === 'time'
           ? !Number.isFinite(sec) || sec <= 0 || sec > SET_LIMITS.sec
           : !Number.isInteger(reps) || reps <= 0 || reps > SET_LIMITS.reps
       )
         throw new Error('Enter a positive duration or whole number of reps for every set.')
-      if (e.weighted && (!Number.isFinite(weight) || weight < 0 || weight > SET_LIMITS.weight))
+      if (e.weighted && (!Number.isFinite(weight) || weight < 0 || weight > SET_LIMITS.weight || (weight === 0 && !isAssisted(e.exId))))
         throw new Error('Enter a valid weight for every weighted set.')
       return {
         ...s,

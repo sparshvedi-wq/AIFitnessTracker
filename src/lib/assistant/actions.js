@@ -10,12 +10,13 @@ import { metaOf } from '../catalog/index.js'
 import { buildDailyPlan, readinessOf, todayChoice } from '../planner.js'
 import { exerciseTrend } from '../history-insights.js'
 import { eventHistory } from '../training-events.js'
-import { fmtNum } from '../workout.js'
+import { fmtNum, resume } from '../workout.js'
 import { applyReplan, previewReplan, sessionFingerprint } from '../engine/replan.js'
 import { hashString } from '../engine/rng.js'
+import { STRENGTH_KINDS } from '../engine/ledger.js'
 
 const WARMUP = (w) => w.kind === 'sport'
-const MOVEMENT = (w) => w.kind === 'recovery'
+const MOVEMENT = (w) => ['recovery', 'pump'].includes(w.kind)
 const workingSets = (w) =>
   (w.exercises || []).reduce((n, e) => n + (e.sets || []).filter((s) => s.kind !== 'warmup' && (!s.status || s.status === 'done')).length, 0)
 
@@ -23,7 +24,7 @@ const workingSets = (w) =>
 export function historyResult(state, { from, to, label, filter = 'all' }, today) {
   const end = to > today ? today : to
   const workouts = (state.workouts || []).filter((w) => !w.sample && w.date >= from && w.date <= end)
-  const training = workouts.filter((w) => !WARMUP(w) && !MOVEMENT(w) && workingSets(w) > 0)
+  const training = workouts.filter((w) => STRENGTH_KINDS(w.kind) && workingSets(w) > 0)
   const warmups = workouts.filter(WARMUP)
   const events = eventHistory(state.settings.training, today).filter((e) => e.date >= from && e.date <= end)
   const rows =
@@ -57,7 +58,9 @@ export function historyResult(state, { from, to, label, filter = 'all' }, today)
 export function progressResult(state, exId, today) {
   const unit = state.settings.weightUnit
   const def = findExercise(exId, state.customExercises)
-  const trend = exerciseTrend(state.workouts || [], exId, unit, today)
+  const history = exerciseTrend(state.workouts || [], exId, unit, today)
+  const latest = history.at(-1)
+  const trend = history.filter((set) => set.type === latest.type && set.weighted === latest.weighted)
   const assisted = metaOf(exId)?.load === 'assist'
   const describe = (p) =>
     p.type === 'time'
@@ -70,8 +73,8 @@ export function progressResult(state, exId, today) {
   const first = trend[0]
   const last = trend.at(-1)
   // Only like-for-like numbers are compared; less assistance counts as better.
-  const better = assisted ? last.value < first.value : last.value > first.value
-  const same = last.value === first.value
+  const loadChange = assisted ? first.value - last.value : last.value - first.value
+  const change = Math.abs(loadChange) < 0.05 ? (last.weighted ? last.reps - first.reps : loadChange) : loadChange
   return {
     kind: 'progress',
     exId,
@@ -80,7 +83,7 @@ export function progressResult(state, exId, today) {
     enough: true,
     from: { date: first.date, text: describe(first) },
     to: { date: last.date, text: describe(last) },
-    direction: same ? 'same' : better ? 'up' : 'down',
+    direction: change === 0 ? 'same' : change > 0 ? 'up' : 'down',
   }
 }
 
@@ -166,7 +169,10 @@ export function applyPreview(state, preview, { today, now }) {
     return {
       status: result.status,
       actions: result.status === 'applied' ? [{ type: 'SET_ACTIVE_WORKOUT', session: result.session }] : [],
-      undo: { target: 'workout', previous: active, appliedPrint: sessionFingerprint(result.session) },
+      undo: {
+        target: 'workout', previous: active, appliedPrint: sessionFingerprint(result.session),
+        ended: active.phase !== 'done' && result.session.phase === 'done' ? result.session : null,
+      },
     }
   }
   const current = buildDailyPlan(state, { today, now, ...todayChoice(state, today) })
@@ -185,6 +191,18 @@ export function undoChange(state, undo, { now = Date.now() } = {}) {
     const active = state.activeWorkout
     if (!active || active.id !== undo.previous.id || sessionFingerprint(active) !== undo.appliedPrint)
       return { status: 'stale', actions: [] }
+    if (undo.ended) {
+      if (active.phase !== 'done' || active.pausedAt !== undo.ended.pausedAt ||
+          JSON.stringify(active.summaryDraft) !== JSON.stringify(undo.ended.summaryDraft))
+        return { status: 'stale', actions: [] }
+      const before = undo.previous
+      const session = before.pausedAt ? before : {
+        ...before,
+        pausedMs: before.startedAt ? resume(active, now).pausedMs : before.pausedMs,
+        phaseEndsAt: before.phaseEndsAt == null ? null : now + Math.max(0, before.phaseEndsAt - active.pausedAt),
+      }
+      return { status: 'undone', actions: [{ type: 'SET_ACTIVE_WORKOUT', session }] }
+    }
     const restored = applyReplan(active, { base: undo.appliedPrint, result: sessionFingerprint(undo.previous), session: undo.previous }, now)
     return { status: 'undone', actions: [{ type: 'SET_ACTIVE_WORKOUT', session: restored.session }] }
   }

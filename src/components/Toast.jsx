@@ -4,6 +4,7 @@
 import { exportData } from '../lib/backup.js'
 import { useApp } from '../store/AppContext.jsx'
 import Icon from './Icon.jsx'
+import { BROWSER_CONFLICT } from '../lib/browser-save.js'
 
 const DOT = {
   success: 'bg-success',
@@ -12,7 +13,8 @@ const DOT = {
 }
 
 export default function ToastHost() {
-  const { state, toasts, dismissToast, storageError, retrySave } = useApp()
+  const { state, toasts, toast, dismissToast, storageError, retrySave, keepLocalEdits } = useApp()
+  const conflict = storageError === BROWSER_CONFLICT
   return (
     <div
       data-dialog-exempt
@@ -20,13 +22,23 @@ export default function ToastHost() {
       {storageError && (
         <div
           role="alert"
-          className="pointer-events-auto flex w-full max-w-sm items-center gap-3 rounded-2xl border border-danger bg-surface p-4 text-[14px]"
+          className="pointer-events-auto flex w-full max-w-sm flex-wrap items-center gap-3 rounded-2xl border border-danger bg-surface p-4 text-[14px]"
         >
-          <span className="flex-1">{storageError === 'Another tab changed the same training data.' ? storageError : 'Changes aren’t saved yet.'}</span>
-          {storageError === 'Another tab changed the same training data.' && <button className="btn-secondary min-h-11" onClick={() => exportData(state)}>Export this copy</button>}
-          <button className="btn-secondary min-h-11" onClick={retrySave}>
-            Retry
-          </button>
+          <span className="flex-1">{conflict ? storageError : 'Changes aren’t saved yet.'}</span>
+          {conflict ? (
+            <div className="flex flex-wrap gap-2">
+              <button className="btn-secondary min-h-11" onClick={() => exportData(state).catch((error) => toast(error.message || 'Export failed', 'error'))}>
+                Export this copy
+              </button>
+              <button className="btn-secondary min-h-11" onClick={() => {
+                if (window.confirm('Replace the conflicting saved changes with the edits from this tab?')) keepLocalEdits()
+              }}>
+                Keep this tab’s edits
+              </button>
+            </div>
+          ) : (
+            <button className="btn-secondary min-h-11" onClick={retrySave}>Retry</button>
+          )}
         </div>
       )}
       {toasts.map((t) => (

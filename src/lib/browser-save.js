@@ -6,8 +6,9 @@ import { convertStateUnits } from './units.js'
 const same = (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b)
 const object = (x) => x != null && typeof x === 'object' && !Array.isArray(x)
 const collections = new Set(['workouts', 'routines', 'customExercises', 'personalRecords', 'checkins'])
+export const BROWSER_CONFLICT = 'Another tab changed the same training data.'
 
-export function mergeBrowserEdits(base, local, remote) {
+export function mergeBrowserEdits(base, local, remote, { keepLocal = false } = {}) {
   const unit =
     local.settings.weightUnit !== base.settings.weightUnit
       ? local.settings.weightUnit
@@ -35,7 +36,8 @@ export function mergeBrowserEdits(base, local, remote) {
       }
       return result
     }
-    throw new Error('Another tab changed the same training data.')
+    if (keepLocal) return ours
+    throw new Error(BROWSER_CONFLICT)
   }
   return merge(align(base), align(local), align(remote), '')
 }

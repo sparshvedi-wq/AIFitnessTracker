@@ -42,6 +42,7 @@ export function routineLoad(exercise) {
 }
 
 export const WEIGHT_STEP = { lb: 5, kg: 2.5 }
+export const MAX_ROUTINE_SETS = 100
 
 // ── Building a session ──────────────────────────────────────────────
 
@@ -271,7 +272,8 @@ function addWarmupSet(exercises, dumbbellWeights = [], unit = 'lb') {
 }
 
 export function makeSessionExercise(def, item, target, { last = null, note = null, up = false } = {}) {
-  const sets = Array.from({ length: Math.max(1, item.sets || 1) }, () => ({
+  const count = Number.isFinite(item.sets) ? Math.min(MAX_ROUTINE_SETS, Math.max(1, Math.floor(item.sets))) : 1
+  const sets = Array.from({ length: count }, () => ({
     targetReps: target.reps,
     targetSec: target.sec,
     targetWeight: target.weight,
@@ -570,7 +572,9 @@ export function addSet(session, exIndex = session.cursor?.ex) {
   const exercises = session.exercises.map((e, i) => {
     if (i !== exIndex) return e
     const last = e.sets[e.sets.length - 1]
-    return { ...e, sets: [...e.sets, { ...last, status: 'todo' }] }
+    if (!last || e.sets.length >= MAX_ROUTINE_SETS) return e
+    const { reps, sec, weight } = last
+    return { ...e, sets: [...e.sets, { reps, sec, weight, targetReps: reps, targetSec: sec, targetWeight: weight, status: 'todo', kind: 'work' }] }
   })
   return { ...session, exercises }
 }
@@ -961,19 +965,20 @@ export function muscleSets(workouts, fromKey) {
 
 // Best result for each exercise you've done, heaviest lifts first:
 // weighted moves by top weight, bodyweight moves by reps, timed moves by seconds.
-export function personalBests(workouts) {
+export function personalBests(workouts, unit = workouts.find((w) => w.unit)?.unit || 'lb') {
   const best = new Map()
   for (const w of workouts) {
     if (w.sample || ['sport', 'recovery', 'pump'].includes(w.kind)) continue
     for (const e of w.exercises) {
       for (const s of e.sets) {
-        if (s.kind === 'warmup') continue
+        if (s.kind === 'warmup' || (s.status && s.status !== 'done')) continue
+        const weight = convertWeight(s.weight || 0, w.unit || unit, unit)
         const cur = best.get(e.exId) || {
           exId: e.exId,
           name: e.name,
           type: e.type,
           weighted: e.weighted,
-          unit: w.unit,
+          unit,
           weight: 0,
           reps: 0,
           sec: 0,
@@ -983,11 +988,11 @@ export function personalBests(workouts) {
           if ((s.sec || 0) > cur.sec) Object.assign(cur, { sec: s.sec, date: w.date })
         } else if (e.weighted && assisted(e.exId)) {
           // Least assistance is best; it is not ranked with lifted loads.
-          if ((s.reps || 0) > 0 && (cur.assistance == null || (s.weight || 0) < cur.assistance))
-            Object.assign(cur, { assistance: s.weight || 0, reps: s.reps, date: w.date, unit: w.unit })
+          if ((s.reps || 0) > 0 && (cur.assistance == null || weight < cur.assistance || (weight === cur.assistance && s.reps > cur.reps)))
+            Object.assign(cur, { assistance: weight, reps: s.reps, date: w.date })
         } else if (e.weighted) {
-          if ((s.weight || 0) > cur.weight || ((s.weight || 0) === cur.weight && (s.reps || 0) > cur.reps)) {
-            Object.assign(cur, { weight: s.weight || 0, reps: s.reps || 0, date: w.date, unit: w.unit })
+          if (weight > cur.weight || (weight === cur.weight && (s.reps || 0) > cur.reps)) {
+            Object.assign(cur, { weight, reps: s.reps || 0, date: w.date })
           }
         } else if ((s.reps || 0) > cur.reps) Object.assign(cur, { reps: s.reps, date: w.date })
         best.set(e.exId, cur)

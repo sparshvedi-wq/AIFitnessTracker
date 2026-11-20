@@ -114,7 +114,6 @@ export function saveTrainingEvent(profile, event) {
   const { name, at, endsAt, key, type, ...stored } = event
   return {
     ...profile,
-    eventMode: 'one-off',
     lifeEvents: [...(profile.lifeEvents || []).filter((e) => e.id !== event.id), stored],
   }
 }

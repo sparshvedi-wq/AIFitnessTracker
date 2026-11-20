@@ -59,10 +59,7 @@ export default function WorkoutHost({ open, setOpen, showMiniBar = true, onPrevi
     }
     const check = () => {
       if (document.visibilityState === 'hidden') scheduleCue()
-      else {
-        cancelCue()
-        touch()
-      }
+      else cancelCue()
       const s = sessionRef.current
       if (!s || s.pausedAt || ['done', 'prepared'].includes(s.phase)) return
       if (Date.now() - lastActivity < IDLE_PAUSE_MS) return

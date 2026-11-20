@@ -81,7 +81,10 @@ function exerciseProgress(current, earlier, unit) {
     if (e.weighted && metaOf(id)?.load === 'assist') {
       // Assisted machines: less assistance for the same reps is progress.
       const load = (s, rec) => convertWeight(s.weight || 0, rec.unit || unit, unit)
-      const before = previousSets.reduce((best, s) => (!best || load(s, prior) < best.weight ? { weight: load(s, prior), reps: s.reps } : best), null)
+      const before = previousSets.reduce((best, s) => {
+        const weight = load(s, prior)
+        return !best || weight < best.weight || (weight === best.weight && s.reps > best.reps) ? { weight, reps: s.reps } : best
+      }, null)
       for (const set of currentSets) {
         const now = load(set, w)
         if (before && now < before.weight - 0.05 && set.reps >= before.reps)
@@ -104,7 +107,7 @@ function exerciseProgress(current, earlier, unit) {
           comparisons.push({ ...base, kind: 'reps', delta: set.reps - reps, load, from: reps, to: set.reps })
         const bestPrevious = previousSets.reduce((best, s) => {
           const weight = convertWeight(s.weight, prior.unit || unit, unit)
-          return weight > 0 && (!best || weight > best.weight) ? { weight, reps: s.reps } : best
+          return weight > 0 && (!best || weight > best.weight || (weight === best.weight && s.reps > best.reps)) ? { weight, reps: s.reps } : best
         }, null)
         if (bestPrevious && load > bestPrevious.weight + 0.05 && set.reps >= bestPrevious.reps)
           comparisons.push({

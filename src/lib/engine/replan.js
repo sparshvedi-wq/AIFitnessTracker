@@ -22,6 +22,7 @@ import { extraSetSeconds, itemSeconds } from './session-time.js'
 import { enterWork, finish, makeSessionExercise, openRest } from '../workout.js'
 import { swapTarget } from '../workout-adjustments.js'
 import { DUMBBELL_MOVES, availableLoads, fitAvailableLoad } from '../preferences.js'
+import { exerciseProfile } from '../strength/library.js'
 
 /** Fingerprint of everything logged or planned in a session; ignores timers and the cursor. */
 export function sessionFingerprint(session) {
@@ -56,15 +57,24 @@ export function previewReplan(state, session, change, { now = Date.now(), today,
   const avoid = new Set(change.avoid || [])
   const inSession = new Set(session.exercises.map((e) => e.exId))
   const diff = { kept: [], replaced: [], removed: [], shortened: [] }
+  const logged = session.lastLogged
+  let lastSet = logged && session.exercises[logged.ex]?.sets[logged.set]
 
   // 1. Unfinished exercises that no longer fit the place or preferences get a substitute or are removed.
   let exercises = session.exercises.map((e) => {
-    if (location !== session.location) {
+    if (ctx.place.id !== session.location) {
       const sizes = DUMBBELL_MOVES.includes(e.exId) ? ctx.dumbbellSizes : []
+      const machine = exerciseProfile(e.exId)?.machine
       e = { ...e, offer: null, startChoices: sizes.length ? sizes : undefined,
+        ...(machine ? { last: null, adjusted: null, note: 'Different machine. Choose a comfortable weight here.' } : {}),
         sets: e.sets.map((s) => {
-          if (s.status !== 'todo') return s.location !== undefined ? s : { ...s, location: session.location ?? null }
-          return { ...s, location, weight: fitAvailableLoad(s.weight, sizes), targetWeight: fitAvailableLoad(s.targetWeight, sizes) }
+          if (s.status !== 'todo') {
+            if (s.location !== undefined) return s
+            const moved = { ...s, location: session.location ?? null }
+            if (s === lastSet) lastSet = moved
+            return moved
+          }
+          return { ...s, location: ctx.place.id, weight: machine ? null : fitAvailableLoad(s.weight, sizes), targetWeight: machine ? null : fitAvailableLoad(s.targetWeight, sizes) }
         }),
         attempts: e.attempts?.map((a) => ({ ...a, location: a.location ?? session.location })),
       }
@@ -100,17 +110,18 @@ export function previewReplan(state, session, change, { now = Date.now(), today,
     const modelWeight = best.def.weighted && target && target.mode !== 'reps' ? target.weight : null
     const weight = modelWeight != null && DUMBBELL_MOVES.includes(best.meta.id) ? fitAvailableLoad(modelWeight, availableLoads(ctx.p, ctx.place.id)) : modelWeight
     const reps = target?.reps ?? (best.def.type === 'reps' ? (e.type === 'reps' ? work[0]?.reps ?? 10 : 10) : null)
+    const sec = best.def.type === 'time' ? (e.type === 'time' ? work[0]?.sec ?? 30 : 30) : null
     const replacement = makeSessionExercise(
       best.def,
       {
         sets: Math.max(1, work.length),
         reps: best.def.type === 'reps' ? reps : null,
-        sec: best.def.type === 'time' ? (e.type === 'time' ? work[0]?.sec ?? 30 : 30) : null,
+        sec,
         restSec: e.restSec,
         ...(target ? { repRange: target.range, targetRir: target.rir } : {}),
         ...(Array.isArray(target?.choices) ? { startChoices: target.choices } : {}),
       },
-      { reps: best.def.type === 'reps' ? reps : null, sec: best.def.type === 'time' ? 30 : null, weight: best.def.weighted ? weight ?? null : null },
+      { reps: best.def.type === 'reps' ? reps : null, sec, weight: best.def.weighted ? weight ?? null : null },
       { note: best.def.weighted && weight == null ? 'Changed for this place. Pick a comfortable weight.' : 'Changed for this place. Change the weight if it feels off.' },
     )
     replacement.unilateral = Boolean(best.meta.perSide && best.def.type === 'reps')
@@ -158,6 +169,10 @@ export function previewReplan(state, session, change, { now = Date.now(), today,
     placeName: place.name,
     movement: change.location ? ctx.movement : session.movement,
     ...(minutes ? { shortenedToMinutes: minutes } : {}),
+  }
+  if (logged) {
+    const ex = lastSet ? exercises.findIndex((e) => e.sets.includes(lastSet)) : -1
+    next.lastLogged = ex < 0 ? null : { ex, set: exercises[ex].sets.indexOf(lastSet) }
   }
   const firstTodo = exercises.findIndex((e) => pendingWork(e).length)
   if (firstTodo < 0) next = finish(next, now)

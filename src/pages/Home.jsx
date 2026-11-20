@@ -215,7 +215,7 @@ function TrainingStats({ state, workouts, today, progress, display }) {
   const { settings } = state
   const series = scoreSeries(workouts, settings.workout.weeklyGoal, 8, today)
   const scores = series.map((s) => s.score)
-  const volume = weekVolume(workouts, today)
+  const volume = weekVolume(workouts, today, settings.weightUnit)
   const bw = bodyweights(state.metrics).at(-1)
   const average = avgSessionMin(workouts)
   const hasStrength = workouts.some(strength)

@@ -13,6 +13,7 @@ import { ImageManipulator, SaveFormat } from 'expo-image-manipulator'
 import * as Speech from 'expo-speech'
 import * as Haptics from 'expo-haptics'
 import * as Notifications from 'expo-notifications'
+import { AndroidImportance, IosAuthorizationStatus } from 'expo-notifications'
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake'
 import { createDeviceService, type HapticStyle } from './src/device-service'
 import { isAppOrigin, MAX_SNAPSHOT, parseRequest, resolveInkUrl, responseScript } from './src/protocol'
@@ -28,10 +29,10 @@ Notifications.setNotificationHandler({
 
 async function cuePermission() {
   if (Platform.OS === 'android') {
-    await Notifications.setNotificationChannelAsync(CUE_CHANNEL, { name: 'Workout timers', importance: Notifications.AndroidImportance.HIGH })
+    await Notifications.setNotificationChannelAsync(CUE_CHANNEL, { name: 'Workout timers', importance: AndroidImportance.HIGH })
   }
   const current = await Notifications.getPermissionsAsync()
-  if (current.granted || current.ios?.status === Notifications.IosAuthorizationStatus.PROVISIONAL) return true
+  if (current.granted || current.ios?.status === IosAuthorizationStatus.PROVISIONAL) return true
   if (!current.canAskAgain) return false
   return (await Notifications.requestPermissionsAsync({ ios: { allowAlert: true, allowSound: true, allowBadge: false } })).granted
 }
@@ -77,7 +78,7 @@ function InkApp() {
   }, [])
   const origin = address.url ? new URL(address.url).origin : ''
   const service = useMemo(() => {
-    let awakeQueue: Promise<unknown> = Promise.resolve()
+    const awakeQueue: { pending: Promise<unknown> } = { pending: Promise.resolve() }
     return createDeviceService({
       load: key => Storage.getItemAsync(key),
       save: (key, raw) => Storage.setItemAsync(key, raw),
@@ -86,8 +87,8 @@ function InkApp() {
       say: async text => { await Speech.stop(); Speech.speak(text, { rate: 1.05 }) },
       haptic: playHaptic,
       awake: async active => {
-        const work = awakeQueue.then(() => active ? activateKeepAwakeAsync(AWAKE_TAG) : deactivateKeepAwake(AWAKE_TAG))
-        awakeQueue = work.catch(() => {})
+        const work = awakeQueue.pending.then(() => active ? activateKeepAwakeAsync(AWAKE_TAG) : deactivateKeepAwake(AWAKE_TAG))
+        awakeQueue.pending = work.catch(() => {})
         await work
       },
       shareText: text => Share.share({ message: text }),

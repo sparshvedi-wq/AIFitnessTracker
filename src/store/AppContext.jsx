@@ -1,5 +1,5 @@
 import { useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState } from 'react'
-import { STORAGE_KEY, loadState, saveState, defaultState, normalizeState } from '../lib/storage.js'
+import { STORAGE_KEY, loadState, saveState, defaultState } from '../lib/storage.js'
 import { uid } from '../lib/id.js'
 import { todayKey } from '../lib/date.js'
 import { makeSampleWeights, makeSampleWorkouts } from '../lib/sample.js'
@@ -11,6 +11,7 @@ import { rebuildRecords } from '../lib/workout-history.js'
 import { deletePreviews, keptPreviewIds, openPreviews, savePreviews } from '../lib/photo-store.js'
 import { withLearningEvent } from '../lib/engine/learning.js'
 import { validPersonalRecord } from '../lib/personal-records.js'
+import { prepareBackupRestore } from '../lib/backup.js'
 
 function reducer(state, action) {
   switch (action.type) {
@@ -157,7 +158,7 @@ function reducer(state, action) {
       return state === action.expected ? action.state : state
 
     case 'IMPORT_STATE':
-      return normalizeState(action.state)
+      return action.state
 
     case 'RESET':
       return defaultState()
@@ -178,6 +179,17 @@ export function AppProvider({ children, initialState, initialPreviews = {} }) {
   activeWorkoutRef.current = state.activeWorkout
   const getActiveWorkout = useCallback(() => activeWorkoutRef.current, [])
   const [photoPreviews, setPhotoPreviews] = useState(initialPreviews)
+  const [committedCheckins, setCommittedCheckins] = useState(null)
+  const [retryCleanup, setRetryCleanup] = useState(0)
+  const pendingRestore = useRef(null)
+  const restoreBackup = useCallback(async (data) => {
+    const restored = await prepareBackupRestore(data, state.checkins)
+    setPhotoPreviews((all) => ({ ...all, ...restored.previews }))
+    return new Promise((resolve, reject) => {
+      pendingRestore.current = { state: restored.state, resolve, reject }
+      dispatch({ type: 'IMPORT_STATE', state: restored.state })
+    })
+  }, [state.checkins])
 
   // Store the images first, then record the check-in, so a saved check-in never
   // points at images that failed to save.
@@ -188,18 +200,33 @@ export function AppProvider({ children, initialState, initialPreviews = {} }) {
     if (previews) setPhotoPreviews((all) => ({ ...all, [record.id]: previews }))
   }, [])
 
-  // Deleted, reset, replaced or older check-ins release their stored images.
+  // A check-in removed from the UI can still be in the last successful save.
   useEffect(() => {
-    const kept = new Set(keptPreviewIds(state.checkins.filter((c) => c.hasPreviews !== false)))
+    if (!committedCheckins) return
+    const retained = (rows) => keptPreviewIds(rows.filter((c) => c.hasPreviews !== false))
+    const kept = new Set([...retained(state.checkins), ...retained(committedCheckins)])
     const stale = Object.keys(photoPreviews).filter((id) => !kept.has(id))
     if (!stale.length) return
-    setPhotoPreviews((all) => Object.fromEntries(Object.entries(all).filter(([id]) => kept.has(id))))
-    deletePreviews(stale).catch((error) => console.error('Could not remove check-in photos:', error))
-  }, [state.checkins, photoPreviews])
+    let retry
+    let current = true
+    deletePreviews(stale).then(() => {
+      if (!current) return
+      const removed = new Set(stale)
+      setPhotoPreviews((all) => Object.fromEntries(Object.entries(all).filter(([id]) => !removed.has(id))))
+    }).catch((error) => {
+      console.error('Could not remove check-in photos:', error)
+      if (current) retry = setTimeout(() => setRetryCleanup((attempt) => attempt + 1), 5000)
+    })
+    return () => {
+      current = false
+      clearTimeout(retry)
+    }
+  }, [committedCheckins, state.checkins, photoPreviews, retryCleanup])
   const [toasts, setToasts] = useState([])
   const [today, setToday] = useState(todayKey)
   const [storageError, setStorageError] = useState(false)
   const [saveAttempt, setSaveAttempt] = useState(0)
+  const keepLocalNext = useRef(false)
   useEffect(() => {
     const refresh = (event) => {
       if (event.key === STORAGE_KEY) setSaveAttempt((n) => n + 1)
@@ -208,6 +235,10 @@ export function AppProvider({ children, initialState, initialPreviews = {} }) {
     return () => window.removeEventListener('storage', refresh)
   }, [])
   const retrySave = useCallback(() => setSaveAttempt((n) => n + 1), [])
+  const keepLocalEdits = useCallback(() => {
+    keepLocalNext.current = true
+    retrySave()
+  }, [retrySave])
 
   useEffect(() => {
     const updateDay = () => setToday(todayKey())
@@ -221,20 +252,32 @@ export function AppProvider({ children, initialState, initialPreviews = {} }) {
 
   useEffect(() => {
     let current = true
-    Promise.resolve(saveState(state))
+    const keepLocal = keepLocalNext.current
+    keepLocalNext.current = false
+    const restore = pendingRestore.current?.state === state ? pendingRestore.current : null
+    Promise.resolve(saveState(state, { keepLocal }))
       .then(async (merged) => {
+        if (restore && pendingRestore.current === restore) {
+          pendingRestore.current = null
+          restore.resolve()
+        }
         if (!current) return
         setStorageError(false)
+        setCommittedCheckins((merged || state).checkins)
         if (merged) {
           if (JSON.stringify(merged.checkins) !== JSON.stringify(state.checkins)) {
             const opened = await openPreviews(merged)
             if (!current) return
-            setPhotoPreviews(opened.previews)
-          }
-          dispatch({ type: 'SYNC_SAVED_STATE', expected: state, state: merged })
+            setPhotoPreviews((all) => ({ ...all, ...opened.previews }))
+            dispatch({ type: 'SYNC_SAVED_STATE', expected: state, state: opened.state })
+          } else dispatch({ type: 'SYNC_SAVED_STATE', expected: state, state: merged })
         }
       })
       .catch((error) => {
+        if (restore && pendingRestore.current === restore) {
+          pendingRestore.current = null
+          restore.reject(error)
+        }
         if (current) setStorageError(error.message || 'Changes aren’t saved yet.')
       })
     return () => {
@@ -279,8 +322,10 @@ export function AppProvider({ children, initialState, initialPreviews = {} }) {
       today,
       storageError,
       retrySave,
+      keepLocalEdits,
       photoPreviews,
       saveCheckin,
+      restoreBackup,
     }),
     [
       state,
@@ -290,8 +335,10 @@ export function AppProvider({ children, initialState, initialPreviews = {} }) {
       today,
       storageError,
       retrySave,
+      keepLocalEdits,
       photoPreviews,
       saveCheckin,
+      restoreBackup,
       getActiveWorkout,
     ],
   )

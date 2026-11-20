@@ -74,7 +74,6 @@ export function sportScheduleContext(profile, { today, now = Date.now(), minutes
   // overall. A normal practice only asks for less on the muscles it uses.
   const systemic = relevant.some((e) => e.type === 'match' || e.effort === 'hard')
   const overlap = upcoming.find((e) => e.at < now + minutes * 60000 && e.endsAt > now)
-  const next = upcoming[0] || null
   const areas = (e) => sportById(e.sport).muscles.map((m) => m.toLowerCase()).join(', ')
   const note = overlap
     ? `${overlap.name} ${overlap.type === 'match' ? 'competition' : 'practice'} overlaps this time. Go shorter, warm up, or train later.`
@@ -86,10 +85,11 @@ export function sportScheduleContext(profile, { today, now = Date.now(), minutes
         ? `Lighter after ${recent[0].name.toLowerCase()}.`
         : ''
   const life = trainingEventContext(profile, { today, now, minutes })
+  const upcomingEvents = [...upcoming, ...life.upcoming].sort((a, b) => a.at - b.at)
   return {
-    next: life.next || next,
+    next: upcomingEvents[0] || null,
     recent: [...recent, ...life.recent],
-    upcoming: [...upcoming, ...life.upcoming].sort((a, b) => a.at - b.at),
+    upcoming: upcomingEvents,
     muscles: [...new Set([...muscles, ...life.muscles])],
     lighter: relevant.length > 0 || life.lighter,
     systemic: systemic || life.systemic,

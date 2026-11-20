@@ -165,8 +165,8 @@ export function explainDailyPlan(state, options = {}) {
 export function checkinSchedule(state, today = todayKey()) {
   const p = profileOf(state)
   const latest = [...(state.checkins || [])]
-    .filter((c) => !c.synthetic && !c.sample)
-    .sort((a, b) => b.date.localeCompare(a.date))[0]
+    .filter((c) => !c.synthetic && !c.sample && c.date <= today)
+    .sort((a, b) => b.date.localeCompare(a.date) || (b.createdAt ?? 0) - (a.createdAt ?? 0))[0]
   const next = latest ? addDays(latest.date, p.checkinDays) : today
   return {
     latest,

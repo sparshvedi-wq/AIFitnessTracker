@@ -17,6 +17,9 @@ export const INTENTS = [
   'exercise.replace',
   'activity.add',
   'filters.clear',
+  'plan.body',
+  'plan.energy',
+  'plan.tomorrow',
 ]
 
 const WORD_NUMBERS = {
@@ -180,6 +183,36 @@ export function resolveExercises(phrase, { pool = null, custom = [] } = {}) {
   return scored.filter((s) => (seen.has(s.id) ? false : seen.add(s.id)))
 }
 
+// Body words people use, to the app's planning areas (body-areas.js).
+const BODY_WORDS = [
+  [/\b(lower back|back|spine|lats?)\b/, ['Back']],
+  [/\b(upper body)\b/, ['Chest', 'Back', 'Shoulders', 'Biceps', 'Triceps']],
+  [/\b(knees?|ankles?|shins?|calf|calves|quads?|hamstrings?|thighs?|legs?|lower body|feet|foot|groin)\b/, ['Legs']],
+  [/\b(hips?|glutes?|butt)\b/, ['Glutes']],
+  [/\b(shoulders?|rotator cuff|delts?|neck)\b/, ['Shoulders']],
+  [/\b(chest|pecs?)\b/, ['Chest']],
+  [/\b(elbows?|wrists?|forearms?|arms?)\b/, ['Biceps', 'Triceps']],
+  [/\bbiceps?\b/, ['Biceps']],
+  [/\btriceps?\b/, ['Triceps']],
+  [/\b(abs|core|stomach|obliques?)\b/, ['Core']],
+]
+const PAIN = /\b(hurts?|hurting|pain|painful|injury|injured|tweaked|strained?|pulled|sprained?|twinged?|niggle|killing me)\b/
+const SORE = /\b(sore|soreness|doms|stiff|aching|achy|tight)\b/
+const AVOID = /\b(skip|no|avoid|without|rest|resting|leave out|not today)\b/
+
+/** Areas named in a phrase ("my knee" is Legs). */
+export function bodyAreas(text) {
+  let t = ` ${text} `
+  const out = []
+  for (const [pattern, areas] of BODY_WORDS) {
+    if (!pattern.test(t)) continue
+    for (const a of areas) if (!out.includes(a)) out.push(a)
+    // "lower back" is not also a back-and-legs request.
+    t = t.replace(pattern, ' ')
+  }
+  return out
+}
+
 function exercisePhrase(text, after) {
   const m = text.match(new RegExp(`(?:${after}) (?:the |my |doing )?(.+?)(?: (?:with|for|today|please|instead|and)\\b.*)?$`))
   return m ? m[1].trim() : ''
@@ -197,6 +230,32 @@ export function parseRequest(text, context) {
   if (/\b(always|from now on|every time|by default|default|usually)\b/.test(t)) out.scope = 'persistent-requested'
 
   if (has(t, KEYWORDS.clear)) out.intents.push({ type: 'filters.clear', args: {} })
+
+  // How the body feels today: pain or an injury keeps an area out, soreness
+  // eases it, "skip leg day" leaves it out. An exercise name wins over an area
+  // ("skip the leg press" swaps one exercise).
+  const pool = [...new Set([...(context.workoutIds || []), ...(context.planIds || [])])]
+  const areas = bodyAreas(t)
+  // Only body words left once the request words go ("skip leg day", "no
+  // legs today"): an area. Anything else may name an exercise.
+  const onlyBody = (phrase) => {
+    let rest = ` ${phrase} `
+    for (const [pattern] of BODY_WORDS) rest = rest.replace(new RegExp(pattern.source, 'g'), ' ')
+    return !rest.replace(/\b(skip|no|more|avoid|without|rest|resting|leave|out|not|today|day|days|please|the|my|me|i|im|want|dont|do|any|work|training)\b/g, ' ').trim()
+  }
+  const avoidArea = areas.length && AVOID.test(t) && onlyBody(t)
+  if (areas.length && PAIN.test(t)) out.intents.push({ type: 'plan.body', args: { pain: areas } })
+  else if (areas.length && SORE.test(t)) out.intents.push({ type: 'plan.body', args: { sore: areas } })
+  else if (avoidArea) out.intents.push({ type: 'plan.body', args: { pain: areas, avoid: true } })
+  if (/\b(sick|ill|unwell|flu|fever|not feeling well|under the weather|feel(ing)? (awful|terrible|rough))\b/.test(t))
+    out.intents.push({ type: 'plan.energy', args: { unwell: true } })
+  else if (/\b(tired|exhausted|knackered|drained|wiped|sleepy|fatigued|low energy|no energy|burnt out|burned out|rough night|didnt sleep|bad sleep|beat)\b/.test(t))
+    out.intents.push({ type: 'plan.energy', args: { energy: 'low' } })
+  else if (/\b(easier|lighter|go easy|take it easy|gentle|easy day|light day)\b/.test(t))
+    out.intents.push({ type: 'plan.energy', args: { intensity: 'easy' } })
+  else if (/\b(harder|tougher|push me|more challenging|challenge me|go hard|heavier)\b/.test(t))
+    out.intents.push({ type: 'plan.energy', args: { intensity: 'challenging', energy: 'high' } })
+  const bodyHandled = out.intents.some((i) => i.type === 'plan.body')
 
   // Plan changes: time and place can come together in one request.
   const minutes = parseMinutes(t)
@@ -217,16 +276,19 @@ export function parseRequest(text, context) {
   if (has(t, KEYWORDS.explain) && /(exercise|exercises|workout|plan|session|these|this|today)/.test(t))
     out.intents.push({ type: 'plan.explain', args: {} })
 
-  if (has(t, KEYWORDS.replace)) {
-    const phrase = exercisePhrase(t, 'replace|swap|switch out|instead of|change out|no more|dont want|do not want|skip the|without')
-    const pool = [...new Set([...(context.workoutIds || []), ...(context.planIds || [])])]
+  const leadingNo = /^(no|skip) /.test(t) && !bodyHandled
+  if ((has(t, KEYWORDS.replace) || leadingNo) && !bodyHandled) {
+    const phrase = leadingNo
+      ? t.replace(/^(no|skip) (more )?(the )?/, '').replace(/ (today|please)$/, '').trim()
+      : exercisePhrase(t, 'replace|swap|switch out|instead of|change out|no more|dont want|do not want|skip the|without')
     const found = phrase ? resolveExercises(phrase, { pool: pool.length ? pool : null, custom: context.custom }) : []
     const matches = found.filter((m) => m.complete)
+    const elsewhere = phrase && !matches.length && pool.length ? resolveExercises(phrase, { custom: context.custom }).find((m) => m.complete && m.score >= 40) : null
     if (!phrase || !matches.length)
       return {
         ...out,
         clarify: {
-          question: found.length ? 'Did you mean one of these?' : 'Which exercise should change?',
+          question: elsewhere ? `${elsewhere.name} isn’t in today’s plan. Change one of these?` : found.length ? 'Did you mean one of these?' : 'Which exercise should change?',
           options: (found.length ? found.slice(0, 4).map((m) => m.id) : pool).map((id) => ({ type: 'exercise.replace', args: { exId: id } })),
         },
       }
@@ -279,6 +341,8 @@ export function parseRequest(text, context) {
 
   if (!out.intents.length && has(t, KEYWORDS.activity) && /(add|log|played|tomorrow|saturday|sunday|monday|tuesday|wednesday|thursday|friday|game|match|hike|race)/.test(t))
     out.intents.push({ type: 'activity.add', args: {} })
+  if (!out.intents.length && /\b(tomorrow|next session|next workout|next time|rest of the week|this week)\b/.test(t) && /\b(what|should|plan|do|train)\b/.test(t))
+    out.intents.push({ type: 'plan.tomorrow', args: {} })
 
   if (!out.intents.length) return { ...out, unknown: true }
   // Asking about history and changing the plan in one breath: keep both,

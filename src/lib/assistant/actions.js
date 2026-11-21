@@ -14,6 +14,13 @@ import { fmtNum, resume } from '../workout.js'
 import { applyReplan, previewReplan, sessionFingerprint } from '../engine/replan.js'
 import { hashString } from '../engine/rng.js'
 import { STRENGTH_KINDS } from '../engine/ledger.js'
+import { mainAreas } from '../engine/scoring.js'
+
+/** Requests that change today's plan (the rest only read). */
+export const CHANGE_TYPES = ['plan.minutes', 'plan.place', 'exercise.replace', 'plan.body', 'plan.energy']
+
+const ENERGY_LABEL = (e) =>
+  e.unwell ? 'Not feeling well: gentle movement' : e.energy === 'low' ? 'Low energy: a lighter session' : e.intensity === 'easy' ? 'An easier session' : 'A harder session'
 
 const WARMUP = (w) => w.kind === 'sport'
 const MOVEMENT = (w) => ['recovery', 'pump'].includes(w.kind)
@@ -105,9 +112,27 @@ const previewKey = (state, plan, today) => hashString(JSON.stringify([today, con
 export function previewChanges(state, intents, { today, now }) {
   const minutes = intents.find((i) => i.type === 'plan.minutes')?.args.minutes
   const location = intents.find((i) => i.type === 'plan.place')?.args.location
+  const body = intents.filter((i) => i.type === 'plan.body')
+  const pain = [...new Set(body.flatMap((i) => i.args.pain || []))]
+  const sore = [...new Set(body.flatMap((i) => i.args.sore || []))]
+  const energy = intents.find((i) => i.type === 'plan.energy')?.args || null
   const avoid = intents.filter((i) => i.type === 'exercise.replace').map((i) => i.args.exId)
   const active = state.activeWorkout
   if (active) {
+    // Mid-workout, a sore or painful area takes out what's left that uses it.
+    const areas = new Set([...pain, ...sore])
+    if (areas.size)
+      for (const e of active.exercises || []) {
+        const m = metaOf(e.exId)
+        if (m && e.sets.some((s) => s.status === 'todo') && mainAreas(m).some((a) => areas.has(a))) avoid.push(e.exId)
+      }
+    if (!minutes && !location && !avoid.length)
+      return {
+        kind: 'unavailable',
+        reason: energy
+          ? 'This workout is under way. Tap “Too heavy” on a set or end early: either is fine.'
+          : 'Nothing left in this workout uses that area.',
+      }
     const preview = previewReplan(state, active, { minutes, location, avoid }, { today, now })
     if (!preview.ok) return { kind: 'unavailable', reason: 'This workout can’t be adjusted here.' }
     return {
@@ -133,6 +158,9 @@ export function previewChanges(state, intents, { today, now }) {
     ...(minutes ? { todayMinutes: Math.min(90, Math.max(5, minutes)) } : {}),
     ...(location ? { todayLocation: location } : {}),
     ...(avoid.length ? { avoidToday: [...new Set([...(readiness.avoidToday || []), ...avoid])] } : {}),
+    ...(pain.length ? { pain: [...new Set([...(readiness.pain || []), ...pain])] } : {}),
+    ...(sore.length ? { sore: [...new Set([...(readiness.sore || []), ...sore])] } : {}),
+    ...(energy || {}),
   }
   const nextState = { ...state, readiness: { ...readiness, ...patch, date: today } }
   const next = buildDailyPlan(nextState, { today, now, ...todayChoice(nextState, today) })
@@ -150,8 +178,12 @@ export function previewChanges(state, intents, { today, now }) {
       minutes: minutes ? { from: current.requestedMinutes, to: next.requestedMinutes } : null,
       place: location ? next.placeName : null,
       estimate: Math.round(next.estimatedSeconds / 60),
+      avoidAreas: pain,
+      soreAreas: sore,
+      painReported: body.some((i) => i.args.pain && !i.args.avoid),
+      energy: energy ? ENERGY_LABEL(energy) : null,
     },
-    changed: planKey(current) !== planKey(next) || Boolean(location || minutes),
+    changed: planKey(current) !== planKey(next) || Boolean(location || minutes || pain.length || sore.length || energy),
     plan: next,
   }
 }

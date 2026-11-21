@@ -11,6 +11,7 @@ import {
   applyPreview,
   explainResult,
   historyResult,
+  CHANGE_TYPES,
   previewChanges,
   progressResult,
   undoChange,
@@ -40,7 +41,7 @@ export default function AskAdjust({ nav, plan }) {
       today,
       plan,
       places: placesOf(profileOf(state)).map((p) => ({ id: p.id, name: p.name })),
-      planIds: plan.items.map((i) => i.exId),
+      planIds: plan?.items.map((i) => i.exId) || [],
       workoutIds: state.activeWorkout
         ? state.activeWorkout.exercises
             .filter((e) => e.sets.some((s) => s.status === 'todo'))
@@ -75,15 +76,19 @@ export default function AskAdjust({ nav, plan }) {
   function run(parsed, remote = false) {
     if (parsed.clarify) return setOutcome({ kind: 'clarify', ...parsed.clarify, remote })
     const reads = []
-    const changes = parsed.intents.filter((i) =>
-      ['plan.minutes', 'plan.place', 'exercise.replace'].includes(i.type),
-    )
+    const changes = parsed.intents.filter((i) => CHANGE_TYPES.includes(i.type))
     for (const intent of parsed.intents) {
       if (intent.type === 'history.show') reads.push(historyResult(state, intent.args, today))
       if (intent.type === 'exercise.progress') reads.push(progressResult(state, intent.args.exId, today))
-      if (intent.type === 'plan.explain') reads.push(explainResult(context.plan))
+      if (intent.type === 'plan.explain')
+        reads.push(
+          context.plan
+            ? explainResult(context.plan)
+            : { kind: 'explain', headline: 'This workout was planned when it started.', reasons: [] },
+        )
       if (intent.type === 'activity.add') reads.push({ kind: 'activity' })
       if (intent.type === 'filters.clear') reads.push({ kind: 'cleared' })
+      if (intent.type === 'plan.tomorrow') reads.push({ kind: 'tomorrow' })
     }
     const preview = changes.length ? previewChanges(state, changes, { today, now: Date.now() }) : null
     setOutcome({ kind: 'results', reads, preview, remote, scope: parsed.scope, intents: parsed.intents })
@@ -131,7 +136,7 @@ export default function AskAdjust({ nav, plan }) {
           ...o,
           preview: previewChanges(
             state,
-            o.intents.filter((i) => ['plan.minutes', 'plan.place', 'exercise.replace'].includes(i.type)),
+            o.intents.filter((i) => CHANGE_TYPES.includes(i.type)),
             { today, now: Date.now() },
           ),
           stale: true,
@@ -360,6 +365,12 @@ function ResultCard({ read, nav, onClose }) {
     )
   if (read.kind === 'cleared')
     return <p className="text-[13px] text-muted">Nothing filtered. Ask again any time.</p>
+  if (read.kind === 'tomorrow')
+    return (
+      <p className="rounded-2xl bg-surface2 p-4 text-[14px] text-ink2">
+        Tally plans each day from what you’ve done by then. Open it tomorrow and that day’s session is ready.
+      </p>
+    )
   return null
 }
 
@@ -381,6 +392,9 @@ function PreviewCard({ preview, stale, applied, scope, onApply, onUndo }) {
           </li>
         )}
         {d.place && <li>Place: {d.place}</li>}
+        {d.energy && <li>{d.energy}</li>}
+        {d.avoidAreas?.length > 0 && <li>Leaving out: {d.avoidAreas.join(', ')}</li>}
+        {d.soreAreas?.length > 0 && <li>Easier on: {d.soreAreas.join(', ')}</li>}
         {d.added.map((a) => (
           <li key={`a-${a}`}>+ {a}</li>
         ))}
@@ -391,6 +405,9 @@ function PreviewCard({ preview, stale, applied, scope, onApply, onUndo }) {
         ))}
         {!preview.changed && <li className="text-muted">Nothing would change.</li>}
       </ul>
+      {d.painReported && (
+        <p className="mt-2 text-[13px] text-muted">If the pain is sharp, or doesn’t ease in a few days, get it checked.</p>
+      )}
       {stale && <p className="mt-2 text-[13px]">Your workout changed, so this preview was updated.</p>}
       {scope === 'persistent-requested' && (
         <p className="mt-2 text-[12px] text-muted">

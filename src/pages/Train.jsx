@@ -58,9 +58,11 @@ export default function Train({ nav }) {
   const [preview, setPreview] = useState(null)
   const [editing, setEditing] = useState(undefined) // undefined closed, null new, object edit
 
+  // Not rebuilt on every logged set while a workout runs (it isn't shown then).
+  const planning = state.activeWorkout ? null : state
   const next = useMemo(
-    () => buildDailyPlan(state, { today, now, ...todayChoice(state, today) }),
-    [state, today, now],
+    () => (planning ? buildDailyPlan(planning, { today, now, ...todayChoice(planning, today) }) : null),
+    [planning, today, now],
   )
 
   const all = useMemo(() => {

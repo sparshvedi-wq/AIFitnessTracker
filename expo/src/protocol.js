@@ -3,7 +3,9 @@ export const RESPONSE_EVENT = 'tally:native-response'
 export const STORAGE_KEY = 'tally:v1'
 /** Saves from before the rename, preserved until explicit device erasure. */
 export const LEGACY_STORAGE_KEY = 'calorie-tracker:v1'
-export const MAX_SNAPSHOT = 8_000_000
+// About 1.3 MB a year for someone training four times a week: room for well
+// over a decade of history and photo-free backups.
+export const MAX_SNAPSHOT = 24_000_000
 
 /** @param {string} raw */
 export function validateSnapshot(raw) {

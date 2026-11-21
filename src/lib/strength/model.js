@@ -435,7 +435,37 @@ function stateFromAnchor(anchor, { mode, meta, unit, trendPrior }) {
  * @returns null when there is no usable evidence, otherwise
  *   { mode, state, last, used, rejected, sessions, anchored }
  */
-export function exerciseBelief({ workouts = [], records, exId, def, meta = metaOf(exId), unit = 'lb', today, now, experience, learning } = {}) {
+// Beliefs rebuilt from the whole history on every tap got slow after a year or
+// two of logs. During a workout the saved history doesn't change, so the
+// result for one exercise is kept until it does (keyed on the workouts array).
+const BELIEFS = new WeakMap()
+const NO_LEARNING = {}
+const LATEST = new WeakMap()
+function latestRecordAt(workouts) {
+  if (!LATEST.has(workouts)) LATEST.set(workouts, workouts.reduce((m, w) => Math.max(m, recordTime(w) || 0), 0))
+  return LATEST.get(workouts)
+}
+export function exerciseBelief(args = {}) {
+  const { workouts, records, exId, def, unit = 'lb', today, now, experience, learning } = args
+  // Cached only when nothing saved is later than `now`, so the time cut-off
+  // can't change the answer; an anchor's time is part of the key.
+  if (records || !Array.isArray(workouts) || !workouts.length || !(isNum(now) && now >= latestRecordAt(workouts)))
+    return buildExerciseBelief(args)
+  let byLearning = BELIEFS.get(workouts)
+  if (!byLearning) BELIEFS.set(workouts, (byLearning = new WeakMap()))
+  const learn = learning && typeof learning === 'object' ? learning : NO_LEARNING
+  let cache = byLearning.get(learn)
+  if (!cache) byLearning.set(learn, (cache = new Map()))
+  const anchor = anchorFor(learning, exId, now)
+  const key = [exId, unit, today, experience, anchor?.at ?? '', def ? `${def.id}:${def.type}:${def.weighted}` : ''].join('|')
+  if (!cache.has(key)) {
+    if (cache.size > 200) cache.clear()
+    cache.set(key, buildExerciseBelief(args))
+  }
+  return cache.get(key)
+}
+
+function buildExerciseBelief({ workouts = [], records, exId, def, meta = metaOf(exId), unit = 'lb', today, now, experience, learning } = {}) {
   const mode = strengthMode(def, meta)
   if (!mode) return null
   const trendPrior = trendPriorFor(mode, experience)

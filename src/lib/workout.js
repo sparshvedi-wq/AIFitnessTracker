@@ -673,12 +673,14 @@ export function workoutVolume(w) {
 export const oneRepMax = (weight, reps) => (reps > 0 && weight > 0 ? weight * (1 + reps / 30) : 0)
 
 export function bestLifts(workouts, exId, unit, place) {
-  let weight = 0
-  let e1rm = 0
-  let reps = 0
-  let sec = 0
+  return foldBests(emptyBests(), workouts, exId, unit, place)
+}
+
+const emptyBests = () => ({ weight: 0, e1rm: 0, reps: 0, sec: 0, assistance: null })
+function foldBests(best, workouts, exId, unit, place) {
+  let { weight, e1rm, reps, sec } = best
   // For assisted moves the best is the least assistance used for a working set.
-  let assistance = null
+  let assistance = best.assistance
   for (const w of workouts) {
     if (w.sample || ['sport', 'pump', 'recovery'].includes(w.kind)) continue
     for (const e of w.exercises) {
@@ -700,11 +702,36 @@ export function bestLifts(workouts, exId, unit, place) {
   return { weight, e1rm, reps, sec, assistance }
 }
 
+/**
+ * Best lifts so far, kept up to date as workouts are added in order: the
+ * same answers as bestLifts over every earlier workout, without rereading
+ * them all for each one (that grew with the square of the history).
+ */
+export function bestsIndex() {
+  const seen = []
+  const cache = new Map()
+  return {
+    add(w) {
+      seen.push(w)
+    },
+    best(exId, unit, place) {
+      const key = `${exId}|${unit}|${place === undefined ? '*' : String(place)}`
+      const entry = cache.get(key) || { best: emptyBests(), upTo: 0 }
+      if (entry.upTo < seen.length) {
+        entry.best = foldBests(entry.best, seen.slice(entry.upTo), exId, unit, place)
+        entry.upTo = seen.length
+        cache.set(key, entry)
+      }
+      return { ...entry.best }
+    },
+  }
+}
+
 // New personal records in this session compared with all earlier workouts.
 // Only counts exercises you've done before, so a first try isn't a "record".
-export function findRecords(session, workouts) {
+export function findRecords(session, workouts, index = null) {
   if (['sport', 'recovery', 'pump'].includes(session.kind)) return []
-  workouts = workouts.filter((w) => !w.sample && !['sport', 'recovery', 'pump'].includes(w.kind))
+  if (!index) workouts = workouts.filter((w) => !w.sample && !['sport', 'recovery', 'pump'].includes(w.kind))
   const out = []
   const groups = session.exercises.flatMap((e) => {
     if (!exerciseProfile(e.exId)?.machine) return [e]
@@ -722,7 +749,7 @@ export function findRecords(session, workouts) {
     // Machine and cable stacks differ between gyms: their numbers are only
     // compared with the same place.
     const place = exerciseProfile(e.exId)?.machine ? e.location : undefined
-    const best = bestLifts(workouts, e.exId, session.unit, place)
+    const best = index ? index.best(e.exId, session.unit, place) : bestLifts(workouts, e.exId, session.unit, place)
     if (!best.reps && !best.sec && best.assistance == null) continue
     const unit = session.unit
     if (e.type === 'time') {

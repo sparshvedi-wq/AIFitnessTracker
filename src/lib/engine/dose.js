@@ -7,6 +7,7 @@ import { MIN_REST } from './config.js'
 import { comparableSessions, historyIndex, planTarget, progressionTrend } from './progression.js'
 import { extraSetSeconds, planSeconds } from './session-time.js'
 import { strengthTarget, trainsAny } from '../strength/index.js'
+import { CEILING_MAX_REPS } from '../strength/config.js'
 
 export function baseDose(meta, def, ctx) {
   const loaded = def.weighted && !['bw', 'band'].includes(meta.load)
@@ -75,7 +76,16 @@ export function withTarget(item, meta, def, ctx) {
   ctx.strengthFit ||= new Map()
   ctx.strengthFit.set(meta.id, adaptive ? { flags: adaptive.flags || [], readiness: adaptive.facts?.readiness ?? 1, code: adaptive.code } : null)
   if (adaptive) {
-    const next = { ...item, reps: adaptive.reps, repRange: adaptive.range, targetRir: adaptive.rir }
+    // Bodyweight reps stop at 20, like every other plan: past that, a harder
+    // version is the better next step (the "outgrown" flag suggests one).
+    // A first guess borrowed from a related lift ("estimated-start") never
+    // asks for fewer reps than the bottom of the range: 3 × 1 lunges per side
+    // isn't a set anyone can learn from.
+    const firstGuess = adaptive.code === 'estimated-start' && Array.isArray(adaptive.range)
+    const reps = !def.weighted && def.type !== 'time' && Number.isFinite(adaptive.reps)
+      ? Math.min(20, firstGuess ? Math.max(adaptive.range[0], adaptive.reps) : adaptive.reps)
+      : adaptive.reps
+    const next = { ...item, reps, repRange: adaptive.range, targetRir: adaptive.rir }
     if (def.weighted) next.weight = adaptive.weight
     if (Array.isArray(adaptive.choices)) next.startChoices = adaptive.choices
     if (adaptive.offer) next.offer = adaptive.offer
@@ -110,7 +120,9 @@ export function withTarget(item, meta, def, ctx) {
   if (target.code === 'at-cap') ctx.strengthFit.set(meta.id, { flags: ['outgrown'], readiness: 1, code: 'at-cap' })
   const next = { ...item }
   if (def.type === 'time') next.sec = target.sec ?? next.sec
-  else next.reps = Math.min(def.weighted ? 15 : 20, target.reps ?? next.reps)
+  // Weighted sets stop at 15 reps, unless the heaviest weight here is reached
+  // and reps are the only way left to progress.
+  else next.reps = Math.min(def.weighted ? (target.flags?.includes('at-ceiling') ? CEILING_MAX_REPS : 15) : 20, target.reps ?? next.reps)
   if (def.weighted) next.weight = target.weight ?? null
   return {
     item: next,

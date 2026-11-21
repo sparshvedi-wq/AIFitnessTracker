@@ -1,5 +1,5 @@
 import { convertWeight } from './units.js'
-import { findRecords, isAssisted, totals } from './workout.js'
+import { bestsIndex, findRecords, isAssisted, totals } from './workout.js'
 import { metaOf } from './catalog/index.js'
 import { MIN_REST } from './engine/config.js'
 
@@ -99,19 +99,29 @@ export function rebuildRecords(workouts, previous = []) {
   )
   let prefix = 0
   while (prefix < ordered.length && ordered[prefix] === previous[prefix]) prefix++
-  return [...ordered.slice(0, prefix), ...ordered.slice(prefix).map((w, offset) => ({
-    ...w,
-    records: w.sample
-      ? w.records
-      : findRecords(
-          {
-            ...w,
-            exercises: w.exercises.map((e) => ({
-              ...e,
-              sets: e.sets.map((s) => ({ ...s, status: 'done' })),
-            })),
-          },
-          ordered.slice(0, prefix + offset),
-        ),
-  }))]
+  // Earlier workouts feed a running index of bests, so each record is found
+  // without rereading the whole history before it.
+  const index = bestsIndex()
+  for (const w of ordered.slice(0, prefix)) index.add(w)
+  const rebuilt = ordered.slice(prefix).map((w) => {
+    const next = {
+      ...w,
+      records: w.sample
+        ? w.records
+        : findRecords(
+            {
+              ...w,
+              exercises: w.exercises.map((e) => ({
+                ...e,
+                sets: e.sets.map((s) => ({ ...s, status: 'done' })),
+              })),
+            },
+            null,
+            index,
+          ),
+    }
+    index.add(w)
+    return next
+  })
+  return [...ordered.slice(0, prefix), ...rebuilt]
 }

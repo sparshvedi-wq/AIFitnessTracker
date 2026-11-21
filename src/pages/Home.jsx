@@ -39,9 +39,12 @@ export default function Home({ nav }) {
   const start = useStartWorkout(nav)
   const [detail, setDetail] = useState(null)
   const readiness = readinessOf(state, today)
+  // While a workout runs, every logged set changes state; today's plan isn't
+  // shown then, so it isn't rebuilt on each tap either.
+  const planning = state.activeWorkout ? null : state
   const next = useMemo(
-    () => buildDailyPlan(state, { today, now, ...todayChoice(state, today) }),
-    [state, today, now],
+    () => (planning ? buildDailyPlan(planning, { today, now, ...todayChoice(planning, today) }) : null),
+    [planning, today, now],
   )
   // Choosing rest is respected for the day; nothing is owed afterwards.
   const resting = readiness.rest === true

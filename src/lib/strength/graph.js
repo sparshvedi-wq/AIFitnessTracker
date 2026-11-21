@@ -424,7 +424,7 @@ function recordEvidence(G, record, { live = false, skip = () => false } = {}) {
         const target = Number(s.targetReps)
         const missed = !feel && isNum(target) && target > 0 && reps < target
         const exceeded = !feel && isNum(target) && target > 0 && reps > target
-        const base = { reps: Math.round(reps), L, a: avail, setIndex: index, bwKnown: bw.known, bwShare: (profile.bw * bw.value) / L, logged, manual: Boolean(s.manual), ...(s.test ? { test: s.test } : {}) }
+        const base = { reps: Math.round(reps), L, a: avail, setIndex: index, bwKnown: bw.known, bwShare: (profile.bw * bw.value) / L, logged, converted: fromUnit !== unit, manual: Boolean(s.manual), ...(s.test ? { test: s.test } : {}) }
         out.sets.push({ ...base, feel, missed })
         const table = tableFor(G.experience)
         if (feel) {
@@ -702,7 +702,10 @@ function summarise(G, exId, evidence, at, record, rejected, innovation, levelAft
   const prev = G.exercises.get(exId) || { n: 0, used: [], streak: { sign: 0, count: 0 } }
   const accepted = evidence.sets.filter((s) => !rejected.some((r) => r.setIndex === s.setIndex))
   const used = [...prev.used]
-  for (const s of accepted) if (evidence.profile.mode !== 'bodyweight' && !used.some((u) => Math.abs(u - s.logged) < 1e-6)) used.push(s.logged)
+  // A weight logged in the other unit (before switching lb and kg) converts to
+  // a number no gym has (36.287 kg): it still teaches the estimate, but it is
+  // not offered as a weight to use.
+  for (const s of accepted) if (evidence.profile.mode !== 'bodyweight' && !s.converted && !used.some((u) => Math.abs(u - s.logged) < 1e-6)) used.push(s.logged)
   let last = prev.last || null
   // A test set that did not go well still teaches the estimate, but it is
   // not "what was done last time": the sets after it went back to the usual
@@ -726,6 +729,8 @@ function summarise(G, exId, evidence, at, record, rejected, innovation, levelAft
       hard: atTop.some((s) => s.feel === 'hard' || s.feel === 'failed' || s.missed),
       // Said they could do many more: the next step may be bigger.
       roomy: evidence.observations.some((o) => o.reserve >= 5),
+      // Every set they rated at the top weight was "easy": ready to step up now.
+      easy: atTop.some((s) => s.feel) && atTop.every((s) => !s.feel || s.feel === 'easy'),
       place: evidence.place || null,
     }
     // Clean: at least two working sets, all at the top weight, nothing hard,

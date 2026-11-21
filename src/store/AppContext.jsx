@@ -98,7 +98,10 @@ function reducer(state, action) {
       return {
         ...state,
         activeWorkout: null,
-        workouts: rebuildRecords([...state.workouts.filter((w) => w.id !== action.workout.id), action.workout], state.workouts),
+        workouts: rebuildRecords(
+          [...state.workouts.filter((w) => w.id !== action.workout.id), action.workout],
+          state.workouts,
+        ),
         settings:
           action.workout.kind === 'sport'
             ? {
@@ -113,7 +116,13 @@ function reducer(state, action) {
       }
 
     case 'DELETE_WORKOUT':
-      return { ...state, workouts: rebuildRecords(state.workouts.filter((w) => w.id !== action.id), state.workouts) }
+      return {
+        ...state,
+        workouts: rebuildRecords(
+          state.workouts.filter((w) => w.id !== action.id),
+          state.workouts,
+        ),
+      }
 
     case 'UPDATE_WORKOUT':
       return {
@@ -127,7 +136,10 @@ function reducer(state, action) {
     case 'RESTORE_WORKOUT':
       return {
         ...state,
-        workouts: rebuildRecords([...state.workouts.filter((w) => w.id !== action.workout.id), action.workout], state.workouts),
+        workouts: rebuildRecords(
+          [...state.workouts.filter((w) => w.id !== action.workout.id), action.workout],
+          state.workouts,
+        ),
       }
 
     // Load or remove the preview history from lib/sample.js
@@ -183,14 +195,17 @@ export function AppProvider({ children, initialState, initialPreviews = {} }) {
   const [committedCheckins, setCommittedCheckins] = useState(null)
   const [retryCleanup, setRetryCleanup] = useState(0)
   const pendingRestore = useRef(null)
-  const restoreBackup = useCallback(async (data) => {
-    const restored = await prepareBackupRestore(data, state.checkins)
-    setPhotoPreviews((all) => ({ ...all, ...restored.previews }))
-    return new Promise((resolve, reject) => {
-      pendingRestore.current = { state: restored.state, resolve, reject }
-      dispatch({ type: 'IMPORT_STATE', state: restored.state })
-    })
-  }, [state.checkins])
+  const restoreBackup = useCallback(
+    async (data) => {
+      const restored = await prepareBackupRestore(data, state.checkins)
+      setPhotoPreviews((all) => ({ ...all, ...restored.previews }))
+      return new Promise((resolve, reject) => {
+        pendingRestore.current = { state: restored.state, resolve, reject }
+        dispatch({ type: 'IMPORT_STATE', state: restored.state })
+      })
+    },
+    [state.checkins],
+  )
 
   // Store the images first, then record the check-in, so a saved check-in never
   // points at images that failed to save.
@@ -210,14 +225,16 @@ export function AppProvider({ children, initialState, initialPreviews = {} }) {
     if (!stale.length) return
     let retry
     let current = true
-    deletePreviews(stale).then(() => {
-      if (!current) return
-      const removed = new Set(stale)
-      setPhotoPreviews((all) => Object.fromEntries(Object.entries(all).filter(([id]) => !removed.has(id))))
-    }).catch((error) => {
-      console.error('Could not remove check-in photos:', error)
-      if (current) retry = setTimeout(() => setRetryCleanup((attempt) => attempt + 1), 5000)
-    })
+    deletePreviews(stale)
+      .then(() => {
+        if (!current) return
+        const removed = new Set(stale)
+        setPhotoPreviews((all) => Object.fromEntries(Object.entries(all).filter(([id]) => !removed.has(id))))
+      })
+      .catch((error) => {
+        console.error('Could not remove check-in photos:', error)
+        if (current) retry = setTimeout(() => setRetryCleanup((attempt) => attempt + 1), 5000)
+      })
     return () => {
       current = false
       clearTimeout(retry)
@@ -255,38 +272,85 @@ export function AppProvider({ children, initialState, initialPreviews = {} }) {
     }
   }, [])
 
+  // During a workout every logged set is a state change, and each save writes
+  // the whole history: with a few years of logs that made taps lag. Taps a
+  // moment apart share one save (never held more than 3 s), and leaving the
+  // app or backgrounding it saves at once.
+  const saveTimer = useRef(null)
+  const saveNow = useRef(null)
+  const pendingSince = useRef(0)
+  useEffect(() => {
+    const flush = () => {
+      if (!saveTimer.current) return
+      clearTimeout(saveTimer.current)
+      saveTimer.current = null
+      saveNow.current?.()
+    }
+    const onHidden = () => document.visibilityState === 'hidden' && flush()
+    window.addEventListener('pagehide', flush)
+    window.addEventListener('tally:background', flush)
+    document.addEventListener('visibilitychange', onHidden)
+    return () => {
+      flush()
+      window.removeEventListener('pagehide', flush)
+      window.removeEventListener('tally:background', flush)
+      document.removeEventListener('visibilitychange', onHidden)
+    }
+  }, [])
+
   useEffect(() => {
     let current = true
     const keepLocal = keepLocalNext.current
     keepLocalNext.current = false
     const restore = pendingRestore.current?.state === state ? pendingRestore.current : null
-    Promise.resolve(saveState(state, { keepLocal }))
-      .then(async (merged) => {
-        if (restore && pendingRestore.current === restore) {
-          pendingRestore.current = null
-          restore.resolve()
-        }
-        if (!current) return
-        setStorageError(false)
-        setCommittedCheckins((merged || state).checkins)
-        if (merged) {
-          if (JSON.stringify(merged.checkins) !== JSON.stringify(state.checkins)) {
-            const opened = await openPreviews(merged)
-            if (!current) return
-            setPhotoPreviews((all) => ({ ...all, ...opened.previews }))
-            dispatch({ type: 'SYNC_SAVED_STATE', expected: state, state: opened.state })
-          } else dispatch({ type: 'SYNC_SAVED_STATE', expected: state, state: merged })
-        }
-      })
-      .catch((error) => {
-        if (restore && pendingRestore.current === restore) {
-          pendingRestore.current = null
-          restore.reject(error)
-        }
-        if (current) setStorageError(error.message || 'Changes aren’t saved yet.')
-      })
+    const run = () => {
+      saveTimer.current = null
+      saveNow.current = null
+      pendingSince.current = 0
+      save()
+    }
+    if (state.activeWorkout && !restore && !keepLocal) {
+      if (!pendingSince.current) pendingSince.current = Date.now()
+      saveNow.current = run
+      saveTimer.current = setTimeout(
+        run,
+        Math.max(0, Math.min(700, 3000 - (Date.now() - pendingSince.current))),
+      )
+    } else run()
+    function save() {
+      Promise.resolve(saveState(state, { keepLocal }))
+        .then(async (merged) => {
+          if (restore && pendingRestore.current === restore) {
+            pendingRestore.current = null
+            restore.resolve()
+          }
+          if (!current) return
+          setStorageError(false)
+          setCommittedCheckins((merged || state).checkins)
+          if (merged) {
+            if (JSON.stringify(merged.checkins) !== JSON.stringify(state.checkins)) {
+              const opened = await openPreviews(merged)
+              if (!current) return
+              setPhotoPreviews((all) => ({ ...all, ...opened.previews }))
+              dispatch({ type: 'SYNC_SAVED_STATE', expected: state, state: opened.state })
+            } else dispatch({ type: 'SYNC_SAVED_STATE', expected: state, state: merged })
+          }
+        })
+        .catch((error) => {
+          if (restore && pendingRestore.current === restore) {
+            pendingRestore.current = null
+            restore.reject(error)
+          }
+          if (current) setStorageError(error.message || 'Changes aren’t saved yet.')
+        })
+    }
     return () => {
       current = false
+      // A newer state replaces a save still waiting; the newer one is saved instead.
+      if (saveTimer.current) {
+        clearTimeout(saveTimer.current)
+        saveTimer.current = null
+      }
     }
   }, [state, saveAttempt])
 

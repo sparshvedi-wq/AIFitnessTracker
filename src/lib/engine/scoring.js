@@ -234,6 +234,11 @@ export function scoreCandidate(meta, ctx) {
       : (ctx.exposure.family[meta.family]?.lastAt || 0) >= dayStart
         ? 0.5
         : 0
+  // A heavy compound lift for an area that already did three or more hard
+  // compound sets in the last 30 hours: a second heavy day in a row. The
+  // other areas get today's heavy work instead (upper after lower, and back).
+  f.heavyAgain =
+    meta.role === 'compound' && mainAreas(meta).some((a) => (ctx.heavyRecent?.get(a) || 0) >= 3) ? 1 : 0
   // Repeating a main lift a couple of days later is useful practice for strength goals.
   const lastAt = ctx.exposure.exercise[meta.id]?.lastAt || 0
   const hoursSince = lastAt ? (ctx.now - lastAt) / 3600000 : Infinity
@@ -286,6 +291,7 @@ export function scoreCandidate(meta, ctx) {
     w.similarRepeat * f.similarRepeat -
     w.patternRepeat * f.patternRepeat -
     w.exactRepeat * f.exactRepeat * (f.practice ? 0.4 : 1) -
+    w.heavyAgain * f.heavyAgain -
     w.sameDay * f.sameDay +
     0.4 * f.practice
 

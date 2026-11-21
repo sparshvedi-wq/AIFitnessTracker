@@ -136,6 +136,7 @@ function fromModel(def, meta, done, target, unit, sizes) {
   else if (lighter) why = assist ? 'A little more help, from how those sets went.' : 'A little lighter, from how those sets went.'
   else if (flags.includes('outgrown'))
     why = sizes.length ? 'You’ve outgrown the dumbbells listed here.' : 'You’ve outgrown this weight. Add weight if you can.'
+  else if (flags.includes('at-ceiling')) why = 'Same weight, more reps: these are the heaviest weights here.'
   else if (flags.includes('more-reps-before-jump') || target.reps > lastReps)
     why = sizes.length && flags.includes('more-reps-before-jump')
       ? 'More reps first: your next dumbbell size isn’t listed for this place.'

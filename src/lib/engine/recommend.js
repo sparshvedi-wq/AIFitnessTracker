@@ -39,7 +39,7 @@ import { exposureFrom, sessionAsRecord } from './exposure.js'
 import { exerciseSignals } from './learning.js'
 import { realHistory, recordOutcome, recordTime } from './ledger.js'
 import { rolloverCandidates } from './rollover.js'
-import { difficultyOf, familiesToLearn, scoreCandidate } from './scoring.js'
+import { difficultyOf, familiesToLearn, mainAreas, scoreCandidate } from './scoring.js'
 import { selectBeam, selectGreedy, selectionValue } from './select.js'
 import { allocateSets, baseDose, withTarget } from './dose.js'
 import { planSeconds } from './session-time.js'
@@ -89,6 +89,21 @@ export function planningContext(state, options = {}) {
       if (!(e.sets || []).some((s) => s.kind !== 'warmup')) continue
       for (const [m, v] of Object.entries(involvementOf(exerciseProfile(e.exId)))) if (v >= 0.5) toughMuscles.add(m)
     }
+  // Heavy compound work in the last 30 hours, by main area: the recovery model
+  // rates muscles ~98% ready a day after hard squats, but a second heavy day
+  // in a row is rarely what anyone needs. Sets rated "easy" don't count.
+  const heavyRecent = new Map()
+  for (const w of strength) {
+    for (const e of w.exercises || []) {
+      const m = metaOf(e.exId)
+      if (!m || m.role !== 'compound') continue
+      const hard = (e.sets || []).filter(
+        (s) => s.kind !== 'warmup' && (!s.status || s.status === 'done') && s.feel !== 'easy' && now - (s.doneAt || recordTime(w)) <= 30 * 3600000 && now >= (s.doneAt || recordTime(w)),
+      ).length
+      if (!hard) continue
+      for (const a of mainAreas(m)) heavyRecent.set(a, (heavyRecent.get(a) || 0) + hard)
+    }
+  }
   const unwell = Boolean(r.unwell)
   // Stopping early because of feeling unwell makes the next day and a half lighter.
   const recentUnwell = strength.some(
@@ -213,6 +228,7 @@ export function planningContext(state, options = {}) {
     returning,
     tough,
     toughMuscles,
+    heavyRecent,
     lighterMuscles,
     activities,
     pace,
@@ -383,7 +399,8 @@ export function recommendStrength(state, options) {
       : ctx.minutes >= 60
         ? SELECTION.maxItems.from60
         : SELECTION.maxItems.normal
-  ctx.maxItems = Math.min(itemCap, Math.max(2, Math.floor(ctx.minutes / 7)))
+  // About six minutes per exercise: a 20-minute session holds three, not two.
+  ctx.maxItems = Math.min(itemCap, Math.max(2, Math.floor(ctx.minutes / 6)))
   // On a low-energy day, keep the highest-ranked work and leave room to recover.
   if (ctx.r.energy === 'low') ctx.maxItems = Math.max(2, Math.ceil(ctx.maxItems * 0.65))
   ctx.minItems = Math.min(2, ctx.maxItems)
@@ -415,10 +432,10 @@ export function recommendStrength(state, options) {
   for (const c of candidates) {
     const fit = ctx.strengthFit?.get(c.meta.id)
     if (!fit?.flags?.includes('outgrown') || !(ctx.signals.get(c.meta.id)?.completions > 0)) continue
-    // Only a movement that got too easy (bodyweight reps, a timed hold). A
-    // loaded exercise "outgrown" here means the weights at this place ran
-    // out, which a different movement doesn't fix.
-    if (c.def.weighted && fit.code !== 'at-cap') continue
+    // A movement that got too easy (bodyweight reps, a timed hold), or a
+    // loaded one past its reps with the heaviest weights here: a harder
+    // version (two bells instead of one, one leg instead of two) makes the
+    // same weights count again.
     const known = ctx.outgrownFamilies.get(c.meta.family)
     const difficulty = difficultyOf(c.meta)
     if (!known || difficulty > known.difficulty) ctx.outgrownFamilies.set(c.meta.family, { exId: c.meta.id, difficulty })
@@ -600,8 +617,14 @@ function finishPlan(ctx, chosen, items, screen, candidates) {
       ),
   )
   const rolloverItem = entries.find((e) => e.entry.codes.includes('rollover'))
+  // "X is back" only when X was missing from the last two strength sessions,
+  // so a favourite that simply alternates days isn't announced every time.
+  const recentStrength = ctx.history.filter((w) => !['sport', 'recovery', 'pump'].includes(w.kind)).slice(-2)
+  const inLast = new Set(
+    recentStrength.flatMap((w) => (w.exercises || []).filter((e) => (e.sets || []).some((s) => s.kind !== 'warmup' && s.status !== 'skipped')).map((e) => e.exId)),
+  )
   const preferredItem = entries.find(
-    (e) => e.entry.codes.includes('learned-preference') && ctx.signals.get(e.item.exId)?.completions,
+    (e) => e.entry.codes.includes('learned-preference') && ctx.signals.get(e.item.exId)?.completions && !inLast.has(e.item.exId),
   )
   const exploringItem = entries.find((e) => e.entry.codes.includes('exploring'))
   const recentAreas = BALANCE_AREAS.filter((a) => (ctx.exposure.area[a]?.recent || 0) >= ctx.capacity * 0.6)

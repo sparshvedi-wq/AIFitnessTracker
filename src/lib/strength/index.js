@@ -19,7 +19,7 @@ import { nextLoadLimit } from '../engine/load-preference.js'
 import { metaOf } from '../catalog/index.js'
 import { findExercise } from '../exercises.js'
 import { realHistory } from '../engine/ledger.js'
-import { BASELINE, EXTRA_REPS_BEFORE_JUMP, JUMP, STEADY_SESSIONS_BEFORE_STEP, STRENGTH_VERSION, TEST } from './config.js'
+import { BASELINE, CEILING_MAX_REPS, EXTRA_REPS_BEFORE_JUMP, JUMP, STEADY_SESSIONS_BEFORE_STEP, STRENGTH_VERSION, TEST } from './config.js'
 import { GRAPH, areaBalance, buildGraph, extendGraph, graphAt, graphRecords, liveRecord, muscleStrengths, predictExercise } from './graph.js'
 import { REF_BODYWEIGHT_KG, effectiveLoad, exerciseProfile, loggedFor, relatedExercises } from './library.js'
 import { loadGrid } from './loads.js'
@@ -320,7 +320,8 @@ function graphTarget(args, def, profile) {
   // every set reached that count, and only the weight ever steps.
   const fixed = Boolean(args.fixedReps)
   const steadyHold = Boolean(pred.seen && !args.live && !args.graph && !lighterDay && fresh && last && last.steady >= 1 && (!fixed || last.minReps >= range[0]))
-  const steadyStep = steadyHold && !args.noIncrease && last.steady >= STEADY_SESSIONS_BEFORE_STEP
+  // Sets rated "easy" are the evidence two clean repeats would give: step now.
+  const steadyStep = steadyHold && !args.noIncrease && (last.steady >= STEADY_SESSIONS_BEFORE_STEP || Boolean(last.easy))
   // "Easy, I could do 5+ more" (last time, or earlier today) allows a bigger step.
   const liveSets = args.live?.exercises?.filter((e) => e.exId === args.exId).flatMap((e) => e.sets || []) || []
   const roomy = Boolean(args.roomy || last?.roomy || liveSets.some((x) => x.status === 'done' && x.feel === 'easy' && x.reserve >= 5))
@@ -446,10 +447,15 @@ function graphTarget(args, def, profile) {
       next !== null &&
       next / lastEff <= 1 + JUMP.smallestStepMax + 1e-9 &&
       (!(profile.bw > 0) || toLogged(next) / Math.max(toLogged(lastEff), 1e-9) <= 1 + JUMP.smallestStepMax + 1e-9)
-    const top = stepOk ? range[1] : range[1] + EXTRA_REPS_BEFORE_JUMP
+    // Out of weights entirely: reps keep climbing (see CEILING_MAX_REPS).
+    const top = stepOk ? range[1] : next === null ? Math.max(range[1] + EXTRA_REPS_BEFORE_JUMP, CEILING_MAX_REPS) : range[1] + EXTRA_REPS_BEFORE_JUMP
+    // After sets rated "easy", the next weight comes as soon as the best
+    // estimate puts it inside the range, rather than one rep at a time.
+    const nextReps = stepOk ? Math.floor(repsAtFraction(next / (Math.exp(pred.level) * plannedA), pred.k) - rir + 0.3) : null
+    const easyLoadUp = Boolean(last.easy) && stepOk && !fixed && nextReps >= range[0]
     if (fixed && !stepOk) {
       // A routine's reps stay as written; with no reachable next weight it repeats.
-    } else if (last.minReps < top) {
+    } else if (last.minReps < top && !easyLoadUp) {
       p.reps = last.minReps + 1
       p.code = 'reps-up'
       p.predictedRir = Math.max(0, p.predictedRir - 1)
@@ -567,8 +573,9 @@ export function strengthNote(target, unit = 'lb') {
       : `Ready to test ${fmt(target.offer.weight)} ${unit}. You decide when you get there.`
   if (flags.includes('lightest-is-heavy')) return 'Even the lightest weight is heavy for now. Do the reps you can, or swap.'
   if (flags.includes('outgrown'))
-    return target.mode === 'reps' ? 'This is getting easy. A harder version will keep you progressing.' : 'You’ve outgrown the weights here. Add weight if you can.'
+    return target.mode === 'reps' ? 'This is getting easy. A harder version will keep you progressing.' : 'These are the heaviest weights here. More reps or a harder version come next.'
   if (flags.includes('below-range') && target.mode === 'reps') return 'Hard for now. An easier version builds up to it.'
+  if (flags.includes('at-ceiling')) return 'These are the heaviest weights here, so the reps go up instead.'
   if (flags.includes('more-reps-before-jump')) return 'A few more reps before the next weight up.'
   if (target.code === 'load-up')
     return target.mode === 'assist' ? 'A little less assistance: you’re getting stronger.' : `Up to ${fmt(target.weight)} ${unit}: you’re ready for the next weight.`

@@ -131,8 +131,9 @@ test('a move cut for time waits while its muscles recover, then comes back', () 
   const next = buildDailyPlan({ ...state, readiness: null }, { today: keyOf(t), now: t, minutes: 30 })
   assert.ok(!next.items.some((i) => i.exId === cutId), 'waits while recovering')
   state = { ...state, workouts: [...state.workouts, finishPlan(state, next, t)] }
-  // The session after, it is offered again ("back in").
-  t += 4 * HOUR
+  // The next day's session offers it again ("back in"); a third heavy
+  // session the same day would not.
+  t += 28 * HOUR
   const later = buildDailyPlan({ ...state, readiness: null }, { today: keyOf(t), now: t, minutes: 30 })
   assert.ok(later.planning.carriedFrom.some((s) => s.endsWith(`:${cutId}`)), 'comes back later')
   // Once the same work is done, nothing is owed.

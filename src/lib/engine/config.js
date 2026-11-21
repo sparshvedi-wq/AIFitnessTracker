@@ -126,6 +126,8 @@ export const WEIGHTS = {
   similarRepeat: 1.4,
   patternRepeat: 1.0,
   exactRepeat: 2.2,
+  // Heavy compound work for an area trained hard in the last 30 hours.
+  heavyAgain: 2.5,
   sameDay: 2.5,
   replacement: 1.2,
   placeAffinity: 0.4,
@@ -181,9 +183,10 @@ export const SELECTION = {
   // Exercises by requested minutes: longer sessions hold more, not just longer rests.
   maxItems: { short: 3, normal: 6, from60: 7, from75: 8 },
   // One more set per exercise than the usual cap, only where the usual cap
-  // leaves a long session unused: from an hour (from 40 minutes for someone
-  // starting out, whose usual cap is two sets).
-  stretchFromMinutes: { 'Starting out': 40, default: 60 },
+  // leaves time unused (every exercise at its cap and minutes still left):
+  // a fourth set from an hour; for someone starting out, whose usual cap is
+  // two sets, a third set in any session that has room for it.
+  stretchFromMinutes: { 'Starting out': 15, default: 60 },
   coverageBonus: 0.9,
   focusBonus: 1.2,
   transitionSec: { same: 10, change: 30 },

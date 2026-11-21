@@ -155,13 +155,14 @@ export function itemNote(entry, ctx) {
   else if (flags.includes('outgrown'))
     parts.push(
       entry.weighted
-        ? 'You’ve outgrown the weights here; add weight if you can.'
+        ? 'These are the heaviest weights here, so more reps or a harder version come next.'
         : 'This is getting easy; a harder version is next.',
     )
   else if (flags.includes('lightest-is-heavy') || (flags.includes('below-range') && !entry.weighted))
     parts.push('Hard for now: do the reps you can, with good form.')
   else if (pr.code === 'load-up') parts.push('Up a step: you’re ready for it.')
   else if (pr.code === 'load-down') parts.push('A little lighter, based on your last sets.')
+  else if (flags.includes('at-ceiling')) parts.push('The heaviest weights here, so the reps go up instead.')
   else if (flags.includes('more-reps-before-jump')) parts.push('A few more reps before the next weight up.')
   else if ((pr.facts?.readiness ?? 1) < 0.95)
     parts.push('Slightly lighter: these muscles are still recovering.')

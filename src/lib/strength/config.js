@@ -51,7 +51,9 @@ export const RESERVE = {
   5: { mean: 5, sd: 1.3, atLeast: 4 },
   // "5 or more": open-ended, so a firm floor and a wide guess above it.
   6: { mean: 7, sd: 3, atLeast: 5 },
-  8: { mean: 9, sd: 2.5, atLeast: 7 },
+  // "8 or more" is open-ended too: someone far below their limit says the
+  // same thing as someone just past 8, so the guess sits well above 8.
+  8: { mean: 11, sd: 3.5, atLeast: 7 },
 }
 // The starting-point session asks the same question after every set ("none",
 // "1 or 2", "3 or 4", "5 or more"), so 0, 1 and 6 exist too. Each count
@@ -152,6 +154,9 @@ export const MAX_REP_INCREASE_BODYWEIGHT = 3
 export const JUMP = { free: 0.1, smallestStepMax: 0.25, confidentSd: 0.06, bigDropFloor: 0.75, roomy: 0.3, roomyExternal: 0.6 }
 // When the next weight is too big a jump, reps may rise this far above the range.
 export const EXTRA_REPS_BEFORE_JUMP = 3
+// When no heavier weight exists here at all (the heaviest dumbbells, the end
+// of a stack), reps keep rising past the range instead, up to this many.
+export const CEILING_MAX_REPS = 20
 // In a live workout, change the remaining sets only when it matters.
 export const MATERIAL_REP_CHANGE = 2
 // Someone who logs their sets without saying how they felt gives the model

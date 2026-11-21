@@ -10,6 +10,7 @@
 import {
   BEGINNER_MIN_REPS,
   BODYWEIGHT_RANGE,
+  CEILING_MAX_REPS,
   CONSERVATISM,
   EXTRA_REPS_BEFORE_JUMP,
   JUMP,
@@ -153,7 +154,9 @@ export function prescribeLoad(belief, { range, rir, sets = 3, grid, last = null,
   const heavierExists = options.some((w) => w > weight + 1e-6) || grid.next(weight, 1) !== null
   const blocked = !options.some((w) => w > weight + 1e-6 && inRange(w))
   const atTop = blocked && (heavierExists || weight >= grid.max - 1e-6)
-  const topReps = atTop && !lighterDay ? hi + EXTRA_REPS_BEFORE_JUMP : hi
+  // Out of weights entirely: progress with reps, well past the usual range.
+  const ceiling = atTop && grid.next(weight, 1) === null
+  const topReps = atTop && !lighterDay ? (ceiling ? Math.max(hi + EXTRA_REPS_BEFORE_JUMP, CEILING_MAX_REPS) : hi + EXTRA_REPS_BEFORE_JUMP) : hi
   const capacity = repsAt(weight)
   let reps = clamp(Math.floor(capacity + 0.3), 1, Math.min(topReps, 50))
   if (noIncrease && isNum(last?.reps) && isNum(last?.weight) && Math.abs(weight - last.weight) < 1e-6) reps = Math.min(reps, last.reps)
@@ -165,6 +168,7 @@ export function prescribeLoad(belief, { range, rir, sets = 3, grid, last = null,
   const shortBy = ref !== null && Math.abs(weight - ref) < 1e-6 ? grace : 0.2
   if (capacity < lo - shortBy) flags.push(weight <= grid.min + 1e-6 ? 'lightest-is-heavy' : 'below-range')
   if (reps > hi) flags.push('more-reps-before-jump')
+  if (ceiling && reps > hi) flags.push('at-ceiling')
   // Outgrown means no heavier weight exists here, not just a step limit.
   if (atTop && grid.next(weight, 1) === null && capacity > topReps + 0.5) flags.push('outgrown')
   if (transfer) flags.push('estimated-start')

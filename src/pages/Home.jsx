@@ -13,7 +13,7 @@ import Icon from '../components/Icon.jsx'
 import { LineChart, MuscleBars, SectionHead, StatTile, TallyLogo } from '../components/Ink.jsx'
 import TrainingCard from '../components/TrainingCard.jsx'
 import AskAdjust from '../components/AskAdjust.jsx'
-import { TallyCard, WeekStrip, LiftedCard, useNewMarks } from '../components/HomeOverview.jsx'
+import { TallyHero, WeekStrip, useNewMarks } from '../components/HomeOverview.jsx'
 import { tallySessions } from '../lib/milestones.js'
 import ActiveSessionCard from '../components/ActiveSessionCard.jsx'
 import EventShortcut from '../components/training/EventShortcut.jsx'
@@ -74,17 +74,18 @@ export default function Home({ nav }) {
       </header>
       <h1 className="sr-only">Home</h1>
 
-      {!active && welcomeBack && (
-        <div className="mt-4 rounded-tuck border-2 border-line bg-surface p-4">
-          <p className="text-[15px] leading-relaxed text-ink2">{welcomeBack}</p>
-          <button className="text-link mt-1 !text-[15px]" onClick={() => start(shortSessionRequest())}>
-            Start with 10 easy minutes
-            <Icon name="arrowRight" size={15} className="ml-1" />
-          </button>
-        </div>
-      )}
+      <TallyHero workouts={workouts} today={today} fresh={freshMarks} comeback={Boolean(welcomeBack)} />
 
       <div className="mt-5">
+        {!active && !resting && welcomeBack && (
+          <button className="ease-back" onClick={() => start(shortSessionRequest())}>
+            <span className="min-w-0 flex-1 text-left">
+              <span className="block text-[16px] font-semibold">Ease back in</span>
+              <span className="block text-[14px] text-ink2">10 easy minutes</span>
+            </span>
+            <Icon name="arrowRight" size={18} />
+          </button>
+        )}
         {active ? (
           <ActiveSessionCard session={active} onOpen={nav.openPlayer} />
         ) : resting ? (
@@ -103,7 +104,8 @@ export default function Home({ nav }) {
           <BaselineCard nav={nav} />
         ) : (
           <>
-            {next.alternatives?.length > 0 && (
+            {/* After a break, "Ease back in" is the one alternative offered. */}
+            {!welcomeBack && next.alternatives?.length > 0 && (
               <div className="mt-4 flex gap-2" role="group" aria-label="Other options today">
                 {next.alternatives.map((alt) =>
                   alt.kind === 'movement' && next.kind !== 'recovery' ? (
@@ -148,16 +150,6 @@ export default function Home({ nav }) {
       </div>
 
       <WeekStrip state={state} today={today} />
-
-      <div className="mt-5 grid grid-cols-2 gap-3">
-        <TallyCard workouts={workouts} today={today} fresh={freshMarks} />
-        <LiftedCard
-          workouts={workouts}
-          today={today}
-          unit={settings.weightUnit}
-          onOpen={() => nav.go('history')}
-        />
-      </div>
 
       {setupPending && (
         <button className="list-row mt-3" onClick={nav.openProfile}>

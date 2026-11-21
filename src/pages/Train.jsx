@@ -12,7 +12,7 @@ import Modal from '../components/Modal.jsx'
 import { PageTitle, SectionHead } from '../components/Ink.jsx'
 import RoutineEditor from '../components/workout/RoutineEditor.jsx'
 import useStartWorkout from '../components/workout/useStartWorkout.js'
-import { buildDailyPlan, todayChoice } from '../lib/planner.js'
+import { buildDailyPlan, profileOf, readinessOf, todayChoice } from '../lib/planner.js'
 import { sportById } from '../lib/sports.js'
 import usePlanningTime, { lastRecordedAt } from '../components/training/usePlanningTime.js'
 import { sportScheduleContext } from '../lib/sport-schedule.js'
@@ -130,9 +130,7 @@ export default function Train({ nav }) {
         <>
           {/* While a workout runs, the mini bar above the tabs is its one live entry. */}
           {!state.activeWorkout && (
-            <div className="mt-4">
-              <TrainingCard compact plan={next} onStart={() => start(next)} />
-            </div>
+            <TimeFirst state={state} today={today} plan={next} onStart={() => start(next)} />
           )}
           <div className="mt-3 grid grid-cols-2 gap-3">
             <QuickAction
@@ -259,6 +257,54 @@ export default function Train({ nav }) {
     </div>
   )
 }
+const LENGTHS = [15, 20, 30, 45, 60]
+
+// Time first: say how long you have and today's session is rebuilt to fit.
+// The choice is for today only, the same one Home's adjust sheet makes.
+function TimeFirst({ state, today, plan, onStart }) {
+  const { dispatch } = useApp()
+  const profile = profileOf(state)
+  const usual = profile.flexibleTime ? null : profile.minutes
+  const chosen = todayChoice(state, today).minutes || usual
+  // Your usual length, and a length chosen elsewhere today (Home's adjust
+  // sheet offers more), always have a button.
+  const lengths = [...new Set([...LENGTHS, usual, chosen].filter(Boolean))].sort((a, b) => a - b)
+  const pick = (minutes) =>
+    dispatch({
+      type: 'SET_READINESS',
+      readiness: { ...readinessOf(state, today), todayMinutes: minutes, date: today },
+    })
+  return (
+    <section className="time-first" aria-labelledby="time-first-title">
+      <h2 id="time-first-title" className="time-first-title">
+        How long have you got?
+      </h2>
+      <div
+        className="time-first-options"
+        style={{ gridTemplateColumns: `repeat(${lengths.length}, minmax(0, 1fr))` }}
+        role="radiogroup"
+        aria-labelledby="time-first-title"
+      >
+        {lengths.map((m) => (
+          <button
+            key={m}
+            type="button"
+            role="radio"
+            aria-checked={chosen === m}
+            aria-label={`${m} minutes${m === usual ? ', your usual' : ''}`}
+            className="time-first-option"
+            onClick={() => pick(m)}
+          >
+            <span className="num">{m}</span>
+            <span>{m === usual ? 'usual' : 'min'}</span>
+          </button>
+        ))}
+      </div>
+      <TrainingCard compact plan={plan} customExercises={state.customExercises} onStart={onStart} />
+    </section>
+  )
+}
+
 function QuickAction({ icon, title, detail, onClick }) {
   return (
     <button className="tile min-h-24 p-3.5 text-left" onClick={onClick}>
@@ -349,9 +395,6 @@ function RoutinePreview({ routine, onClose, onStart, onEdit }) {
           )
         })}
       </ol>
-      <p className="mt-3 border-t border-line pt-3 text-[13px] text-muted">
-        Weights adjust to your last sessions.
-      </p>
     </Modal>
   )
 }

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { useApp } from '../store/AppContext.jsx'
 import { addDays, shortLabel, labelForKey } from '../lib/date.js'
 import { LOGGED_WORKOUT, fmtNum, personalBests } from '../lib/workout.js'
@@ -11,7 +11,9 @@ import WorkoutDetail from '../components/workout/WorkoutDetail.jsx'
 import useStartWorkout from '../components/workout/useStartWorkout.js'
 import Modal from '../components/Modal.jsx'
 import Select from '../components/Select.jsx'
-import { historyBars, historyVolumeView } from '../lib/history-view.js'
+import { historyVolumeView } from '../lib/history-view.js'
+import RhythmGrid from '../components/RhythmGrid.jsx'
+import { displayOf, hasTrainingTarget } from '../lib/preferences.js'
 
 const TYPES = [
   ['all', 'All'],
@@ -44,20 +46,22 @@ export default function History({ nav }) {
         .flatMap((w) => w.exercises.filter((e) => e.sets?.length).map((e) => [e.exId, e.name])),
     ),
   ]
-  const selected = exId || exerciseOptions[0]?.[0]
-  const trend = exerciseTrend(
-    state.workouts.filter((w) => !days || w.date >= addDays(today, -days + 1)),
-    selected,
-    unit,
-    today,
-  )
-  const sameDefinition =
-    trend.length && trend.every((r) => r.type === trend[0].type && r.weighted === trend[0].weighted)
   const volume = historyVolumeView(state.workouts, 'month', today, unit)
-  const bars = historyBars(state.workouts, today, days)
   const bests = personalBests(state.workouts.filter((w) => w.date <= today && !w.sample), unit).filter(
     (b) => b.weight || b.reps || b.sec,
   )
+  // The two newest lifting bests lead the page; the newest is called out
+  // while it is fresh.
+  const recentBests = bests
+    .filter((b) => b.weighted && b.weight > 0 && b.assistance == null)
+    .sort((a, b) => b.date.localeCompare(a.date))
+    .slice(0, 2)
+  const liftRef = useRef(null)
+  const selected = exId || recentBests[0]?.exId || exerciseOptions[0]?.[0]
+  // Progress on a lift is shown over all time, not the activity period.
+  const trend = exerciseTrend(state.workouts, selected, unit, today)
+  const sameDefinition =
+    trend.length && trend.every((r) => r.type === trend[0].type && r.weighted === trend[0].weighted)
   const topBest = Math.max(1, ...bests.filter((b) => b.weighted).map((b) => b.weight || 0))
   const hasAny = useMemo(
     () => historyTimeline(state, today, { days: 0, filter: 'all', query: '' }).rows.length > 0,
@@ -104,38 +108,121 @@ export default function History({ nav }) {
           </button>
         }
       />
-      <Segmented
-        className="mt-5"
-        label="Period"
-        value={days}
-        onChange={(v) => {
-          setDays(v)
-          setLimit(12)
-        }}
-        options={[
-          [7, '7 days'],
-          [30, '30 days'],
-          [0, 'All time'],
-        ]}
-      />
-      <section className="mt-4 rounded-tuck bg-surface p-5" aria-label="Training in this period">
-        <div className="grid grid-cols-3 gap-2">
-          {[
-            [view.days, 'Days'],
-            [view.sets, 'Sets'],
-            [view.activities, 'Other activities'],
-          ].map(([value, label]) => (
-            <StatTile key={label} value={value} label={label} className="stat-tile--bare" />
-          ))}
+      {recentBests.length > 0 && (
+        <div className="bests-strip">
+          {recentBests.map((b, i) => {
+            const fresh = i === 0 && b.date >= addDays(today, -13)
+            return (
+              <button
+                key={b.exId}
+                className={`best-card ${fresh ? 'is-new' : ''}`}
+                onClick={() => {
+                  setExId(b.exId)
+                  liftRef.current?.scrollIntoView({
+                    behavior: displayOf(state).reducedMotion ? 'auto' : 'smooth',
+                    block: 'start',
+                  })
+                }}
+              >
+                <span className="best-card-label">{fresh ? 'New best' : 'Best'}</span>
+                <span className="best-card-name">{b.name}</span>
+                <span className="best-card-value num">
+                  {fmtNum(b.weight)} {unit} × {b.reps}
+                </span>
+              </button>
+            )
+          })}
         </div>
-        <ActivityBars bars={bars} days={days} />
-      </section>
+      )}
+      {exerciseOptions.length > 0 && (
+        <section ref={liftRef} className="mt-4 scroll-mt-4 rounded-tuck bg-surface p-4" aria-label="Lift progress">
+          <div>
+            <Select
+              label="Exercise"
+              value={selected}
+              onChange={setExId}
+              options={exerciseOptions}
+              className="mt-2"
+            />
+          </div>
+          {trend.length > 1 && sameDefinition && (
+            <LineChart
+              values={trend.map((r) => (r.assisted ? -r.value : r.value))}
+              height={84}
+              minSpan={Math.max(...trend.map((r) => Math.abs(r.value))) * 0.25}
+            />
+          )}
+          <p className="mt-3 text-[14px] font-semibold text-ink2">
+            {!trend.length
+              ? 'Nothing logged yet.'
+              : !sameDefinition
+                ? 'Shown separately: the exercise changed.'
+                : trend[0]?.type === 'time'
+                  ? 'Longest set, seconds'
+                  : trend[0]?.assisted
+                    ? `Least assistance, ${unit} (the line rises as you need less)`
+                    : trend[0]?.weighted
+                      ? `Heaviest set, ${unit}`
+                      : 'Most reps in a set'}
+            {trend.length > 1 && sameDefinition && trend[0].value !== trend.at(-1).value && (
+              <span className="num font-normal text-muted">
+                {' '}
+                · {fmtNum(trend[0].value)} → {fmtNum(trend.at(-1).value)}
+              </span>
+            )}
+          </p>
+          <div className="mt-3 divide-y divide-line">
+            {trend
+              .slice(-3)
+              .reverse()
+              .map((r) => (
+                <button
+                  key={r.id}
+                  className="flex min-h-12 w-full items-center gap-3 text-left text-[15px]"
+                  onClick={() => setDetail(state.workouts.find((w) => w.id === r.id))}
+                >
+                  <span className="flex-1 text-ink2">{shortLabel(r.date)}</span>
+                  <span className="num text-[17px]">
+                    {fmtNum(r.value)}
+                    {r.type === 'time'
+                      ? ' sec'
+                      : r.assisted
+                        ? ` ${unit} assistance × ${r.reps}`
+                        : r.weighted
+                          ? ` ${unit} × ${r.reps}`
+                          : ' reps'}
+                  </span>
+                  <Icon name="chevronRight" size={15} className="text-faint" />
+                </button>
+              ))}
+          </div>
+        </section>
+      )}
+      <RhythmGrid
+        workouts={state.workouts}
+        today={today}
+        goal={hasTrainingTarget(state.settings) ? state.settings.workout.weeklyGoal : null}
+      />
       <MuscleRecovery state={state} today={today} />
       <section className="page-section">
         <SectionHead
           title="Your activity"
           right="Log workout"
           onRight={() => start({ id: 'quick', name: LOGGED_WORKOUT, items: [] })}
+        />
+        <Segmented
+          className="mt-4"
+          label="Period"
+          value={days}
+          onChange={(v) => {
+            setDays(v)
+            setLimit(12)
+          }}
+          options={[
+            [7, '7 days'],
+            [30, '30 days'],
+            [0, 'All time'],
+          ]}
         />
         <input
           aria-label="Search history"
@@ -214,73 +301,8 @@ export default function History({ nav }) {
           </div>
         )}
       </section>
-      {exerciseOptions.length > 0 && (
-        <section className="page-section rounded-tuck bg-surface p-4">
-          <SectionHead title="Your exercise history" />
-          <div className="mt-3">
-            <Select
-              label="Exercise"
-              value={selected}
-              onChange={setExId}
-              options={exerciseOptions}
-              className="mt-2"
-            />
-          </div>
-          {trend.length > 1 && sameDefinition && (
-            <LineChart
-              values={trend.map((r) => (r.assisted ? -r.value : r.value))}
-              height={84}
-              minSpan={Math.max(...trend.map((r) => Math.abs(r.value))) * 0.25}
-            />
-          )}
-          <p className="mt-3 text-[14px] font-semibold text-ink2">
-            {!trend.length
-              ? 'Nothing logged in this period.'
-              : !sameDefinition
-                ? 'Shown separately: the exercise changed.'
-                : trend[0]?.type === 'time'
-                  ? 'Longest set, seconds'
-                  : trend[0]?.assisted
-                    ? `Least assistance, ${unit} (the line rises as you need less)`
-                    : trend[0]?.weighted
-                      ? `Heaviest set, ${unit}`
-                      : 'Most reps in a set'}
-            {trend.length > 1 && sameDefinition && trend[0].value !== trend.at(-1).value && (
-              <span className="num font-normal text-muted">
-                {' '}
-                · {fmtNum(trend[0].value)} → {fmtNum(trend.at(-1).value)}
-              </span>
-            )}
-          </p>
-          <div className="mt-3 divide-y divide-line">
-            {trend
-              .slice(-3)
-              .reverse()
-              .map((r) => (
-                <button
-                  key={r.id}
-                  className="flex min-h-12 w-full items-center gap-3 text-left text-[15px]"
-                  onClick={() => setDetail(state.workouts.find((w) => w.id === r.id))}
-                >
-                  <span className="flex-1 text-ink2">{shortLabel(r.date)}</span>
-                  <span className="num text-[17px]">
-                    {fmtNum(r.value)}
-                    {r.type === 'time'
-                      ? ' sec'
-                      : r.assisted
-                        ? ` ${unit} assistance × ${r.reps}`
-                        : r.weighted
-                          ? ` ${unit} × ${r.reps}`
-                          : ' reps'}
-                  </span>
-                  <Icon name="chevronRight" size={15} className="text-faint" />
-                </button>
-              ))}
-          </div>
-        </section>
-      )}
       <details className="page-section border-t border-line">
-        <summary className="min-h-14 cursor-pointer py-4 text-[16px] font-semibold">Bests</summary>
+        <summary className="min-h-14 cursor-pointer py-4 text-[16px] font-semibold">All bests</summary>
         {volume.now > 0 && <StatTile value={fmtNum(volume.now)} unit={unit} label="Lifted this month" />}
         <div className="mt-2 divide-y divide-line">
           {bests.map((b) => (
@@ -342,47 +364,6 @@ export default function History({ nav }) {
           </>
         )}
       </Modal>
-    </div>
-  )
-}
-
-// Working sets across the chosen period: a bar per day, or per week for all time.
-function ActivityBars({ bars, days }) {
-  const max = Math.max(1, ...bars.map((b) => b.sets))
-  const total = bars.reduce((n, b) => n + b.sets, 0)
-  return (
-    <div className="mt-5">
-      <div
-        className={`flex h-24 items-end ${bars.length > 14 ? 'gap-[3px]' : 'gap-2'}`}
-        role="img"
-        aria-label={`${total} sets ${days ? `in the last ${days} days, by day` : 'in the last 12 weeks, by week'}`}
-      >
-        {bars.map((b) => (
-          <span
-            key={b.date}
-            className={`min-w-0 flex-1 rounded-[5px] ${b.sets ? 'bg-accent' : 'bg-ink/10'}`}
-            style={{ height: b.sets ? `${Math.max(12, (b.sets / max) * 100)}%` : 4 }}
-          />
-        ))}
-      </div>
-      <div
-        className="mt-2.5 flex justify-between gap-2 text-[13px] font-semibold text-ink2"
-        aria-hidden="true"
-      >
-        {bars[0].label ? (
-          bars.map((b) => (
-            <span key={b.date} className={`flex-1 text-center ${b.current ? 'text-accent-ink' : ''}`}>
-              {b.label}
-            </span>
-          ))
-        ) : (
-          <>
-            <span>{shortLabel(bars[0].date)}</span>
-            <span>{days ? 'Sets per day' : 'Last 12 weeks'}</span>
-            <span className="text-accent-ink">{days ? 'Today' : 'This week'}</span>
-          </>
-        )}
-      </div>
     </div>
   )
 }

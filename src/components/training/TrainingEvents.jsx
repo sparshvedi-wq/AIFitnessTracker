@@ -389,7 +389,7 @@ export default function TrainingEvents({ onClose, onPrepare, initial = 'list' })
                     disabled={busy || !consent || description.trim().length < 8 || (draft.impact?.source === 'ai' && draft.description === description.trim())}
                     onClick={analyze}
                   >
-                    {busy ? 'Interpreting activity…' : draft.impact?.source === 'ai' && draft.description === description.trim() ? 'Interpretation ready' : 'Interpret with GPT-6 Luna'}
+                    {busy ? 'Interpreting activity…' : draft.impact?.source === 'ai' && draft.description === description.trim() ? 'Interpretation ready' : 'Interpret with OpenAI'}
                   </button>
                 </>
               )}

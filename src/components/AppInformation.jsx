@@ -79,7 +79,7 @@ export function InfoButton({ page, className = 'text-link', children, publicLink
       <button type="button" className={className} onClick={() => setOpen(true)}>{children || TITLES[page]}</button>
       {open && (
         <Modal open onClose={() => setOpen(false)} title={TITLES[page]}>
-          <div className="pb-3 text-[15px] leading-relaxed text-ink2"><Information page={page} /></div>
+          <div className="selectable pb-3 text-[15px] leading-relaxed text-ink2"><Information page={page} /></div>
         </Modal>
       )}
     </>

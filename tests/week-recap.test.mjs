@@ -19,7 +19,10 @@ const workout = (date, options = {}) => ({
 })
 const exercise = (exId, sets) => ({ ...findExercise(exId), exId, sets })
 // A workout whose sets lift exactly `volume` (lifted weight is worked out from the sets).
-const lifted = (volume) => ({ exercises: [exercise('bench-press', [{ reps: 1, weight: volume }])], totals: { sets: 1, volume } })
+const lifted = (volume) => ({
+  exercises: [exercise('bench-press', [{ reps: 1, weight: volume }])],
+  totals: { sets: 1, volume },
+})
 
 test('compact week aligns Monday through Sunday and keeps scheduled events separate from saved work', () => {
   const s = defaultState()
@@ -65,6 +68,15 @@ test('photo reminders roll overdue dates to today, stay optional, and respect hi
   )
   s.settings.display.metricLight = true
   assert.ok(weekOverview(s, today).days.every((d) => !d.photoDue && !d.photos.length))
+})
+test('no photo reminders for people who skipped photos or are under 13', () => {
+  const s = defaultState()
+  s.settings.training.baselineMode = 'none'
+  assert.ok(weekOverview(s, today).days.every((d) => !d.photoDue))
+  s.checkins = [{ id: 'old', date: '2026-10-01' }]
+  assert.ok(weekOverview(s, today).days.some((d) => d.photoDue))
+  s.settings.training.ageGroup = 'under-13'
+  assert.ok(weekOverview(s, today).days.every((d) => !d.photoDue))
 })
 test('recap counts unique strength dates and actual sets without scheduled sport, sample or future inflation', () => {
   const s = defaultState()
@@ -187,10 +199,7 @@ test('History Month shows this calendar month and Year sums year-to-date rather 
   assert.equal(year.bars[9].volume, 700)
 })
 test('History comparisons handle a short previous month and normalize mixed weight units', () => {
-  const rows = [
-    workout('2026-02-28', lifted(100)),
-    workout('2026-03-01', { unit: 'kg', ...lifted(100) }),
-  ]
+  const rows = [workout('2026-02-28', lifted(100)), workout('2026-03-01', { unit: 'kg', ...lifted(100) })]
   const month = historyVolumeView(rows, 'month', '2026-03-31', 'kg')
   assert.equal(month.now, 100)
   assert.ok(Math.abs(month.prev - 45.359237) < 0.000001)

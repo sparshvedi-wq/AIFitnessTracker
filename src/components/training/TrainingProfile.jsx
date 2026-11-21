@@ -130,17 +130,21 @@ const timePatch = (minutes) => (minutes === 'flexible' ? { flexibleTime: true } 
 const placePatch = (location) => ({ location, ...(location === 'home' ? { hasHomeSetup: true } : {}) })
 const DEV = import.meta.env.DEV
 const ONBOARDING_OPTIONS = { previewPaywall: DEV }
-export default function TrainingProfile({ onClose }) {
+// `initialGroup` opens a returning person straight at one answer to edit
+// (a row on You), instead of the plan review.
+export default function TrainingProfile({ onClose, initialGroup = null }) {
   const { state, dispatch, toast, today } = useApp()
-  const draft = state.settings.training.onboardingDraft
+  const returning =
+    state.settings.training.completed && state.settings.training.onboardingVersion === ONBOARDING_VERSION
+  // Opening one answer from You starts from the saved plan, not an unfinished
+  // edit left in the draft.
+  const draft = returning && initialGroup ? null : state.settings.training.onboardingDraft
   const [p, setP] = useState(() => ({ baselineMode: 'none', ...profileOf(state), ...(draft?.profile || {}) }))
   const [name, setName] = useState(draft?.name ?? state.settings.name)
   const [weeklyGoal, setWeeklyGoal] = useState(draft?.weeklyGoal || state.settings.workout.weeklyGoal)
   const [goalMode, setGoalMode] = useState(
     draft?.goalMode || (hasTrainingTarget(state.settings) ? 'target' : 'flexible'),
   )
-  const returning =
-    state.settings.training.completed && state.settings.training.onboardingVersion === ONBOARDING_VERSION
   // After enough consistent training, suggest the next level (never automatic).
   const suggestedLevel = returning
     ? experienceSuggestion({
@@ -150,7 +154,7 @@ export default function TrainingProfile({ onClose }) {
       })
     : null
   const [current, setCurrent] = useState(() => {
-    const saved = draft?.step || (returning ? 'review' : 'welcome')
+    const saved = draft?.step || (returning ? initialGroup || 'review' : 'welcome')
     const steps = onboardingSteps(p, ONBOARDING_OPTIONS)
     if (!returning && !p.onboardingAgeConfirmed && steps.indexOf(saved) > steps.indexOf('age')) return 'age'
     if (!DEV && ['value-demo', 'offer', ...PAYWALL_STEPS].includes(saved)) {
@@ -167,7 +171,7 @@ export default function TrainingProfile({ onClose }) {
   )
   const [sportSearch, setSportSearch] = useState('')
   const [allSports, setAllSports] = useState(false)
-  const [editingGroup, setEditingGroup] = useState(draft?.editingGroup || null)
+  const [editingGroup, setEditingGroup] = useState(draft?.editingGroup || (returning && initialGroup) || null)
   const [environmentValid, setEnvironmentValid] = useState(true)
   const [checkingAge, setCheckingAge] = useState(false)
   const [demoNow] = useState(Date.now)

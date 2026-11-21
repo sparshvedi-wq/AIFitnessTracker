@@ -132,7 +132,7 @@ export default function BaselinePlayer({ session, onMinimize, onSaved }) {
             Movement {progress.index} of {progress.total}
           </p>
         </div>
-        <button onClick={() => setEnding(true)} className="min-h-11 px-2 text-[14px] font-semibold text-ink2">
+        <button onClick={() => setEnding(true)} className="min-h-11 min-w-11 px-2 text-[14px] font-semibold text-ink2">
           End
         </button>
       </header>
@@ -210,12 +210,12 @@ export default function BaselinePlayer({ session, onMinimize, onSaved }) {
 
         {['pick', 'do'].includes(step) && (
           <div className="mt-4 flex flex-wrap items-center justify-center gap-x-5 gap-y-1 text-[14px] font-semibold text-ink2">
-            <button className="min-h-11" onClick={() => setFormOpen(true)}>
+            <button className="min-h-11 min-w-11" onClick={() => setFormOpen(true)}>
               How to do it
             </button>
             {here.alternatives?.length > 0 && !here.sets.some((s) => s.status === 'done') && (
               <button
-                className="min-h-11"
+                className="min-h-11 min-w-11"
                 onClick={() => {
                   update((s) => swapBaselineMove(s, state.customExercises))
                   toast('Swapped for a similar movement', 'info')
@@ -224,7 +224,7 @@ export default function BaselinePlayer({ session, onMinimize, onSaved }) {
                 Swap it
               </button>
             )}
-            <button className="min-h-11" onClick={() => update(skipBaselineMove)}>
+            <button className="min-h-11 min-w-11" onClick={() => update(skipBaselineMove)}>
               Skip
             </button>
           </div>

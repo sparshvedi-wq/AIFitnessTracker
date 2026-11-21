@@ -15,6 +15,12 @@
         document.documentElement.classList.toggle('dark', dark)
         document.querySelector('meta[name="theme-color"]').setAttribute('content', dark ? '#131416' : '#F4F1EA')
       } catch (e) {}
+      // Inside the iPhone app the page should not pinch-zoom or zoom into fields.
+      if (window.ReactNativeWebView || location.protocol === 'file:') {
+        document.documentElement.classList.add('native-app')
+        var viewport = document.querySelector('meta[name="viewport"]')
+        viewport.setAttribute('content', viewport.getAttribute('content') + ', maximum-scale=1, user-scalable=no')
+      }
     </script>
   </head>
   <body>

@@ -72,7 +72,7 @@ export function FeelPrompt({ session, update, strengthCtx, onShort }) {
       <section className="mb-4 rounded-[20px] border border-accent/30 bg-surface px-4 py-3" aria-label="How many more could you have done?">
         <div className="flex items-center justify-between gap-3">
           <p className="text-[15px] font-semibold">How many more reps could you have done?</p>
-          <button type="button" className="min-h-11 shrink-0 px-2 text-[13px] text-muted" onClick={() => update((s) => skipReserve(s, easy))}>
+          <button type="button" className="-mr-2 min-h-11 min-w-11 shrink-0 px-2 text-[13px] text-muted" onClick={() => update((s) => skipReserve(s, easy))}>
             Skip
           </button>
         </div>
@@ -108,7 +108,7 @@ export function FeelPrompt({ session, update, strengthCtx, onShort }) {
         </p>
         <button
           type="button"
-          className="min-h-11 shrink-0 px-2 text-[13px] text-muted"
+          className="-mr-2 min-h-11 min-w-11 shrink-0 px-2 text-[13px] text-muted"
           onClick={() => update((s) => skipFeel(s, c))}
         >
           Skip

@@ -8,6 +8,7 @@ import {
   STORAGE_KEY,
   RESPONSE_EVENT,
   isAppOrigin,
+  isMailLink,
   parseRequest,
   resolveInkUrl,
   responseScript,
@@ -68,6 +69,19 @@ test('native actions accept only the exact app origin and known message protocol
     assert.throws(() => parseRequest(raw, url, origin))
   assert.equal(isAppOrigin(origin + '/nested', origin), true)
   assert.throws(() => parseRequest(raw.replace('storage.load', 'execute.code'), origin, origin))
+})
+
+test('support email links leave the app; other outside links and look-alikes stay blocked', () => {
+  assert.equal(isMailLink('mailto:help@example.test'), true)
+  assert.equal(isMailLink('MAILTO:help@example.test?subject=Tally'), true)
+  for (const url of ['https://example.test/mailto:help@example.test', 'javascript:mailto', 'file:///mailto.html', 'not a url'])
+    assert.equal(isMailLink(url), false)
+})
+
+test('the app can report its chosen appearance to the native shell', () => {
+  const bundle = 'file:///data/tally-web-hash/index.html'
+  const raw = JSON.stringify({ channel: CHANNEL, id: '1', method: 'appearance.set', payload: { dark: true } })
+  assert.deepEqual(parseRequest(raw, bundle, bundle).payload, { dark: true })
 })
 
 test('the installed file bundle is the only file origin allowed to use native services', () => {

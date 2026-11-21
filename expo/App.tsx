@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ActivityIndicator, AppState, Platform, Pressable, Share, StyleSheet, Text, View, useColorScheme } from 'react-native'
+import { ActivityIndicator, Alert, AppState, Linking, Platform, Pressable, Share, StyleSheet, Text, View, useColorScheme } from 'react-native'
 import Constants from 'expo-constants'
 import { StatusBar } from 'expo-status-bar'
 import { SafeAreaProvider, SafeAreaView, initialWindowMetrics } from 'react-native-safe-area-context'
@@ -20,7 +20,7 @@ import { openOfflineWeb } from './src/offline-web'
 import { createAppAPI } from './src/api'
 import { createAgeRangeCheck } from './src/age-range'
 import { createDeviceService, type HapticStyle } from './src/device-service'
-import { isAppOrigin, MAX_SNAPSHOT, parseRequest, resolveInkUrl, responseScript } from './src/protocol'
+import { isAppOrigin, isMailLink, MAX_SNAPSHOT, parseRequest, resolveInkUrl, responseScript } from './src/protocol'
 
 const AWAKE_TAG = 'tally-ink-workout'
 const CUE_CHANNEL = 'workout-timers'
@@ -63,15 +63,19 @@ async function playHaptic(style: HapticStyle) {
 }
 
 export default function App() {
-  return <SafeAreaProvider initialMetrics={initialWindowMetrics}><InkApp /><StatusBar style="auto" /></SafeAreaProvider>
+  return <SafeAreaProvider initialMetrics={initialWindowMetrics}><InkApp /></SafeAreaProvider>
 }
 
 function InkApp() {
   // WebView 14 defaults its additional-props generic to undefined; explicitly
   // use object so strict React 19 types retain the component's native props.
   const web = useRef<WebView<object>>(null)
-  // The shell around the web app matches the device theme until the app paints its own.
-  const ground = { backgroundColor: useColorScheme() === 'light' ? '#F4F1EA' : '#131416' }
+  // The shell around the web app (status bar and home indicator areas) follows the
+  // device theme until the app reports the appearance chosen in Tally.
+  const device = useColorScheme()
+  const [appearance, setAppearance] = useState<'light' | 'dark' | null>(null)
+  const dark = (appearance || device) !== 'light'
+  const ground = { backgroundColor: dark ? '#131416' : '#F4F1EA' }
   const [connectionError, setConnectionError] = useState<string | null>(null)
   const [saveFailed, setSaveFailed] = useState(false)
   const [retrying, setRetrying] = useState(false)
@@ -206,6 +210,10 @@ function InkApp() {
         case 'photo.pick':
           result = await pickPhoto(request.payload.camera === true)
           break
+        case 'appearance.set':
+          setAppearance(request.payload.dark === true ? 'dark' : 'light')
+          result = null
+          break
         case 'age.range':
           result = await ageRange.request(true)
           break
@@ -239,16 +247,26 @@ function InkApp() {
 
   const problem = devAddress.error || connectionError
   return <SafeAreaView style={[styles.safe, ground]} edges={['top', 'bottom']}>
+    <StatusBar style={dark ? 'light' : 'dark'} />
     {saveFailed && <View style={styles.saveWarning} accessibilityLiveRegion="polite"><Text style={styles.saveText}>Changes haven’t saved on this device yet.</Text><Pressable accessibilityRole="button" disabled={retrying} onPress={() => void retrySave()}><Text style={styles.link}>{retrying ? 'Saving…' : 'Retry save'}</Text></Pressable></View>}
     {problem ? <View style={styles.center}><Text style={styles.heading}>Open Tally</Text><Text style={styles.text}>{problem}</Text><Text style={styles.text}>{bundled ? 'Try opening Tally again. Your saved training stays on this device.' : 'Keep your computer running and connect to the same Wi-Fi. Your saved training stays on this device.'}</Text>{!bundled && !!uri && <Text style={styles.url}>{uri}</Text>}<Pressable accessibilityRole="button" style={styles.button} onPress={() => { setConnectionError(null); setReload(n => n + 1) }}><Text style={styles.buttonText}>Try again</Text></Pressable></View> : !uri ? <View style={styles.center}><ActivityIndicator color="#7AA2FF" /><Text style={styles.text}>Opening Tally…</Text></View> : <WebView<object>
       key={reload}
       ref={web}
       source={{ uri }}
-      originWhitelist={[offline ? 'file://' : origin]}
+      originWhitelist={[offline ? 'file://' : origin, 'mailto:*']}
       allowingReadAccessToURL={offline?.directory}
       allowFileAccess={Boolean(offline)}
       allowUniversalAccessFromFileURLs={false}
-      onShouldStartLoadWithRequest={request => request.url === 'about:blank' || isAppOrigin(request.url, origin)}
+      onShouldStartLoadWithRequest={request => {
+        if (isMailLink(request.url)) {
+          const raw = request.url.slice('mailto:'.length).split('?')[0]
+          let address = raw
+          try { address = decodeURIComponent(raw) } catch { /* Show the address as written. */ }
+          void Linking.openURL(request.url).catch(() => Alert.alert('Email Tally support', address))
+          return false
+        }
+        return request.url === 'about:blank' || isAppOrigin(request.url, origin)
+      }}
       onMessage={event => void onMessage(event)}
       onError={() => setConnectionError('We couldn’t reach Tally. Please try again.')}
       onHttpError={event => { if (event.nativeEvent.url === uri && event.nativeEvent.statusCode >= 400) setConnectionError(`The Ink server returned HTTP ${event.nativeEvent.statusCode}.`) }}
@@ -265,6 +283,8 @@ function InkApp() {
       mediaPlaybackRequiresUserAction={false}
       setSupportMultipleWindows={false}
       allowsLinkPreview={false}
+      dataDetectorTypes="none"
+      keyboardDisplayRequiresUserAction={false}
     />}
   </SafeAreaView>
 }

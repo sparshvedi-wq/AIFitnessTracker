@@ -22,7 +22,7 @@ certificate store. No SSL checks are disabled. `dev:phone` starts the Ink Vite
 server if needed, or uses its running instance, then starts Expo over LAN.
 
 - Browser app: port **5182**.
-- Expo Go launcher: port **8081**, name **Tally · Ink**, slug **tally-ink**.
+- Expo Go launcher: port **8081**, name **Tally**, slug **tally-ink**.
 - The launcher uses **Expo SDK 58** (upgraded October 27, 2026). Use the
   matching SDK 58 version of Expo Go on your phone.
 - Scan the new Expo QR code on the same Wi-Fi. Fully reopen Expo Go if it still

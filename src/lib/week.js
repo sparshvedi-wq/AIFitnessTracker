@@ -1,6 +1,6 @@
 import { addDays, fromKey } from './date.js'
 import { weekStart } from './workout.js'
-import { checkinSchedule } from './planner.js'
+import { checkinSchedule, profileOf } from './planner.js'
 import { sportOccurrences } from './sport-schedule.js'
 import { convertWeight } from './units.js'
 import { metaOf } from './catalog/index.js'
@@ -38,6 +38,13 @@ export function weekOverview(state, today, offset = 0) {
   const end = addDays(start, 6)
   const events = sportOccurrences(state.settings.training?.sportSchedule, start, end)
   const photo = checkinSchedule(state, today)
+  // Reminders only for people using photos: none under 13 (setup offers them no
+  // body photos), and none for someone who skipped photos until they take one.
+  const profile = profileOf(state)
+  const remind =
+    !state.settings.display?.metricLight &&
+    profile.ageGroup !== 'under-13' &&
+    (Boolean(photo.latest) || !['manual', 'none'].includes(profile.baselineMode))
   const dueDate = photo.due ? today : photo.next
   return {
     start,
@@ -53,7 +60,7 @@ export function weekOverview(state, today, offset = 0) {
         photos: state.settings.display?.metricLight
           ? []
           : state.checkins.filter((c) => !c.synthetic && !c.sample && c.date === date && c.date <= today),
-        photoDue: !state.settings.display?.metricLight && date === dueDate,
+        photoDue: remind && date === dueDate,
       }
     }),
   }
@@ -83,16 +90,33 @@ function exerciseProgress(current, earlier, unit) {
       const load = (s, rec) => convertWeight(s.weight || 0, rec.unit || unit, unit)
       const before = previousSets.reduce((best, s) => {
         const weight = load(s, prior)
-        return !best || weight < best.weight || (weight === best.weight && s.reps > best.reps) ? { weight, reps: s.reps } : best
+        return !best || weight < best.weight || (weight === best.weight && s.reps > best.reps)
+          ? { weight, reps: s.reps }
+          : best
       }, null)
       for (const set of currentSets) {
         const now = load(set, w)
         if (before && now < before.weight - 0.05 && set.reps >= before.reps)
-          comparisons.push({ ...base, kind: 'assist', delta: before.weight - now, from: before.weight, to: now, reps: set.reps })
+          comparisons.push({
+            ...base,
+            kind: 'assist',
+            delta: before.weight - now,
+            from: before.weight,
+            to: now,
+            reps: set.reps,
+          })
         const same = previousSets.filter((s) => Math.abs(load(s, prior) - now) < 0.05)
         const reps = same.length ? Math.max(...same.map((s) => s.reps)) : null
         if (reps && set.reps > reps)
-          comparisons.push({ ...base, kind: 'reps', delta: set.reps - reps, load: now, from: reps, to: set.reps, assisted: true })
+          comparisons.push({
+            ...base,
+            kind: 'reps',
+            delta: set.reps - reps,
+            load: now,
+            from: reps,
+            to: set.reps,
+            assisted: true,
+          })
       }
     } else if (e.weighted) {
       // Same load and more reps is directly comparable across lb/kg records.
@@ -107,7 +131,10 @@ function exerciseProgress(current, earlier, unit) {
           comparisons.push({ ...base, kind: 'reps', delta: set.reps - reps, load, from: reps, to: set.reps })
         const bestPrevious = previousSets.reduce((best, s) => {
           const weight = convertWeight(s.weight, prior.unit || unit, unit)
-          return weight > 0 && (!best || weight > best.weight || (weight === best.weight && s.reps > best.reps)) ? { weight, reps: s.reps } : best
+          return weight > 0 &&
+            (!best || weight > best.weight || (weight === best.weight && s.reps > best.reps))
+            ? { weight, reps: s.reps }
+            : best
         }, null)
         if (bestPrevious && load > bestPrevious.weight + 0.05 && set.reps >= bestPrevious.reps)
           comparisons.push({

@@ -18,6 +18,11 @@ import { eraseLocalState } from '../lib/storage.js'
 import PersonalRecords from '../components/PersonalRecords.jsx'
 import { BalanceSection } from '../components/baseline/BaselineEntry.jsx'
 import { HEALTH_NOTICE, InfoButton } from '../components/AppInformation.jsx'
+import { profileOf } from '../lib/planner.js'
+import { resolvePlace } from '../lib/places.js'
+import { SPORTS } from '../lib/sports.js'
+import { exerciseTrend } from '../lib/history-insights.js'
+import { goalLadder } from '../lib/goal-ladder.js'
 
 function compact(n) {
   if (n >= 1e6) return `${fmtNum(Math.round(n / 1e5) / 10)}M`
@@ -26,6 +31,7 @@ function compact(n) {
 }
 
 const initialOf = (name) => (name ? [...name.trim()][0]?.toUpperCase() : null)
+const GOAL_NAME = { 'General fitness': 'Feel fitter' }
 
 export default function You({ nav }) {
   const { state, dispatch, toast, today, restoreBackup: restoreStateFromBackup } = useApp()
@@ -37,7 +43,7 @@ export default function You({ nav }) {
   const display = displayOf(state)
   const progress = trainingDays(workouts, settings, today)
   const fileRef = useRef(null)
-  const [sheet, setSheet] = useState(null) // 'name' | 'weight' | 'lift' | 'goal'
+  const [sheet, setSheet] = useState(null) // 'name' | 'weight' | 'lift' | 'ladder' | 'goal'
   const [pendingImport, setPendingImport] = useState(null)
   const [restoring, setRestoring] = useState(false)
   const [confirmReset, setConfirmReset] = useState(false)
@@ -72,7 +78,37 @@ export default function You({ nav }) {
   const best = bestLifts(workouts, lift.exId, unit)
   const liftBest = liftAssisted ? best.assistance : best.weight || null
   const liftReached = liftBest != null && (liftAssisted ? liftBest <= lift.target : liftBest >= lift.target)
-  const liftProgress = liftBest == null ? 0 : liftReached ? 100 : liftAssisted ? (lift.target / liftBest) * 100 : (liftBest / lift.target) * 100
+  const liftProgress =
+    liftBest == null
+      ? 0
+      : liftReached
+        ? 100
+        : liftAssisted
+          ? (lift.target / liftBest) * 100
+          : (liftBest / lift.target) * 100
+
+  const profile = profileOf(state)
+  const sportNames = profile.sports.map((id) => SPORTS.find((x) => x.id === id)?.name).filter(Boolean)
+  const plan = [
+    ['Usual time', profile.flexibleTime ? 'Varies' : `${profile.minutes} min`, () => nav.openProfile('time')],
+    ['How often', hasTarget ? `${goal} in any 7 days` : 'When it suits you', () => setSheet('goal')],
+    [
+      'Places',
+      `${resolvePlace(profile, profile.location).name}${profile.hasHomeSetup && profile.location !== 'home' ? ' and home' : ''}`,
+      nav.openPersonal,
+    ],
+    ['Level', profile.experience, () => nav.openProfile('experience')],
+    ['Sport', sportNames.join(', ') || 'None', () => nav.openProfile('sports')],
+    ...(profile.avoidMuscles?.length ? [['Avoid', profile.avoidMuscles.join(', '), nav.openPersonal]] : []),
+    ['More', 'Variety and display', nav.openPersonal],
+  ]
+  const ladder = useMemo(
+    () =>
+      settings.liftGoal && !liftAssisted
+        ? goalLadder(exerciseTrend(workouts, lift.exId, unit, today), lift.target, unit)
+        : null,
+    [workouts, settings.liftGoal, liftAssisted, lift.exId, lift.target, unit, today],
+  )
 
   function handleFile(e) {
     const file = e.target.files?.[0]
@@ -139,49 +175,66 @@ export default function You({ nav }) {
         </button>
       )}
 
-      <button className="list-row mt-4 rounded-tuck bg-surface px-4" onClick={() => nav.openCheckins()}>
-        <span className="icon-tile">
-          <Icon name="camera" size={20} />
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="block text-[15px] font-semibold">Photo check-ins</span>
-        </span>
-        <Icon name="chevronRight" size={16} className="text-faint" />
-      </button>
+      {/* Setup offers no body photos under 13, so neither does this page. */}
+      {profile.ageGroup !== 'under-13' && (
+        <button className="list-row mt-4 rounded-tuck bg-surface px-4" onClick={() => nav.openCheckins()}>
+          <span className="icon-tile">
+            <Icon name="camera" size={20} />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-[15px] font-semibold">Photo check-ins</span>
+          </span>
+          <Icon name="chevronRight" size={16} className="text-faint" />
+        </button>
+      )}
+
+      <section className="goal-card" aria-label="Goals">
+        <div className="goal-card-head">
+          <span className="min-w-0 flex-1">
+            <span className="goal-card-label">Main goal</span>
+            <span className="goal-card-title">
+              {GOAL_NAME[settings.training.goal] || settings.training.goal}
+            </span>
+          </span>
+          <button className="goal-card-change" onClick={() => nav.openProfile('goal')}>
+            Change
+          </button>
+        </div>
+        {settings.liftGoal ? (
+          <button
+            className="goal-card-lift"
+            onClick={() => setSheet(liftAssisted || liftBest == null ? 'lift' : 'ladder')}
+          >
+            <span className="flex items-baseline justify-between gap-3">
+              <span className="min-w-0 truncate text-[15px] font-semibold">{liftDef?.name || 'Lift'}</span>
+              <span className="shrink-0 text-[14px]">
+                <b className="num text-[18px]">{liftBest == null ? '–' : fmtNum(liftBest)}</b> of{' '}
+                {fmtNum(lift.target)} {unit}
+                {liftAssisted ? ' assistance' : ''}
+              </span>
+            </span>
+            <span className="goal-card-bar" aria-hidden="true">
+              <i style={{ width: `${Math.max(liftBest == null ? 0 : 4, liftProgress)}%` }} />
+            </span>
+          </button>
+        ) : (
+          <button className="goal-card-add" onClick={() => setSheet('lift')}>
+            <Icon name="plus" size={16} />
+            Add a strength target
+          </button>
+        )}
+      </section>
 
       <section className="page-section">
-        <SectionHead title="Goals" />
-        <div className="mt-2.5 space-y-2.5">
-          {settings.liftGoal ? (
-            <GoalCard
-              title={`${liftDef?.name || 'Lift'} · ${fmtNum(lift.target)} ${unit}${liftAssisted ? ' assistance' : ''}`}
-              value={liftBest == null ? null : fmtNum(liftBest)}
-              pct={liftProgress}
-              note={
-                liftReached
-                  ? 'Reached. Set a new target when you’re ready.'
-                  : liftBest != null
-                    ? `${fmtNum(Math.abs(lift.target - liftBest))} ${unit}${liftAssisted ? ' less assistance to go' : ' to go'}`
-                    : 'Log this lift to start tracking'
-              }
-              onClick={() => setSheet('lift')}
-            />
-          ) : (
-            <AddRow label="Set a strength goal" detail="Pick a lift and a target weight" onClick={() => setSheet('lift')} />
-          )}
-          <GoalCard
-            title={hasTarget ? `Around ${goal} days in any 7` : 'Train when it suits you'}
-            value={hasTarget ? `${progress.count} of ${goal}` : null}
-            pct={hasTarget ? Math.min(100, (progress.count / goal) * 100) : null}
-            note={
-              !hasTarget
-                ? 'No weekly target. Tap to set one.'
-                : progress.count >= goal
-                  ? 'Target met. Rest when you need to.'
-                  : 'Any seven days. Nothing to make up.'
-            }
-            onClick={() => setSheet('goal')}
-          />
+        <SectionHead title="Your plan" />
+        <div className="mt-2.5 rounded-tuck bg-surface px-4">
+          {plan.map(([label, value, open], i) => (
+            <button key={label} className={`plan-row ${i ? 'border-t border-line' : ''}`} onClick={open}>
+              <span className="plan-row-label">{label}</span>
+              <span className="plan-row-value">{value}</span>
+              <Icon name="chevronRight" size={15} className="shrink-0 text-faint" />
+            </button>
+          ))}
         </div>
       </section>
 
@@ -228,14 +281,7 @@ export default function You({ nav }) {
       <section className="page-section">
         <SectionHead title="Settings" />
         <div className="mt-2.5 rounded-tuck bg-surface px-4">
-          <button className="list-row" onClick={nav.openPersonal}>
-            <RowIcon name="settings" />
-            <span className="min-w-0 flex-1">
-              <span className="block text-[15px]">Training preferences</span>
-            </span>
-            <Icon name="chevronRight" size={15} className="text-faint" />
-          </button>
-          <div className="border-t border-line py-4">
+          <div className="py-4">
             <p className="mb-2 flex items-center gap-3 text-[15px]">
               <RowIcon name="moon" />
               Appearance
@@ -339,7 +385,11 @@ export default function You({ nav }) {
             <RowIcon name="download" />
             <span className="flex-1 text-[15px]">Export backup</span>
           </button>
-          <button className="list-row border-t border-line" disabled={restoring} onClick={() => void restoreBackup()}>
+          <button
+            className="list-row border-t border-line"
+            disabled={restoring}
+            onClick={() => void restoreBackup()}
+          >
             <RowIcon name="upload" />
             <span className="flex-1 text-[15px]">Restore from backup</span>
           </button>
@@ -378,6 +428,16 @@ export default function You({ nav }) {
           goal={lift}
           unit={unit}
           onSave={(g) => update({ liftGoal: g })}
+        />
+      )}
+      {sheet === 'ladder' && ladder && (
+        <LadderSheet
+          onClose={() => setSheet(null)}
+          onChange={() => setSheet('lift')}
+          name={liftDef?.name || 'Lift'}
+          target={lift.target}
+          unit={unit}
+          ladder={ladder}
         />
       )}
       {sheet === 'goal' && (
@@ -420,17 +480,80 @@ export default function You({ nav }) {
         onClose={() => setConfirmReset(false)}
       />
       <Modal open={erasing} onClose={() => {}} title="Erasing Tally data" maxWidth="max-w-sm">
-        <p role="status" className="text-muted">This may take a moment.</p>
+        <p role="status" className="text-muted">
+          This may take a moment.
+        </p>
       </Modal>
-      <ConfirmDialog
-        open={Boolean(testingReset)}
-        title={testingReset === 'onboarding' ? 'Reset to onboarding?' : 'Reset after onboarding?'}
-        message={`This clears workouts, active sessions, routines, custom exercises, check-ins and measurements on this device. ${testingReset === 'onboarding' ? 'Preferences also reset.' : 'Training preferences stay saved.'}`}
-        confirmLabel="Reset test run"
-        onConfirm={() => nav.resetTesting(testingReset)}
-        onClose={() => setTestingReset(null)}
-      />
+      {import.meta.env.DEV && (
+        <ConfirmDialog
+          open={Boolean(testingReset)}
+          title={testingReset === 'onboarding' ? 'Reset to onboarding?' : 'Reset after onboarding?'}
+          message={`This clears workouts, active sessions, routines, custom exercises, check-ins and measurements on this device. ${testingReset === 'onboarding' ? 'Preferences also reset.' : 'Training preferences stay saved.'}`}
+          confirmLabel="Reset test run"
+          onConfirm={() => nav.resetTesting(testingReset)}
+          onClose={() => setTestingReset(null)}
+        />
+      )}
     </div>
+  )
+}
+
+function LadderSheet({ onClose, onChange, name, target, unit, ladder }) {
+  const { done, ahead } = ladder
+  const rows = [
+    ...[...ahead].reverse().map((value, i, list) => ({
+      value,
+      state: value === target ? 'target' : i === list.length - 1 ? 'next' : 'ahead',
+    })),
+    ...[...done].reverse().map((p, i, list) => ({
+      value: p.value,
+      date: p.date,
+      state: i === 0 ? 'now' : i === list.length - 1 ? 'start' : 'done',
+    })),
+  ]
+  const note = (r) =>
+    r.state === 'target'
+      ? 'Target'
+      : r.state === 'next'
+        ? 'Next'
+        : r.state === 'now'
+          ? `Now · ${shortLabel(r.date)}`
+          : r.state === 'start'
+            ? `Start · ${shortLabel(r.date)}`
+            : r.date
+              ? shortLabel(r.date)
+              : ''
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title={name}
+      subtitle={`To ${fmtNum(target)} ${unit}`}
+      footer={
+        <button className="btn-secondary h-[50px] w-full" onClick={onChange}>
+          Change target
+        </button>
+      }
+    >
+      <ol className="ladder" aria-label="Steps to your target, highest first">
+        {rows.map((r) => (
+          <li key={`${r.state}-${r.value}-${r.date || ''}`} className={`ladder-step is-${r.state}`}>
+            <span className="ladder-node" aria-hidden="true">
+              {['now', 'done', 'start'].includes(r.state) && (
+                <Icon name="check" size={13} strokeWidth={3.2} />
+              )}
+            </span>
+            <span className="num ladder-value">
+              {fmtNum(r.value)} {unit}
+            </span>
+            <span className="ladder-note">{note(r)}</span>
+          </li>
+        ))}
+      </ol>
+      {ahead.length > 0 && (
+        <p className="mt-4 text-[15px] text-ink2">Each step comes when your sets feel easy.</p>
+      )}
+    </Modal>
   )
 }
 
@@ -439,40 +562,6 @@ function RowIcon({ name, danger = false }) {
     <span className={`dot h-8 w-8 rounded-[10px] bg-surface2 ${danger ? 'text-danger' : 'text-ink'}`}>
       <Icon name={name} size={16} strokeWidth={1.7} />
     </span>
-  )
-}
-
-function GoalCard({ title, value, pct, note, onClick }) {
-  return (
-    <button onClick={onClick} className="block w-full rounded-tuck bg-surface p-4 text-left">
-      <span className="flex items-baseline justify-between gap-3">
-        <span className="text-[15px] font-semibold">{title}</span>
-        {value && <span className="num shrink-0 text-[18px]">{value}</span>}
-      </span>
-      {pct != null && (
-        <span className="mt-3 block h-1.5 rounded-full bg-line">
-          <span className="block h-1.5 rounded-full bg-accent" style={{ width: `${pct}%` }} />
-        </span>
-      )}
-      {note && <span className="mt-2 block text-[13px] text-muted">{note}</span>}
-    </button>
-  )
-}
-
-function AddRow({ label, detail, onClick }) {
-  return (
-    <button
-      onClick={onClick}
-      className="list-row min-h-16 rounded-tuck border border-dashed border-outline px-4"
-    >
-      <span className="dot h-8 w-8 bg-surface2 text-accent">
-        <Icon name="plus" size={16} />
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block text-[15px] font-semibold">{label}</span>
-        {detail && <span className="mt-0.5 block text-[13px] text-muted">{detail}</span>}
-      </span>
-    </button>
   )
 }
 
@@ -565,7 +654,9 @@ function WeightSheet({ onClose, unit, today, last, onSave }) {
 
 function LiftSheet({ onClose, goal, unit, onSave }) {
   const [exId, setExId] = useState(goal.exId)
-  const [target, setTarget] = useState(goal.target || isAssisted(goal.exId) ? String(Math.round(goal.target * 10) / 10) : '')
+  const [target, setTarget] = useState(
+    goal.target || isAssisted(goal.exId) ? String(Math.round(goal.target * 10) / 10) : '',
+  )
   const assistance = isAssisted(exId)
   const value = Number(target)
   const lifts = EXERCISES.filter((e) => e.weighted && e.type !== 'time')
@@ -578,7 +669,8 @@ function LiftSheet({ onClose, goal, unit, onSave }) {
       onSave={() => onSave({ exId, target: value })}
     >
       <label className="field-label mt-2" htmlFor="lift-target">
-        Target ({unit}{assistance ? ' assistance' : ''})
+        Target ({unit}
+        {assistance ? ' assistance' : ''})
       </label>
       <input
         id="lift-target"

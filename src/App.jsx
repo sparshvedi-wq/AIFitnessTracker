@@ -19,6 +19,7 @@ import WorkoutSwitchDialog from './components/workout/WorkoutSwitchDialog.jsx'
 import { endForSwitch } from './lib/workout-switch.js'
 import { feel } from './lib/coach.js'
 import { firstSessionAchievement } from './lib/milestones.js'
+import { isNativeApp, nativeRequest } from './lib/native.js'
 
 const SessionSetup = lazy(() => import('./components/training/SessionSetup.jsx'))
 const TrainingProfile = lazy(() => import('./components/training/TrainingProfile.jsx'))
@@ -59,6 +60,8 @@ function useTheme(preference = 'system') {
       document.documentElement.style.colorScheme = dark ? 'dark' : 'light'
       const bg = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim().split(/\s+/)
       document.querySelector('meta[name="theme-color"]')?.setAttribute('content', `rgb(${bg.join(',')})`)
+      // The iPhone app colours the status bar and home indicator areas to match.
+      if (isNativeApp()) void nativeRequest('appearance.set', { dark }).catch(() => {})
       try {
         localStorage.setItem('tally:theme', preference)
       } catch {
@@ -149,7 +152,8 @@ export default function App() {
         setPendingWorkout({ continueWith: () => setSetup(routine), sessionId: state.activeWorkout.id })
       else setSetup(routine)
     },
-    openProfile: () => setProfileOpen(true),
+    // A group name opens one answer to edit; anything else (a click event) opens the plan.
+    openProfile: (group) => setProfileOpen(typeof group === 'string' ? group : true),
     openCheckins: (id) => {
       setPhotoId(typeof id === 'string' ? id : null)
       setPhotosOpen(true)
@@ -214,7 +218,11 @@ export default function App() {
           />
         )}
         {profileOpen && (
-          <TrainingProfile onClose={() => setProfileOpen(false)} onPhotos={() => setPhotosOpen(true)} />
+          <TrainingProfile
+            initialGroup={typeof profileOpen === 'string' ? profileOpen : null}
+            onClose={() => setProfileOpen(false)}
+            onPhotos={() => setPhotosOpen(true)}
+          />
         )}
         {eventsOpen && (
           <TrainingEvents

@@ -13,6 +13,8 @@ export type DeviceServices = {
   load: (key: string) => Promise<string | null>
   save: (key: string, value: string) => Promise<unknown>
   remove: (key: string) => Promise<unknown>
+  listKeys: () => Promise<string[]>
+  clearBackupCache: () => void
   say: (text: string) => Promise<void>
   haptic: (style: HapticStyle) => Promise<void>
   awake: (active: boolean) => Promise<void>
@@ -25,6 +27,8 @@ export type DeviceServices = {
   cancelCue: (id: string) => Promise<void>
 }
 
+const PHOTO_DRAFT = 'tally:photo-draft'
+const MAX_DRAFT = 16_000_000
 const PHOTO_PREFIX = 'tally:photo:'
 const MAX_PREVIEW = 1_000_000
 const ANGLES = ['front', 'side', 'back']
@@ -54,6 +58,12 @@ export function createDeviceService(device: DeviceServices) {
   let saveSequence = 0
   let systemSheetOpen = false
 
+  function queueWrite(work: () => Promise<unknown>) {
+    const result = writes.then(work)
+    writes = result.catch(() => {})
+    return result
+  }
+
   async function save(raw: unknown) {
     const sequence = ++saveSequence
     lastRaw = typeof raw === 'string' ? raw : null
@@ -64,8 +74,7 @@ export function createDeviceService(device: DeviceServices) {
       device.saveStatus(true)
       throw error
     }
-    const work = writes.then(() => device.save(STORAGE_KEY, raw))
-    writes = work.catch(() => {})
+    const work = queueWrite(() => device.save(STORAGE_KEY, raw))
     try {
       await work
       if (sequence === saveSequence) device.saveStatus(false)
@@ -93,6 +102,39 @@ export function createDeviceService(device: DeviceServices) {
           return raw
         }
         case 'storage.save': return save(payload.raw)
+        case 'storage.erase': {
+          const sequence = ++saveSequence
+          await queueWrite(async () => {
+            device.clearBackupCache()
+            const keys = await device.listKeys()
+            for (const key of keys) {
+              if (key === STORAGE_KEY || key === LEGACY_STORAGE_KEY || key === PHOTO_DRAFT || key.startsWith(PHOTO_PREFIX)) {
+                await device.remove(key)
+              }
+            }
+            if (sequence === saveSequence) lastRaw = null
+          })
+          if (sequence === saveSequence) device.saveStatus(false)
+          return null
+        }
+        case 'photoDraft.read': {
+          await writes
+          const raw = await device.load(PHOTO_DRAFT)
+          return raw ? JSON.parse(raw) : null
+        }
+        case 'photoDraft.write': {
+          const value = payload.value as Record<string, unknown> | undefined
+          if (!value || typeof value.at !== 'number' || !Number.isFinite(value.at) || !value.photos || typeof value.photos !== 'object') {
+            throw new Error('Invalid photo draft.')
+          }
+          const raw = JSON.stringify(value)
+          if (raw.length > MAX_DRAFT) throw new Error('The draft photos are too large.')
+          await queueWrite(() => device.save(PHOTO_DRAFT, raw))
+          return null
+        }
+        case 'photoDraft.clear':
+          await queueWrite(() => device.remove(PHOTO_DRAFT))
+          return null
         case 'photos.load': {
           const ids = photoIds(payload.ids)
           const found: Record<string, unknown> = {}
@@ -105,7 +147,9 @@ export function createDeviceService(device: DeviceServices) {
         }
         case 'photos.save': {
           if (!isPhotoId(payload.id)) throw new Error('Invalid check-in.')
-          await device.save(PHOTO_PREFIX + payload.id, JSON.stringify(validPreviews(payload.previews)))
+          const key = PHOTO_PREFIX + payload.id
+          const raw = JSON.stringify(validPreviews(payload.previews))
+          await queueWrite(() => device.save(key, raw))
           return null
         }
         case 'timer.schedule': {

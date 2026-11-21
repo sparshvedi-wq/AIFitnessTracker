@@ -42,7 +42,7 @@ export function onboardingSteps(p) {
     'recovery-demo',
     'photo-demo',
     'photo-choice',
-    ...(p.baselineMode === 'manual' ? [] : ['photos']),
+    ...(!['manual', 'none'].includes(p.baselineMode) && p.ageGroup !== 'under-13' ? ['photos'] : []),
     ...(p.baselineMode === 'manual' ? ['manual'] : []),
     // Act 2: the plan is built, then they use it: less time mid-workout,
     // where the cut moves go, and weights from a tap.

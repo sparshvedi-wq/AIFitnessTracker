@@ -26,6 +26,8 @@ export const INTENTS = [
 const name = z.string().trim().min(1).max(60)
 export const assistRequest = z
   .object({
+    consent: z.literal(true),
+    ageGroup: z.literal('18+'),
     text: z.string().trim().min(2).max(200),
     today: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
     timeZone: z.string().max(64).regex(/^[A-Za-z0-9_+\-/]+$/),

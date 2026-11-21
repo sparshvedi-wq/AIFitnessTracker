@@ -1,7 +1,7 @@
 export const CHANNEL = 'tally-native-v1'
 export const RESPONSE_EVENT = 'tally:native-response'
 export const STORAGE_KEY = 'tally:v1'
-/** Saves from before the rename; read as a fallback and never deleted. */
+/** Saves from before the rename, preserved until explicit device erasure. */
 export const LEGACY_STORAGE_KEY = 'calorie-tracker:v1'
 export const MAX_SNAPSHOT = 8_000_000
 
@@ -39,10 +39,15 @@ export function resolveInkUrl(hostUri, override) {
 
 /** @param {string} url @param {string} origin */
 export function isAppOrigin(url, origin) {
-  try { return new URL(url).origin === origin } catch { return false }
+  try {
+    const candidate = new URL(url)
+    if (!origin.startsWith('file:')) return candidate.origin === origin
+    candidate.hash = ''
+    return candidate.protocol === 'file:' && candidate.href === origin
+  } catch { return false }
 }
 
-const methods = new Set(['storage.load', 'storage.save', 'photos.load', 'photos.save', 'photos.delete', 'timer.schedule', 'timer.cancel', 'speech.say', 'haptics.buzz', 'screen.keepAwake', 'share.text', 'backup.export', 'backup.pick', 'photo.pick'])
+const methods = new Set(['storage.load', 'storage.save', 'storage.erase', 'photoDraft.read', 'photoDraft.write', 'photoDraft.clear', 'photos.load', 'photos.save', 'photos.delete', 'timer.schedule', 'timer.cancel', 'speech.say', 'haptics.buzz', 'screen.keepAwake', 'share.text', 'backup.export', 'backup.pick', 'photo.pick', 'api.request', 'api.cancel'])
 
 /** @param {string} raw @param {string} url @param {string} origin */
 export function parseRequest(raw, url, origin) {

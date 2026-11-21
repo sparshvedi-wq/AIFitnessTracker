@@ -1,12 +1,14 @@
 import { BROWSER_CONFLICT, withSaveLock, mergeBrowserEdits } from './browser-save.js'
 import { todayKey } from './date.js'
-import { isNativeApp, persistNativeState, readNativeState } from './native.js'
+import { isNativeApp, nativeRequest, persistNativeState, readNativeState } from './native.js'
 import { DEFAULT_PROFILE } from './planner.js'
 import { DEFAULT_DISPLAY } from './preferences.js'
 import { LEGACY_STORAGE_KEY, STORAGE_KEY, validateSnapshot } from '../../expo/src/protocol.js'
 import { EXERCISES, ORIGINAL_IDS } from './exercises.js'
 import { migrateExerciseIds, ID_MIGRATION_VERSION } from './catalog/migrations.js'
 import { normalizeLearning } from './engine/learning.js'
+import { clearPreviews } from './photo-store.js'
+import { photoDraft } from './photo-draft.js'
 import { validPersonalRecord } from './personal-records.js'
 
 export { STORAGE_KEY }
@@ -70,11 +72,13 @@ const CATALOG = {
 }
 
 function readBrowserSave() {
-  // Older versions saved under the legacy key. It is read, never deleted.
+  // Older versions saved under the legacy key. Explicit device erasure removes this fallback too.
   return localStorage.getItem(STORAGE_KEY) ?? localStorage.getItem(LEGACY_STORAGE_KEY)
 }
 
 const CONFLICT_KEY = 'tally:conflicting-edit'
+export const ERASE_KEY = 'tally:erased'
+let eraseVersion = null
 let browserBase = null
 let browserRaw = null
 let conflictingRaw = null
@@ -97,6 +101,7 @@ export function loadState() {
     const raw = isNativeApp() ? readNativeState() : readBrowserSave()
     const state = raw ? normalizeState(validateSnapshot(raw)) : defaultState()
     if (!isNativeApp()) {
+      eraseVersion = localStorage.getItem(ERASE_KEY)
       const recovery = recoverBrowserEdits()
       browserBase = recovery?.base || state
       browserRaw = recovery ? null : raw
@@ -157,11 +162,36 @@ export function normalizeState(parsed) {
   return migrateExerciseIds(normalized, CATALOG).state
 }
 
+function clearWebPreferences() {
+  for (const key of ['tally:assist-client', 'tally:seen-marks', 'tally:theme']) localStorage.removeItem(key)
+  sessionStorage.removeItem(CONFLICT_KEY)
+}
+
+export async function eraseLocalState() {
+  if (isNativeApp()) {
+    if (window.location.protocol !== 'file:') await photoDraft('clear')
+    await nativeRequest('storage.erase', {}, 60_000)
+    try { clearWebPreferences() } catch { /* The file origin may disable browser storage. */ }
+    return
+  }
+  if (typeof indexedDB !== 'undefined') {
+    await photoDraft('clear')
+    await clearPreviews()
+  }
+  await withSaveLock(() => {
+    clearWebPreferences()
+    localStorage.setItem(ERASE_KEY, String(Date.now()))
+    localStorage.removeItem(LEGACY_STORAGE_KEY)
+    localStorage.removeItem(STORAGE_KEY)
+  })
+}
+
 export function saveState(state, { keepLocal = false } = {}) {
   try {
     const raw = JSON.stringify(state)
     if (isNativeApp()) return persistNativeState(raw)
     return withSaveLock(() => {
+      if (localStorage.getItem(ERASE_KEY) !== eraseVersion) throw new Error('Tally data was erased in another tab.')
       const disk = readBrowserSave()
       let merged = state
       if (disk && browserBase && (disk !== browserRaw || browserBase !== lastWritten)) {

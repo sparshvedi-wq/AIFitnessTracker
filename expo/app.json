@@ -7,21 +7,28 @@
     "userInterfaceStyle": "automatic",
     "backgroundColor": "#131416",
     "scheme": "tally-ink",
+    "icon": "./assets/icon.png",
+    "updates": { "enabled": false },
     "platforms": [
       "ios",
       "android"
     ],
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "config": { "usesNonExemptEncryption": false }
     },
     "android": {
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "allowBackup": false
     },
     "plugins": [
       "expo-status-bar",
+      "expo-asset",
+      ["expo-splash-screen", { "image": "./assets/splash.png", "imageWidth": 140, "backgroundColor": "#131416" }],
       "expo-sqlite",
+      "./with-local-data.cjs",
       "expo-sharing",
-      ["expo-image-picker", { "photosPermission": "Choose your own fitness check-in photos.", "cameraPermission": "Take an optional fitness check-in photo.", "microphonePermission": false }]
+      ["expo-image-picker", { "photosPermission": "Choose optional check-in photos to save on your device. Tally asks separately before sharing them with AI.", "cameraPermission": "Take an optional check-in photo to save on your device. Tally asks separately before sharing it with AI.", "microphonePermission": false }]
     ]
   }
 }

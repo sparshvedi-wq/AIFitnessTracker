@@ -3,11 +3,14 @@
 // after the person submits, and never on load, keystrokes or timers. The
 // reply is treated as a suggestion: names are re-resolved locally and
 // anything doubtful becomes a clarification.
+import { postAppJSON } from '../app-api.js'
+import { uid } from '../id.js'
 import { addDays } from '../date.js'
 import { INTENTS, resolveExercises } from './parse.js'
 
 const TIMEOUT_MS = 9000
 const CLIENT_KEY = 'tally:assist-client'
+let sessionClient
 
 export function remoteInterpretationAvailable() {
   const flag = typeof import.meta !== 'undefined' ? import.meta.env?.VITE_ASSIST_AI : undefined
@@ -24,7 +27,7 @@ function clientId() {
     }
     return id
   } catch {
-    return 'anonymous-device'
+    return sessionClient ??= 'session-' + uid()
   }
 }
 
@@ -78,29 +81,33 @@ export function toParsed(reply, context) {
 }
 
 export async function interpretRemotely(text, context, signal) {
-  const timeout = AbortSignal.timeout(TIMEOUT_MS)
-  const combined = AbortSignal.any ? AbortSignal.any([signal, timeout]) : signal
+  const controller = new AbortController()
+  const cancel = () => controller.abort()
+  signal?.addEventListener('abort', cancel, { once: true })
+  if (signal?.aborted) cancel()
+  const timeout = setTimeout(cancel, TIMEOUT_MS)
   try {
-    const res = await fetch('/api/assistant/interpret', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      signal: combined,
-      body: JSON.stringify({
-        text: text.slice(0, 200),
-        today: context.today,
-        timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
-        places: context.places.map((p) => p.name).slice(0, 12),
-        exercises: (context.workoutIds?.length ? context.workoutIds : context.planIds)
-          .map((id) => context.nameOf?.(id) || id)
-          .slice(0, 12),
-        clientId: clientId(),
-      }),
+    const payload = JSON.stringify({
+      consent: true,
+      ageGroup: '18+',
+      text: text.slice(0, 200),
+      today: context.today,
+      timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
+      places: context.places.map((p) => p.name).slice(0, 12),
+      exercises: (context.workoutIds?.length ? context.workoutIds : context.planIds)
+        .map((id) => context.nameOf?.(id) || id)
+        .slice(0, 12),
+      clientId: clientId(),
     })
+    const res = await postAppJSON('/api/assistant/interpret', payload, controller.signal)
     if (res.status === 429) return { status: 'rate-limited', message: 'That’s enough language help for now.' }
     if (!res.ok) return { status: 'error', message: 'I didn’t catch that.' }
     return { status: 'ok', parsed: toParsed(await res.json(), context) }
   } catch {
-    if (signal.aborted) return { status: 'cancelled' }
-    return { status: 'error', message: timeout.aborted ? 'That took too long.' : 'I didn’t catch that.' }
+    if (signal?.aborted) return { status: 'cancelled' }
+    return { status: 'error', message: controller.signal.aborted ? 'That took too long.' : 'I didn’t catch that.' }
+  } finally {
+    clearTimeout(timeout)
+    signal?.removeEventListener('abort', cancel)
   }
 }

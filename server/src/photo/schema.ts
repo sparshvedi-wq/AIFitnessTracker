@@ -12,18 +12,15 @@ const photo = z.object({
 
 export const assessmentRequest = z.object({
   consent: z.literal(true),
-  ageGroup: z.enum(ageGroups),
+  ageGroup: z.literal('18+'),
   ownPhotosConfirmed: z.boolean(),
   synthetic: z.literal(true).optional(),
-  guardianPermission: z.boolean(),
+  guardianPermission: z.boolean().optional(),
   goal: z.string().trim().min(3).max(500),
   focusPreferences: z.array(z.enum(['You decide', 'Overall balance', 'Shoulders', 'Back', 'Chest', 'Arms', 'Legs', 'Glutes'])).max(3).optional(),
   photos: z.array(photo).length(3),
 }).strict().superRefine((value, context) => {
   if (value.synthetic ? value.ownPhotosConfirmed : !value.ownPhotosConfirmed) context.addIssue({ code: 'custom', message: 'Confirm the correct photo source.' });
-  if (value.ageGroup === '13-17' && !value.guardianPermission) {
-    context.addIssue({ code: 'custom', message: 'Parent or guardian permission is required for teen access.' });
-  }
   if (new Set(value.photos.map((item) => item.angle)).size !== 3) {
     context.addIssue({ code: 'custom', message: 'Include exactly one front, side, and back photo.' });
   }
@@ -38,12 +35,11 @@ export const qualityRequest = z.object({
   consent: z.literal(true),
   ownPhotosConfirmed: z.boolean(),
   synthetic: z.literal(true).optional(),
-  ageGroup: z.enum(ageGroups),
-  guardianPermission: z.boolean(),
+  ageGroup: z.literal('18+'),
+  guardianPermission: z.boolean().optional(),
   photo,
 }).strict().superRefine((value, context) => {
   if (value.synthetic ? value.ownPhotosConfirmed : !value.ownPhotosConfirmed) context.addIssue({ code: 'custom', message: 'Confirm the correct photo source.' });
-  if (value.ageGroup === '13-17' && !value.guardianPermission) context.addIssue({ code: 'custom', message: 'Parent or guardian permission is required.' });
 });
 export type PhotoQuality = z.infer<typeof photoQuality>;
 

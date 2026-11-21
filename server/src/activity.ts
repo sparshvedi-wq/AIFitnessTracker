@@ -3,7 +3,7 @@ import { zodTextFormat } from 'openai/helpers/zod'
 import { z } from 'zod'
 
 const muscles = ['Chest','Back','Shoulders','Biceps','Triceps','Legs','Glutes','Core'] as const
-export const activityRequest = z.object({ description:z.string().trim().min(8).max(700), consent:z.literal(true) }).strict()
+export const activityRequest = z.object({ description:z.string().trim().min(8).max(700), consent:z.literal(true), ageGroup:z.literal('18+') }).strict()
 export const activityImpact = z.object({ muscles:z.array(z.enum(muscles)).max(8), effort:z.enum(['easy','normal','hard']), durationMinutes:z.number().int().min(5).max(480).nullable(), beforeHours:z.number().int().min(0).max(48), afterHours:z.number().int().min(0).max(48), summary:z.string().max(350), uncertain:z.boolean() }).strict()
 export type ActivityImpact = z.infer<typeof activityImpact>
 export type ActivityAnalyzer = (description:string, signal?:AbortSignal) => Promise<ActivityImpact>

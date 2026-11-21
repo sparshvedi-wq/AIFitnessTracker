@@ -3,7 +3,16 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 
 // https://vitejs.dev/config/
-export default defineConfig(({ command }) => ({
+export default defineConfig(({ command, mode }) => ({
+  ...(mode === 'native' ? {
+    base: './',
+    build: {
+      modulePreload: false,
+      cssCodeSplit: false,
+      assetsInlineLimit: Number.MAX_SAFE_INTEGER,
+      rollupOptions: { output: { format: 'iife', inlineDynamicImports: true } },
+    },
+  } : {}),
   plugins: [react()],
   resolve: {
     // Development test photos stay out of production builds entirely.

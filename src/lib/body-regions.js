@@ -1,3 +1,4 @@
+import { onboardingImage } from './onboarding-art.js'
 // Hand-traced broad training regions on the M1 render (1024 × 1536).
 // UI selection geometry only; not a medical/anatomical measurement.
 const shoulder = 'M326 324 Q345 311 389 316 L391 406 Q359 425 312 409 Q307 363 326 324Z'
@@ -33,4 +34,4 @@ export const BODY_REGIONS = {
     { area: 'Legs', paths: [leg], mirror: true, label: [72, 'left'] },
   ],
 }
-export const BODY_RENDER = { front: '/onboarding/m1-neutral.webp', back: '/onboarding/m1-photo-back.webp' }
+export const BODY_RENDER = { front: onboardingImage('m1-neutral.webp'), back: onboardingImage('m1-photo-back.webp') }

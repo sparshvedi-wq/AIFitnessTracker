@@ -63,7 +63,7 @@ test('photo routes validate consent, age, origins and return a reviewed result w
   const teen = await app.inject({
     method: 'POST',
     url: '/api/photo-assessments',
-    payload: { ...body, ageGroup: '13-17' },
+    payload: { ...body, ageGroup: '13-17', guardianPermission: true },
   })
   assert.equal(teen.statusCode, 400)
   const response = await app.inject({

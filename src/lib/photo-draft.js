@@ -1,5 +1,6 @@
 // Local photo drafts use IndexedDB rather than filling the history store.
 // Nothing here uploads photos. Each origin/device has its own draft.
+import { isNativeApp, nativeRequest } from './native.js'
 function database() {
   return new Promise((resolve, reject) => {
     const request = indexedDB.open('tally-photo-drafts', 1)
@@ -15,6 +16,14 @@ export function photoDraft(action, value) {
   return next
 }
 async function runDraft(action, value) {
+  if (isNativeApp() && window.location.protocol === 'file:') {
+    const result = await nativeRequest('photoDraft.' + action, action === 'write' ? { value } : {}, 30_000)
+    if (action === 'read' && result && Date.now() - result.at >= 7 * 86400000) {
+      await runDraft('clear')
+      return undefined
+    }
+    return result
+  }
   const db = await database()
   try {
     const result = await new Promise((resolve, reject) => {

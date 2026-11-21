@@ -1,4 +1,7 @@
 import { useRef, useState, useEffect } from 'react'
+import { postAppJSON } from '../../lib/app-api.js'
+import { canUseAI } from '../../lib/ai-privacy.js'
+import { InfoButton } from '../AppInformation.jsx'
 import Modal from '../Modal.jsx'
 import Icon from '../Icon.jsx'
 import Select from '../Select.jsx'
@@ -25,6 +28,7 @@ const simple = {
 export default function TrainingEvents({ onClose, onPrepare, initial = 'list' }) {
   const { state, dispatch, today, toast } = useApp()
   const profile = state.settings.training
+  const aiAvailable = canUseAI(profile)
   const now = usePlanningTime()
   const [screen, setScreen] = useState(initial === 'list' ? 'list' : 'kind')
   const [draft, setDraft] = useState(null)
@@ -72,6 +76,7 @@ export default function TrainingEvents({ onClose, onPrepare, initial = 'list' })
           },
     )
     setDescription(event?.description || '')
+    setConsent(false)
     setManual(Boolean(event?.description))
     setBusy(false)
     setError('')
@@ -102,12 +107,14 @@ export default function TrainingEvents({ onClose, onPrepare, initial = 'list' })
     } else patch({ sport: '', preset: 'custom', title: '', impact: null })
     setManual(false)
     setDescription('')
+    setConsent(false)
     request.current?.abort()
     version.current++
     setBusy(false)
   }
   const analyze = async () => {
-    if (description.trim().length < 8 || !consent) return
+    if (!aiAvailable || description.trim().length < 8 || !consent) return
+    setConsent(false)
     request.current?.abort()
     const controller = new AbortController()
     request.current = controller
@@ -116,12 +123,8 @@ export default function TrainingEvents({ onClose, onPrepare, initial = 'list' })
     setError('')
     const timeout = setTimeout(() => controller.abort(), 35000)
     try {
-      const response = await fetch('/api/activity-impact', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ description: description.trim(), consent: true }),
-        signal: controller.signal,
-      })
+      const payload = JSON.stringify({ description: description.trim(), consent: true, ageGroup: '18+' })
+      const response = await postAppJSON('/api/activity-impact', payload, controller.signal)
       const result = await response.json()
       if (!response.ok) throw new Error(result.error || 'Activity could not be interpreted.')
       if (seq !== version.current) return
@@ -366,6 +369,7 @@ export default function TrainingEvents({ onClose, onPrepare, initial = 'list' })
                   placeholder="I helped move furniture upstairs for an hour; it felt fairly hard."
                   onChange={(e) => {
                     setDescription(e.target.value)
+                    setConsent(false)
                     request.current?.abort()
                     version.current++
                     setBusy(false)
@@ -373,33 +377,22 @@ export default function TrainingEvents({ onClose, onPrepare, initial = 'list' })
                   }}
                 />
               </Field>
-              <label className="mt-3 flex min-h-12 items-start gap-3 text-[13px] text-muted">
-                <input
-                  type="checkbox"
-                  className="mt-1"
-                  checked={consent}
-                  onChange={(e) => setConsent(e.target.checked)}
-                />
-                <span>
-                  Send this description to OpenAI for a GPT-6 Luna interpretation. No photos are sent.
-                </span>
-              </label>
-              <button
-                className="btn-secondary mt-2 w-full"
-                disabled={
-                  busy ||
-                  !consent ||
-                  description.trim().length < 8 ||
-                  (draft.impact?.source === 'ai' && draft.description === description.trim())
-                }
-                onClick={analyze}
-              >
-                {busy
-                  ? 'Interpreting activity…'
-                  : draft.impact?.source === 'ai' && draft.description === description.trim()
-                    ? 'Interpretation ready'
-                    : 'Interpret with GPT-6 Luna'}
-              </button>
+              {aiAvailable && (
+                <>
+                  <label className="mt-3 flex min-h-12 items-start gap-3 text-[13px] text-muted">
+                    <input type="checkbox" className="mt-1" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
+                    <span>I agree to send this description to OpenAI through Tally’s server. Tally checks my age band before it sends anything.</span>
+                  </label>
+                  <p className="text-[13px] text-muted">OpenAI may retain inputs under its API policies. <InfoButton page="privacy" /></p>
+                  <button
+                    className="btn-secondary mt-2 w-full"
+                    disabled={busy || !consent || description.trim().length < 8 || (draft.impact?.source === 'ai' && draft.description === description.trim())}
+                    onClick={analyze}
+                  >
+                    {busy ? 'Interpreting activity…' : draft.impact?.source === 'ai' && draft.description === description.trim() ? 'Interpretation ready' : 'Interpret with GPT-6 Luna'}
+                  </button>
+                </>
+              )}
               <button
                 className="btn-ghost mt-1 w-full"
                 onClick={() => {
@@ -407,6 +400,7 @@ export default function TrainingEvents({ onClose, onPrepare, initial = 'list' })
                   version.current++
                   setBusy(false)
                   setManual(true)
+                  setConsent(false)
                   patch({
                     impact: presetImpact('', draft.effort, draft.kind),
                     description: description.trim(),
@@ -419,6 +413,7 @@ export default function TrainingEvents({ onClose, onPrepare, initial = 'list' })
                 <p className="mt-3 rounded-2xl bg-surface2 p-4 text-[14px] leading-relaxed">
                   {draft.impact.summary}
                   {draft.impact.uncertain ? ' Check the details below before saving.' : ''}
+                  {' '}<InfoButton page="support">Report an AI result</InfoButton>
                 </p>
               )}
             </>

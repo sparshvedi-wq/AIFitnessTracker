@@ -51,6 +51,10 @@ export async function deletePreviews(ids) {
   await Promise.all(ids.map((id) => transact('readwrite', (store) => store.delete(id))))
 }
 
+export async function clearPreviews() {
+  await transact('readwrite', (store) => store.clear())
+}
+
 /** Check-ins whose previews are kept: the most recent PREVIEW_LIMIT. */
 export function keptPreviewIds(checkins) {
   return [...checkins]

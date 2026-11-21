@@ -2,6 +2,8 @@
 // requests are understood locally; results come from the app's own data and
 // changes are previewed, then applied (and undone) only on request.
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { canUseAI } from '../lib/ai-privacy.js'
+import { InfoButton } from './AppInformation.jsx'
 import Icon from './Icon.jsx'
 import { useApp } from '../store/AppContext.jsx'
 import { parseRequest } from '../lib/assistant/parse.js'
@@ -21,6 +23,7 @@ import { shortLabel } from '../lib/date.js'
 
 export default function AskAdjust({ nav, plan }) {
   const { state, dispatch, today, toast } = useApp()
+  const aiAvailable = canUseAI(profileOf(state)) && remoteInterpretationAvailable()
   const [open, setOpen] = useState(false)
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
@@ -69,8 +72,8 @@ export default function AskAdjust({ nav, plan }) {
     requestAnimationFrame(() => toggle.current?.focus())
   }
 
-  function run(parsed) {
-    if (parsed.clarify) return setOutcome({ kind: 'clarify', ...parsed.clarify })
+  function run(parsed, remote = false) {
+    if (parsed.clarify) return setOutcome({ kind: 'clarify', ...parsed.clarify, remote })
     const reads = []
     const changes = parsed.intents.filter((i) =>
       ['plan.minutes', 'plan.place', 'exercise.replace'].includes(i.type),
@@ -83,10 +86,10 @@ export default function AskAdjust({ nav, plan }) {
       if (intent.type === 'filters.clear') reads.push({ kind: 'cleared' })
     }
     const preview = changes.length ? previewChanges(state, changes, { today, now: Date.now() }) : null
-    setOutcome({ kind: 'results', reads, preview, scope: parsed.scope, intents: parsed.intents })
+    setOutcome({ kind: 'results', reads, preview, remote, scope: parsed.scope, intents: parsed.intents })
   }
 
-  async function submit(event) {
+  function submit(event) {
     event.preventDefault()
     const value = text.trim()
     if (!value || busy) return
@@ -96,13 +99,21 @@ export default function AskAdjust({ nav, plan }) {
     setUndo(null)
     const parsed = parseRequest(value, context)
     if (!parsed.unknown) return run(parsed)
-    if (!remoteInterpretationAvailable()) return setOutcome({ kind: 'unknown' })
+    setOutcome(aiAvailable ? { kind: 'consent', prompt: value } : { kind: 'unknown' })
+  }
+
+  async function sendToOpenAI() {
+    const value = text.trim()
+    if (!aiAvailable || busy || outcome?.kind !== 'consent' || value !== outcome.prompt) return
+    setOutcome(null)
     setBusy(true)
     abort.current?.abort()
-    abort.current = new AbortController()
+    const controller = new AbortController()
+    abort.current = controller
     try {
-      const remote = await interpretRemotely(value, context, abort.current.signal)
-      if (remote.status === 'ok' && !remote.parsed.unknown) run(remote.parsed)
+      const remote = await interpretRemotely(value, context, controller.signal)
+      if (controller.signal.aborted) return
+      if (remote.status === 'ok' && !remote.parsed.unknown) run(remote.parsed, true)
       else setOutcome({ kind: remote.status === 'cancelled' ? 'cancelled' : 'unknown', note: remote.message })
     } finally {
       setBusy(false)
@@ -163,7 +174,11 @@ export default function AskAdjust({ nav, plan }) {
           maxLength={200}
           autoComplete="off"
           placeholder="Ask about your training…"
-          onChange={(e) => setText(e.target.value)}
+          onChange={(e) => {
+            setText(e.target.value)
+            abort.current?.abort()
+            setOutcome((previous) => previous?.kind === 'consent' ? null : previous)
+          }}
           onKeyDown={(e) => {
             if (e.key === 'Escape') close()
           }}
@@ -185,12 +200,22 @@ export default function AskAdjust({ nav, plan }) {
             ))}
           </div>
         )}
+        {outcome?.kind === 'consent' && (
+          <div className="space-y-2 text-[13px] text-muted">
+            <p>Tally can ask OpenAI to interpret this request. It sends your text, date, time zone, and place and exercise names. Tally’s server checks your age band and uses an identifier to limit repeated requests. OpenAI may retain inputs under its API policies.</p>
+            <div className="flex flex-wrap items-center gap-3">
+              <button type="button" className="btn-secondary" onClick={sendToOpenAI}>Send to OpenAI</button>
+              <InfoButton page="privacy" />
+            </div>
+          </div>
+        )}
         {outcome?.kind === 'unknown' && (
           <p className="text-[14px] text-muted">
             {outcome.note || 'I didn’t catch that.'} Try “Replace lunges” or “How has my squat improved?”
           </p>
         )}
         {outcome?.kind === 'cancelled' && <p className="text-[14px] text-muted">Cancelled.</p>}
+        {outcome?.remote && <p className="mb-2 text-[13px] text-muted"><InfoButton page="support">Report an AI result</InfoButton></p>}
         {outcome?.kind === 'clarify' && (
           <div>
             <p className="text-[14px] font-semibold">{outcome.question}</p>

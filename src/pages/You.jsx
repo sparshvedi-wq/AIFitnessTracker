@@ -14,9 +14,10 @@ import ConfirmDialog from '../components/ConfirmDialog.jsx'
 import { LineChart, PageTitle, SectionHead, Segmented, Toggle } from '../components/Ink.jsx'
 import { bodyweights } from '../components/workout/useStartWorkout.js'
 import { displayOf, trainingDays, hasTrainingTarget } from '../lib/preferences.js'
-import { photoDraft } from '../lib/photo-draft.js'
+import { eraseLocalState } from '../lib/storage.js'
 import PersonalRecords from '../components/PersonalRecords.jsx'
 import { BalanceSection } from '../components/baseline/BaselineEntry.jsx'
+import { HEALTH_NOTICE, InfoButton } from '../components/AppInformation.jsx'
 
 function compact(n) {
   if (n >= 1e6) return `${fmtNum(Math.round(n / 1e5) / 10)}M`
@@ -40,6 +41,7 @@ export default function You({ nav }) {
   const [pendingImport, setPendingImport] = useState(null)
   const [restoring, setRestoring] = useState(false)
   const [confirmReset, setConfirmReset] = useState(false)
+  const [erasing, setErasing] = useState(false)
   const [testingReset, setTestingReset] = useState(null)
 
   const update = (patch) => dispatch({ type: 'UPDATE_SETTINGS', patch })
@@ -321,6 +323,12 @@ export default function You({ nav }) {
 
       <section className="page-section">
         <SectionHead title="Your data" />
+        <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2">
+          <InfoButton page="privacy" publicLink />
+          <InfoButton page="health" publicLink />
+          <InfoButton page="support" publicLink />
+        </div>
+        <p className="mt-3 text-[13px] leading-relaxed text-muted">{HEALTH_NOTICE}</p>
         <div className="mt-2.5 rounded-tuck bg-surface px-4">
           <button
             className="list-row"
@@ -398,15 +406,22 @@ export default function You({ nav }) {
       <ConfirmDialog
         open={confirmReset}
         title="Erase all data?"
-        message="Deletes everything on this device. This can’t be undone."
+        message="Deletes Tally’s saved training, photo drafts, photos and preferences from this device. Backups you exported are yours to manage."
         confirmLabel="Erase"
         onConfirm={() => {
-          void photoDraft('clear').catch(() => {})
-          dispatch({ type: 'RESET' })
-          toast('All data erased', 'info')
+          setErasing(true)
+          void eraseLocalState()
+            .then(() => window.location.reload())
+            .catch((error) => {
+              setErasing(false)
+              toast(error.message || 'Some data could not be erased. Please try again.', 'error')
+            })
         }}
         onClose={() => setConfirmReset(false)}
       />
+      <Modal open={erasing} onClose={() => {}} title="Erasing Tally data" maxWidth="max-w-sm">
+        <p role="status" className="text-muted">This may take a moment.</p>
+      </Modal>
       <ConfirmDialog
         open={Boolean(testingReset)}
         title={testingReset === 'onboarding' ? 'Reset to onboarding?' : 'Reset after onboarding?'}

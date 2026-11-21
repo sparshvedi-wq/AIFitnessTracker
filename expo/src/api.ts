@@ -1,0 +1,38 @@
+const PATHS = new Set(['/api/photo-quality', '/api/photo-assessments', '/api/activity-impact', '/api/assistant/interpret'])
+const MAX_REQUEST = 4_000_000
+const MAX_RESPONSE = 512_000
+
+export function createAppAPI(url: string | undefined) {
+  const active = new Map<string, AbortController>()
+  const cancel = (token: unknown) => {
+    if (typeof token === 'string') active.get(token)?.abort()
+    return null
+  }
+
+  async function post({ path, body, token }: Record<string, unknown>) {
+    if (typeof path !== 'string' || !PATHS.has(path) || typeof body !== 'string' || body.length > MAX_REQUEST
+      || typeof token !== 'string' || !/^[a-z0-9-]{1,80}$/.test(token) || active.has(token)) {
+      throw new Error('Invalid Tally request.')
+    }
+    const base = url ? new URL(url) : null
+    if (!base || base.protocol !== 'https:' || base.username || base.password) throw new Error('The Tally service is unavailable.')
+    if (active.size >= 3) throw new Error('Finish the current AI request first.')
+    const controller = new AbortController()
+    active.set(token, controller)
+    const timeout = setTimeout(() => controller.abort(), 90_000)
+    try {
+      const response = await fetch(new URL(path, base).href, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body, signal: controller.signal, redirect: 'error',
+      })
+      const text = await response.text()
+      if (text.length > MAX_RESPONSE) throw new Error('The service sent an unexpected response.')
+      return { status: response.status, text }
+    } finally {
+      clearTimeout(timeout)
+      active.delete(token)
+    }
+  }
+
+  return { post, cancel, close: () => active.forEach((controller) => controller.abort()) }
+}

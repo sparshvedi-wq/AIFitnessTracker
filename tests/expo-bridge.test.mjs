@@ -3,6 +3,7 @@ import { test } from 'node:test'
 import vm from 'node:vm'
 import {
   CHANNEL,
+  LEGACY_STORAGE_KEY,
   MAX_SNAPSHOT,
   STORAGE_KEY,
   RESPONSE_EVENT,
@@ -66,6 +67,39 @@ test('native actions accept only the exact app origin and known message protocol
     assert.throws(() => parseRequest(raw, url, origin))
   assert.equal(isAppOrigin(origin + '/nested', origin), true)
   assert.throws(() => parseRequest(raw.replace('storage.load', 'execute.code'), origin, origin))
+})
+
+test('the installed file bundle is the only file origin allowed to use native services', () => {
+  const bundle = 'file:///data/tally-web-hash/index.html'
+  const raw = JSON.stringify({ channel: CHANNEL, id: '1', method: 'storage.load', payload: {} })
+  assert.equal(parseRequest(raw, bundle, bundle).method, 'storage.load')
+  assert.equal(isAppOrigin(bundle + '#training', bundle), true)
+  for (const url of ['file:///data/other/index.html', 'file:///data/tally-web-hash/other.html', 'https://app.example.test/'])
+    assert.throws(() => parseRequest(raw, url, bundle))
+})
+
+test('native erase removes legacy data, orphaned photos and drafts without touching unrelated keys', async () => {
+  const entries = new Map([
+    [LEGACY_STORAGE_KEY, snapshot],
+    ['tally:photo:orphan', 'test preview'],
+    ['tally:photo-draft', 'test draft'],
+    ['unrelated', 'preserve'],
+  ])
+  let clearedCache = false
+  const service = createDeviceService(device({
+    load: async (key) => entries.get(key) ?? null,
+    save: async (key, value) => { entries.set(key, value) },
+    remove: async (key) => { entries.delete(key) },
+    listKeys: async () => [...entries.keys()],
+    clearBackupCache: () => { clearedCache = true },
+  }))
+  const saving = service.handle('storage.save', { raw: snapshot })
+  const erasing = service.handle('storage.erase', {})
+  await Promise.all([saving, erasing])
+  await service.retrySave()
+  assert.equal(await service.handle('storage.load', {}), null)
+  assert.deepEqual([...entries], [['unrelated', 'preserve']])
+  assert.ok(clearedCache)
 })
 
 test('invalid or oversized training backups are never persisted', async () => {

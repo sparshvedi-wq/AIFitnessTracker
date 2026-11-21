@@ -24,12 +24,12 @@ test('serverless adapter serves health, parses raw and platform-parsed JSON, rej
   const base=`http://127.0.0.1:${address.port}`
   try {
     assert.equal((await fetch(base+'/api/health')).status,200)
-    const response=await fetch(base+'/api/activity-impact',{method:'POST',headers:{'Content-Type':'application/json',Origin:base},body:JSON.stringify({description:'A fictional easy walk',consent:true})})
+    const response=await fetch(base+'/api/activity-impact',{method:'POST',headers:{'Content-Type':'application/json',Origin:base},body:JSON.stringify({description:'A fictional easy walk',consent:true,ageGroup:'18+'})})
     assert.equal(response.status,200)
     assert.equal((await response.json()).summary,'Fixture')
-    const parsed=await fetch(base+'/api/activity-impact?parsed',{method:'POST',headers:{'Content-Type':'application/json',Origin:base},body:JSON.stringify({description:'A second fictional walk',consent:true})})
+    const parsed=await fetch(base+'/api/activity-impact?parsed',{method:'POST',headers:{'Content-Type':'application/json',Origin:base},body:JSON.stringify({description:'A second fictional walk',consent:true,ageGroup:'18+'})})
     assert.equal(parsed.status,200)
-    const blocked=await fetch(base+'/api/activity-impact',{method:'POST',headers:{'Content-Type':'application/json',Origin:'https://unrelated.example'},body:JSON.stringify({description:'Fictional walk',consent:true})})
+    const blocked=await fetch(base+'/api/activity-impact',{method:'POST',headers:{'Content-Type':'application/json',Origin:'https://unrelated.example'},body:JSON.stringify({description:'Fictional walk',consent:true,ageGroup:'18+'})})
     assert.equal(blocked.status,403)
     assert.equal((await fetch(base+'/api/missing')).status,404)
     const huge=await fetch(base+'/api/activity-impact',{method:'POST',headers:{'Content-Type':'application/json'},body:'x'.repeat(4_000_001)})

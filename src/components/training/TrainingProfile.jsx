@@ -27,8 +27,9 @@ import { reducedMotion } from './story-kit.jsx'
 import './onboarding-paper.css'
 import { BASELINE_MINUTES, preferShortFirstSession } from '../../lib/baseline.js'
 import { startingSessionPreview } from '../../lib/onboarding-story.js'
+import { AGE_OPTIONS, ageProfile } from '../../lib/ai-privacy.js'
+import { HEALTH_NOTICE, InfoButton } from '../AppInformation.jsx'
 import {
-  hasStartingProfile,
   initialBaselineMetric,
   manualEntryOf,
   readManualBaseline,
@@ -131,7 +132,7 @@ const DEV = import.meta.env.DEV
 export default function TrainingProfile({ onClose }) {
   const { state, dispatch, toast, today } = useApp()
   const draft = state.settings.training.onboardingDraft
-  const [p, setP] = useState(() => ({ ...profileOf(state), ...(draft?.profile || {}) }))
+  const [p, setP] = useState(() => ({ baselineMode: 'none', ...profileOf(state), ...(draft?.profile || {}) }))
   const [name, setName] = useState(draft?.name ?? state.settings.name)
   const [weeklyGoal, setWeeklyGoal] = useState(draft?.weeklyGoal || state.settings.workout.weeklyGoal)
   const [goalMode, setGoalMode] = useState(
@@ -251,8 +252,8 @@ export default function TrainingProfile({ onClose }) {
   // Age is always picked on purpose. Weight loss isn't offered under 18, so a
   // teen who chose it earlier is told their goal changed, never silently.
   const pickAge = (ageGroup) => {
-    const teenGoal = ageGroup === '13-17' && p.goal === 'Lose weight'
-    set({ ageGroup, onboardingAgeConfirmed: true, ...(teenGoal ? { goal: 'General fitness', idealPhysique: null } : {}) })
+    const teenGoal = ageGroup !== '18+' && p.goal === 'Lose weight'
+    set(ageProfile(p, ageGroup))
     if (teenGoal) toast('Under 18, plans focus on fitness, so your goal is now Feel fitter.')
   }
   const toggle = (key, value) =>
@@ -296,13 +297,8 @@ export default function TrainingProfile({ onClose }) {
   // Short sessions start with a normal workout that fits; anyone can choose
   // the longer starting-weights session instead.
   const skipStart = preferShortFirstSession(p)
-  const baselineReady = hasStartingProfile(p, state.checkins, DEV)
   // Saves the answers and closes setup: after the paywall, or "Save changes".
   const finish = (choice = null) => {
-    if (!baselineReady) {
-      move(p.baselineMode === 'manual' ? 'manual' : 'photos')
-      return
-    }
     committing.current = true
     const { onboardingDraft, manualEntry: unused, firstSessionMode: _mode, ...profile } = p
     if (!returning && skipStart && !profile.baseline) profile.baseline = { status: 'skipped', at: Date.now() }
@@ -323,7 +319,7 @@ export default function TrainingProfile({ onClose }) {
           completed: true,
           onboardingVersion: ONBOARDING_VERSION,
           onboardingDraft: undefined,
-          ...(p.ageGroup === '13-17'
+          ...(p.ageGroup !== '18+'
             ? { weakerSide: '', sideTestConfirmed: false, confirmedFocus: [] }
             : {}),
         },
@@ -345,14 +341,14 @@ export default function TrainingProfile({ onClose }) {
       return
     }
     if (step === 'review') {
-      if (!baselineReady) {
-        move(p.baselineMode === 'manual' ? 'manual' : 'photos')
-        return
-      }
       if (returning) {
         finish()
         return
       }
+    }
+    if (step === 'photo-choice' && (p.baselineMode === 'none' || (p.ageGroup === 'under-13' && p.baselineMode !== 'manual'))) {
+      move(afterBaseline, { ...p, baselineMode: 'none' })
+      return
     }
     if (step === 'manual') {
       const result = readManualBaseline(manualEntry)
@@ -522,11 +518,9 @@ export default function TrainingProfile({ onClose }) {
               : step === 'welcome'
                 ? INTRO_CTA[introSlide]
                 : step === 'review'
-                ? !baselineReady
-                  ? 'Add photos or details'
-                  : returning
-                    ? 'Save changes'
-                    : 'See how it adapts'
+                ? returning
+                  ? 'Save changes'
+                  : 'See how it adapts'
                 : step === 'barriers' && p.onboardingBarriers?.filter((id) => id !== 'none').length
                   ? `Fix ${p.onboardingBarriers.filter((id) => id !== 'none').length === 1 ? 'this' : `these ${p.onboardingBarriers.filter((id) => id !== 'none').length}`}`
                   : NEXT_LABEL[step] || 'Continue'}
@@ -547,7 +541,19 @@ export default function TrainingProfile({ onClose }) {
             headingRef={heading}
           />
         ) : story ? (
-          <OnboardingStory key={step} {...storyProps} />
+          <>
+            <OnboardingStory key={step} {...storyProps} />
+            {step === 'welcome' && (
+              <div className="mt-4 space-y-2 text-[13px] text-ink2">
+                <p>{HEALTH_NOTICE}</p>
+                <div className="flex flex-wrap gap-x-4 gap-y-2">
+                  <InfoButton page="privacy" publicLink />
+                  <InfoButton page="health" publicLink />
+                  <InfoButton page="support" publicLink />
+                </div>
+              </div>
+            )}
+          </>
         ) : (
           <>
             {!returning && step !== 'review' && (
@@ -558,10 +564,11 @@ export default function TrainingProfile({ onClose }) {
               <StoryOptions
                 label="Starting point"
                 options={[
-                  { id: 'photos', title: 'Take photos', icon: 'camera' },
+                  ...(p.ageGroup === 'under-13' ? [] : [{ id: 'photos', title: 'Take photos', icon: 'camera' }]),
                   { id: 'manual', title: 'Height and weight', icon: 'note' },
+                  { id: 'none', title: 'Skip for now', icon: 'arrowRight' },
                 ]}
-                value={p.baselineMode === 'manual' ? 'manual' : 'photos'}
+                value={p.ageGroup === 'under-13' && p.baselineMode !== 'manual' ? 'none' : p.baselineMode}
                 onSelect={(baselineMode) => set({ baselineMode })}
               />
             )}
@@ -571,7 +578,7 @@ export default function TrainingProfile({ onClose }) {
                 options={[
                   { id: 'Build muscle', title: 'Build muscle', art: 'muscle' },
                   { id: 'Get stronger', title: 'Get stronger', art: 'strength' },
-                  ...(p.ageGroup !== '13-17' ? [{ id: 'Lose weight', title: 'Lose weight', art: 'weight' }] : []),
+                  ...(!['13-17', 'under-13'].includes(p.ageGroup) ? [{ id: 'Lose weight', title: 'Lose weight', art: 'weight' }] : []),
                   { id: 'General fitness', title: 'Feel fitter', art: 'rhythm' },
                 ]}
                 value={p.goal}
@@ -626,14 +633,12 @@ export default function TrainingProfile({ onClose }) {
               <StoryOptions
                 label="Age group"
                 layout="grid"
-                options={[
-                  { id: '13-17', title: '13 to 17' },
-                  { id: '18+', title: '18 or over' },
-                ]}
-                value={p.onboardingAgeConfirmed || returning ? p.ageGroup : null}
+                options={AGE_OPTIONS.map(([id, title]) => ({ id, title }))}
+                value={p.onboardingAgeConfirmed ? p.ageGroup : null}
                 onSelect={pickAge}
               />
             )}
+            {!returning && step === 'age' && <p className="setup-hint">AI features are for adults only. Workout planning and logging are available without AI.</p>}
             {step === 'barriers' && (
               <StoryOptions
                 multi
@@ -792,11 +797,13 @@ export default function TrainingProfile({ onClose }) {
             {step === 'manual' && (
               <>
                 <ManualBaselineFields value={manualEntry} onChange={(manualEntry) => set({ manualEntry })} />
-                <button
-                  className="btn-ghost mt-4 w-full"
-                  onClick={() => move('photos', { ...p, baselineMode: 'photos' })}
-                >
-                  Use photos instead
+                {p.ageGroup !== 'under-13' && (
+                  <button className="btn-ghost mt-4 w-full" onClick={() => move('photos', { ...p, baselineMode: 'photos' })}>
+                    Use photos instead
+                  </button>
+                )}
+                <button className="btn-ghost mt-2 w-full" onClick={() => move(afterBaseline, { ...p, baselineMode: 'none' })}>
+                  Skip measurements
                 </button>
               </>
             )}
@@ -875,17 +882,17 @@ export default function TrainingProfile({ onClose }) {
                           : 'No sport',
                       ],
                       [
-                        p.baselineMode === 'manual' ? 'manual' : 'photos',
+                        p.baselineMode === 'none' || p.ageGroup === 'under-13' ? 'photo-choice' : p.baselineMode === 'manual' ? 'manual' : 'photos',
                         p.baselineMode === 'manual'
                           ? 'Height and weight'
                           : p.baselineMode === 'test'
                             ? 'Starting photos'
-                            : baselineReady
+                            : p.baselinePhotoId
                               ? 'Starting photos added'
-                              : 'Add photos or details',
+                              : 'Optional photos or measurements',
                       ],
                     ].map(([group, label]) => {
-                      const pending = ['photos', 'manual'].includes(group) && !baselineReady
+                      const pending = ['photos', 'manual', 'photo-choice'].includes(group) && !p.baselinePhotoId && !p.manualBaseline
                       return (
                         <button
                           key={group}
@@ -957,5 +964,6 @@ const CHECK_LABEL = {
   location: 'Place',
   sports: 'Sports',
   photos: 'Body',
+  'photo-choice': 'Body',
   manual: 'Body',
 }

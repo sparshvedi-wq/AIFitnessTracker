@@ -1,3 +1,4 @@
+import { postAppJSON } from './app-api.js'
 import { isNativeApp, nativeRequest } from './native.js'
 
 export const PHOTO_ANGLES = ['front', 'side', 'back']
@@ -63,12 +64,7 @@ export async function photoRequest(path, body, signal) {
   try {
     let response
     try {
-      response = await fetch(path, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: payload,
-        signal: controller.signal,
-      })
+      response = await postAppJSON(path, payload, controller.signal)
     } catch (e) {
       if (e.name === 'AbortError') {
         if (timedOut) throw new Error('The review took too long. Your photos are kept here; try again.')

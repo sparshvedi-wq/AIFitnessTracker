@@ -6,6 +6,15 @@ Audit date: 10 November 2026 · Branch `claude/ink-design` @ `5043836` · Scope:
 
 Status key: **PASS** = evidence in the code meets the item · **FAIL** = missing or contradicts the rule · **PARTIAL** = some of it is there · **UNKNOWN** = cannot be decided from the repo (store-console setting, legal judgement or build output) · **N/A** = does not apply to this app as built.
 
+## Non-payment changes — November 20, 2026
+
+The audit below records the original findings. Tally now builds the shared Ink UI into the native release, with the published HTTPS host used for optional AI. Privacy, consumer health data and support pages are available in the app and through `/privacy`, `/consumer-health-privacy` and `/support` on the published site. The support contact is `boltelectronics011@gmail.com`. Adult users must separately approve each AI request. The app supports local photo check-ins, optional measurements, and erasure of legacy data, drafts and stored previews.
+
+- **Publish the web and service together.** Set the legal publisher with the public build variable `VITE_TALLY_PUBLISHER` on the web build and in the EAS preview/production environments. Confirm the production URLs work without signing in. Existing pages open from before the deploy need a refresh to send the new age and consent fields.
+- **Build and test the signed release.** Use the publishing team's registered bundle ID and EAS project from `expo/`. Check the archive's privacy report, SDK, orientation, launch assets and entitlements. On iPhone and iPad, test first launch in airplane mode, completing setup without photos or measurements, starting and resuming workouts, timer cues, erasure, backup restore and VoiceOver. With a network connection, test each adult AI choice, cancellation and the support link. Confirm the installed iOS app excludes the SQLite directory from system backup and that the publisher's hosting and OpenAI contracts match the published policies. [Apple upload requirements](https://developer.apple.com/news/upcoming-requirements/)
+- **Complete App Store Connect.** Add the public privacy and support URLs, support contact, privacy disclosures, age questionnaire, production screenshots and review notes. Verify the publishing identity, available storefronts and any EU trader information. Include optional AI data retained by providers in the privacy assessment, even when core workout logs stay on the device. [Apple App Privacy Details](https://developer.apple.com/app-store/app-privacy-details/)
+- **Review notes.** Explain the no-account workout logger, timers and local backups. Point reviewers to You → Your data for privacy, support and erasure. Explain that users can skip photos and measurements, and that AI requires a user-confirmed adult age band, express permission and a network connection. [Apple App Review preparation](https://developer.apple.com/help/app-review/before-submitting-for-review/complete-review/)
+
 ---
 
 ## 1. What the app actually is (facts the checklist depends on)

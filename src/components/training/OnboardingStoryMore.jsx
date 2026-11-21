@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import Icon from '../Icon.jsx'
 import MannequinRegions from './MannequinRegions.jsx'
-import { ONBOARDING_ART } from '../../lib/onboarding-art.js'
+import { ONBOARDING_ART, onboardingImage } from '../../lib/onboarding-art.js'
 import { barrierLabel, FIRST_SESSION_OPTIONS } from '../../lib/onboarding-demo.js'
 import { FALLOUT_OPTIONS, PLAN_STUDY, QUESTION_COPY, falloutStep } from '../../lib/onboarding-questions.js'
 import {
@@ -438,8 +438,8 @@ function Photos({ headingRef }) {
       <div className="snap-row story-in" style={delay(0.15)}>
         {[
           ['Front', ONBOARDING_ART.neutral],
-          ['Side', '/onboarding/m1-photo-side.webp'],
-          ['Back', '/onboarding/m1-photo-back.webp'],
+          ['Side', onboardingImage('m1-photo-side.webp')],
+          ['Back', onboardingImage('m1-photo-back.webp')],
         ].map(([label, src], i) => (
           <figure key={label} style={delay(0.25 + i * 0.12)}>
             <img src={src} alt="" />

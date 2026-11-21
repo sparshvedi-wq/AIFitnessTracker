@@ -12,6 +12,7 @@ import { Choice, Field } from './Fields.jsx'
 import { MUSCLES, findExercise } from '../../lib/exercises.js'
 import { count } from '../../lib/presentation.js'
 import { exerciseSignals, learnedSummary, resetEvent } from '../../lib/engine/learning.js'
+import { AGE_OPTIONS, ageProfile } from '../../lib/ai-privacy.js'
 
 const VARIETY = [
   ['familiar', 'Mostly familiar', 'Keeps to exercises you know'],
@@ -204,6 +205,14 @@ export default function PersonalSettings({ onClose, onEvents, onSetup }) {
             ) : (
               <p className="mt-4 text-[13px] text-muted">Nothing learned yet. Answers and swaps show up here.</p>
             )}
+          </Panel>
+          <Panel icon="user" title="Age group" detail="Optional AI features require an adult age selection">
+            <div className="grid grid-cols-3 gap-2">
+              {AGE_OPTIONS.map(([id, label]) => (
+                <Choice key={id} value={id} selected={training.onboardingAgeConfirmed && training.ageGroup === id}
+                  onClick={() => setTraining((profile) => ageProfile(profile, id))}>{label}</Choice>
+              ))}
+            </div>
           </Panel>
           <Panel icon="monitor" title="Display" detail="Text, motion & metrics">
             <Option

@@ -5,7 +5,7 @@ import { StatusBar } from 'expo-status-bar'
 import { SafeAreaProvider, SafeAreaView, initialWindowMetrics } from 'react-native-safe-area-context'
 import { WebView, type WebViewMessageEvent } from 'react-native-webview'
 import Storage from 'expo-sqlite/kv-store'
-import { File, Paths } from 'expo-file-system'
+import { Directory, File, Paths } from 'expo-file-system'
 import * as Sharing from 'expo-sharing'
 import * as DocumentPicker from 'expo-document-picker'
 import * as ImagePicker from 'expo-image-picker'
@@ -15,6 +15,9 @@ import * as Haptics from 'expo-haptics'
 import * as Notifications from 'expo-notifications'
 import { AndroidImportance, IosAuthorizationStatus } from 'expo-notifications'
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake'
+import bundledWeb from './src/bundled-web'
+import { openOfflineWeb } from './src/offline-web'
+import { createAppAPI } from './src/api'
 import { createDeviceService, type HapticStyle } from './src/device-service'
 import { isAppOrigin, MAX_SNAPSHOT, parseRequest, resolveInkUrl, responseScript } from './src/protocol'
 
@@ -72,17 +75,41 @@ function InkApp() {
   const [saveFailed, setSaveFailed] = useState(false)
   const [retrying, setRetrying] = useState(false)
   const [reload, setReload] = useState(0)
-  const address = useMemo(() => {
+  const [offline, setOffline] = useState<{ url: string; directory: string } | null>(null)
+  const bundled = bundledWeb !== null || !__DEV__
+  const devAddress = useMemo(() => {
+    if (bundled) return { url: '', error: null }
     try { return { url: resolveInkUrl(Constants.expoConfig?.hostUri, process.env.EXPO_PUBLIC_INK_URL), error: null } }
     catch (error) { return { url: '', error: error instanceof Error ? error.message : 'The Ink app URL is unavailable.' } }
-  }, [])
-  const origin = address.url ? new URL(address.url).origin : ''
+  }, [bundled])
+  const uri = offline?.url || devAddress.url
+  const origin = offline?.url || (devAddress.url ? new URL(devAddress.url).origin : '')
+  const api = useMemo(() => createAppAPI(process.env.EXPO_PUBLIC_INK_URL), [])
+  useEffect(() => () => api.close(), [api])
+  useEffect(() => {
+    if (!bundled) return
+    if (bundledWeb === null) {
+      setConnectionError('The installed Tally bundle is incomplete.')
+      return
+    }
+    let current = true
+    void openOfflineWeb(bundledWeb)
+      .then(value => { if (current) setOffline(value) })
+      .catch(() => { if (current) setConnectionError('The installed Tally bundle could not be opened.') })
+    return () => { current = false }
+  }, [bundled, reload])
   const service = useMemo(() => {
     const awakeQueue: { pending: Promise<unknown> } = { pending: Promise.resolve() }
     return createDeviceService({
       load: key => Storage.getItemAsync(key),
       save: (key, raw) => Storage.setItemAsync(key, raw),
       remove: key => Storage.removeItemAsync(key),
+      listKeys: () => Storage.getAllKeysAsync(),
+      clearBackupCache: () => {
+        for (const file of Paths.cache.list()) {
+          if (file instanceof File && /^tally-backup-\d{4}-\d{2}-\d{2}\.json$/.test(file.name)) file.delete()
+        }
+      },
       saveStatus: setSaveFailed,
       say: async text => { await Speech.stop(); Speech.speak(text, { rate: 1.05 }) },
       haptic: playHaptic,
@@ -105,17 +132,26 @@ function InkApp() {
         const now = new Date()
         const localDate = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map(n => String(n).padStart(2, '0')).join('-')
         const file = new File(Paths.cache, `tally-backup-${localDate}.json`)
-        file.create({ overwrite: true })
-        file.write(raw)
-        await Sharing.shareAsync(file.uri, { mimeType: 'application/json', UTI: 'public.json', dialogTitle: 'Save Tally backup' })
-        return null
+        try {
+          file.create({ overwrite: true })
+          file.write(raw)
+          await Sharing.shareAsync(file.uri, { mimeType: 'application/json', UTI: 'public.json', dialogTitle: 'Save Tally backup' })
+          return null
+        } finally {
+          if (file.exists) file.delete()
+        }
       },
       pickBackup: async () => {
         const result = await DocumentPicker.getDocumentAsync({ type: ['application/json', 'text/plain'], copyToCacheDirectory: true, multiple: false })
         if (result.canceled) return null
         const asset = result.assets[0]
-        if (asset.size && asset.size > MAX_SNAPSHOT) throw new Error('The backup is too large.')
-        return new File(asset.uri).text()
+        const file = new File(asset.uri)
+        try {
+          if (asset.size && asset.size > MAX_SNAPSHOT) throw new Error('The backup is too large.')
+          return await file.text()
+        } finally {
+          if (asset.uri.startsWith(new Directory(Paths.cache).uri) && file.exists) file.delete()
+        }
       },
     })
   }, [])
@@ -163,7 +199,21 @@ function InkApp() {
     try { request = parseRequest(event.nativeEvent.data, event.nativeEvent.url, origin) }
     catch { return } // Never expose native data or actions to another origin.
     try {
-      const result = request.method === 'photo.pick' ? await pickPhoto(request.payload.camera === true) : await service.handle(request.method, request.payload)
+      let result
+      switch (request.method) {
+        case 'photo.pick':
+          result = await pickPhoto(request.payload.camera === true)
+          break
+        case 'api.request':
+          if (!offline) throw new Error('Use the web service in development.')
+          result = await api.post(request.payload)
+          break
+        case 'api.cancel':
+          result = api.cancel(request.payload.token)
+          break
+        default:
+          result = await service.handle(request.method, request.payload)
+      }
       web.current?.injectJavaScript(responseScript(request.id, result))
     } catch (error) {
       const message = error instanceof Error ? error.message : 'This device action could not finish.'
@@ -178,18 +228,21 @@ function InkApp() {
     finally { setRetrying(false) }
   }
 
-  const problem = address.error || connectionError
+  const problem = devAddress.error || connectionError
   return <SafeAreaView style={[styles.safe, ground]} edges={['top', 'bottom']}>
     {saveFailed && <View style={styles.saveWarning} accessibilityLiveRegion="polite"><Text style={styles.saveText}>Changes haven’t saved on this device yet.</Text><Pressable accessibilityRole="button" disabled={retrying} onPress={() => void retrySave()}><Text style={styles.link}>{retrying ? 'Saving…' : 'Retry save'}</Text></Pressable></View>}
-    {problem ? <View style={styles.center}><Text style={styles.heading}>Open Tally</Text><Text style={styles.text}>{problem}</Text><Text style={styles.text}>{process.env.EXPO_PUBLIC_INK_URL ? 'Check your internet connection and try again. Your saved training stays on this device.' : 'Keep your computer running and connect to the same Wi-Fi. Your saved training stays on this device.'}</Text>{!!address.url && <Text style={styles.url}>{address.url}</Text>}<Pressable accessibilityRole="button" style={styles.button} onPress={() => { setConnectionError(null); setReload(n => n + 1) }}><Text style={styles.buttonText}>Try again</Text></Pressable></View> : <WebView<object>
+    {problem ? <View style={styles.center}><Text style={styles.heading}>Open Tally</Text><Text style={styles.text}>{problem}</Text><Text style={styles.text}>{bundled ? 'Try opening Tally again. Your saved training stays on this device.' : 'Keep your computer running and connect to the same Wi-Fi. Your saved training stays on this device.'}</Text>{!bundled && !!uri && <Text style={styles.url}>{uri}</Text>}<Pressable accessibilityRole="button" style={styles.button} onPress={() => { setConnectionError(null); setReload(n => n + 1) }}><Text style={styles.buttonText}>Try again</Text></Pressable></View> : !uri ? <View style={styles.center}><ActivityIndicator color="#7AA2FF" /><Text style={styles.text}>Opening Tally…</Text></View> : <WebView<object>
       key={reload}
       ref={web}
-      source={{ uri: address.url }}
-      originWhitelist={[origin]}
+      source={{ uri }}
+      originWhitelist={[offline ? 'file://' : origin]}
+      allowingReadAccessToURL={offline?.directory}
+      allowFileAccess={Boolean(offline)}
+      allowUniversalAccessFromFileURLs={false}
       onShouldStartLoadWithRequest={request => request.url === 'about:blank' || isAppOrigin(request.url, origin)}
       onMessage={event => void onMessage(event)}
       onError={() => setConnectionError('We couldn’t reach Tally. Please try again.')}
-      onHttpError={event => { if (event.nativeEvent.url === address.url && event.nativeEvent.statusCode >= 400) setConnectionError(`The Ink server returned HTTP ${event.nativeEvent.statusCode}.`) }}
+      onHttpError={event => { if (event.nativeEvent.url === uri && event.nativeEvent.statusCode >= 400) setConnectionError(`The Ink server returned HTTP ${event.nativeEvent.statusCode}.`) }}
       onContentProcessDidTerminate={() => web.current?.reload()}
       startInLoadingState
       renderLoading={() => <View style={[styles.center, styles.loading, ground]}><ActivityIndicator color="#7AA2FF" /><Text style={styles.text}>Opening Tally…</Text></View>}

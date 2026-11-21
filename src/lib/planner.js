@@ -106,7 +106,7 @@ export const MOVEMENTS = allMeta()
 
 export function profileOf(state) {
   const profile = { ...DEFAULT_PROFILE, ...state.settings?.training }
-  if (profile.ageGroup === '13-17' && profile.goal === 'Lose weight') profile.goal = 'General fitness'
+  if (['13-17', 'under-13'].includes(profile.ageGroup) && profile.goal === 'Lose weight') profile.goal = 'General fitness'
   return profile
 }
 // `base` is a place's behaviour (see places.js). A gym has a configured full

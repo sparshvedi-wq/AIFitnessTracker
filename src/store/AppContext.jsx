@@ -1,4 +1,5 @@
 import { useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState } from 'react'
+import { ERASE_KEY } from '../lib/storage.js'
 import { STORAGE_KEY, loadState, saveState, defaultState } from '../lib/storage.js'
 import { uid } from '../lib/id.js'
 import { todayKey } from '../lib/date.js'
@@ -229,6 +230,10 @@ export function AppProvider({ children, initialState, initialPreviews = {} }) {
   const keepLocalNext = useRef(false)
   useEffect(() => {
     const refresh = (event) => {
+      if (event.key === ERASE_KEY) {
+        sessionStorage.removeItem('tally:conflicting-edit')
+        window.location.reload()
+      }
       if (event.key === STORAGE_KEY) setSaveAttempt((n) => n + 1)
     }
     window.addEventListener('storage', refresh)

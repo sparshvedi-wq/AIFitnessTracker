@@ -8,17 +8,17 @@ const impact={muscles:['Legs' as const,'Back' as const],effort:'hard' as const,d
 test('custom activity route requires explicit consent and validates text before calling a model',async()=>{
   let calls=0
   const app=buildApp({activity:async()=>{calls++;return impact}})
-  for(const body of [{description:'Moved boxes for an hour'},{description:'tiny',consent:true},{description:'x'.repeat(701),consent:true}])assert.equal((await app.inject({method:'POST',url:'/api/activity-impact',payload:body})).statusCode,400)
+  for(const body of [{description:'Moved boxes for an hour',ageGroup:'18+'},{description:'Moved boxes for an hour',consent:true,ageGroup:'13-17'},{description:'tiny',consent:true,ageGroup:'18+'},{description:'x'.repeat(701),consent:true,ageGroup:'18+'}])assert.equal((await app.inject({method:'POST',url:'/api/activity-impact',payload:body})).statusCode,400)
   assert.equal(calls,0)
-  const r=await app.inject({method:'POST',url:'/api/activity-impact',payload:{description:'Moved boxes upstairs for one hour',consent:true}})
+  const r=await app.inject({method:'POST',url:'/api/activity-impact',payload:{description:'Moved boxes upstairs for one hour',consent:true,ageGroup:'18+'}})
   assert.equal(r.statusCode,200);assert.equal(r.json().model,'gpt-6-luna');assert.deepEqual(r.json().muscles,['Legs','Back'])
   assert.equal(r.headers['cache-control'],'no-store')
-  const blocked=await app.inject({method:'POST',url:'/api/activity-impact',headers:{origin:'https://other.example'},payload:{description:'Moved boxes upstairs',consent:true}})
+  const blocked=await app.inject({method:'POST',url:'/api/activity-impact',headers:{origin:'https://other.example'},payload:{description:'Moved boxes upstairs',consent:true,ageGroup:'18+'}})
   assert.equal(blocked.statusCode,403);await app.close()
 })
 test('provider failures do not leak text or secrets, and malformed output is never applied',async()=>{
   const app=buildApp({activity:async()=>{throw new Error('sk-private-should-not-leak')}})
-  const r=await app.inject({method:'POST',url:'/api/activity-impact',payload:{description:'A normal custom activity',consent:true}})
+  const r=await app.inject({method:'POST',url:'/api/activity-impact',payload:{description:'A normal custom activity',consent:true,ageGroup:'18+'}})
   assert.equal(r.statusCode,502);assert.ok(!r.body.includes('sk-private'))
   await app.close()
 })

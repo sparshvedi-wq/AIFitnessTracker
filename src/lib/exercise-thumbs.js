@@ -4,7 +4,7 @@ import visuals from './exercise-visuals.json' with { type: 'json' }
 export function exerciseThumb(exId) {
   if (!exId || !Object.hasOwn(visuals, exId)) return null
   const base = (typeof import.meta !== 'undefined' && import.meta.env?.BASE_URL) || '/'
-  const format = visuals[exId].format || 'png'
+  const format = import.meta.env?.MODE === 'native' ? 'webp' : (visuals[exId].format || 'png')
   return `${base}exercise-guides/${exId}.${format}`
 }
 

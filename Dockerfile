@@ -6,6 +6,7 @@ COPY index.html vite.config.js tailwind.config.js postcss.config.js ./
 COPY src ./src
 COPY public ./public
 COPY expo/src/protocol.js ./expo/src/protocol.js
+ARG VITE_TALLY_PUBLISHER
 RUN npm run build
 
 FROM node:24-bookworm-slim AS api-build

@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
+import { canUseAI } from '../../lib/ai-privacy.js'
+import { HEALTH_NOTICE, InfoButton } from '../AppInformation.jsx'
 import Modal from '../Modal.jsx'
 import Icon from '../Icon.jsx'
 import Select from '../Select.jsx'
@@ -12,7 +14,7 @@ import { photoDraft } from '../../lib/photo-draft.js'
 import { uid } from '../../lib/id.js'
 import { Choice, Field } from './Fields.jsx'
 import { SetupHeader } from './SetupVisuals.jsx'
-import { ONBOARDING_ART } from '../../lib/onboarding-art.js'
+import { ONBOARDING_ART, onboardingImage } from '../../lib/onboarding-art.js'
 import PhotoReviewStory, { PhotoReviewLoading } from './PhotoReviewStory.jsx'
 import { photoReviewSlides } from '../../lib/photo-review.js'
 import { shortLabel } from '../../lib/date.js'
@@ -53,8 +55,8 @@ export default function PhotoCheckins({
   const [photos, setPhotos] = useState({})
   const [angle, setAngle] = useState('front')
   const [consent, setConsent] = useState(false)
-  const [guardian, setGuardian] = useState(false)
   const [busy, setBusy] = useState('')
+  const saving = useRef(false)
   const [reviewing, setReviewing] = useState(false)
   const [reviewStep, setReviewStep] = useState(0)
   const [error, setError] = useState('')
@@ -139,50 +141,21 @@ export default function PhotoCheckins({
       : 0.8 + (0.2 * (reviewStep + 1)) / (reviewLast + 1)
   }) : null
   const simulate = DEV && synthetic && !liveTest
-  const allowed = all && (simulate || (consent && (synthetic || p.ageGroup !== '13-17' || guardian)))
-  const accept = async (photo) => {
+  const aiAvailable = canUseAI(p) || (DEV && synthetic)
+  const allowed = all && (simulate || (aiAvailable && consent))
+  const accept = (photo) => {
     if (!photo) return
     draftTouched.current = true
-    const acceptedAngle = angle
-    setPhotos((prev) => ({ ...prev, [acceptedAngle]: photo }))
-    setChecks((prev) => ({ ...prev, [acceptedAngle]: null }))
+    setPhotos((prev) => ({ ...prev, [angle]: photo }))
+    setChecks((prev) => ({ ...prev, [angle]: null }))
+    qualityCache.current.clear()
     setError('')
+    setConsent(false)
     setSynthetic(false)
     setFixtureLoaded(false)
-    if (synthetic) {
-      setConsent(false)
-      setGuardian(false)
-      setLiveTest(false)
-    }
-    let usable = true
-    if (!synthetic && consent && (p.ageGroup !== '13-17' || guardian)) {
-      controller.current = new AbortController()
-      setBusy(`Checking ${acceptedAngle} view…`)
-      try {
-        const quality = await photoRequest(
-          '/api/photo-quality',
-          {
-            consent: true,
-            ownPhotosConfirmed: true,
-            ageGroup: p.ageGroup,
-            guardianPermission: guardian,
-            photo: { angle: acceptedAngle, base64: photo.base64 },
-          },
-          controller.current.signal,
-        )
-        qualityCache.current.set(`false:${p.ageGroup}:${acceptedAngle}:${photo.base64}`, quality)
-        setChecks((prev) => ({ ...prev, [acceptedAngle]: quality }))
-        usable = quality.usable
-        if (!usable) setError(quality.feedback || 'Please retake this view with your full body visible.')
-      } catch (e) {
-        usable = false
-        if (e.name !== 'AbortError') setError(e.message)
-      } finally {
-        setBusy('')
-      }
-    }
-    const next = PHOTO_ANGLES.find((a) => a !== acceptedAngle && !photos[a])
-    if (usable && next) setAngle(next)
+    setLiveTest(false)
+    const next = PHOTO_ANGLES.find((a) => a !== angle && !photos[a])
+    if (next) setAngle(next)
   }
   const pick = async (useCamera) => {
     setError('')
@@ -192,7 +165,7 @@ export default function PhotoCheckins({
     }
     setBusy('Opening photos…')
     try {
-      await accept(await pickDevicePhoto(useCamera))
+      accept(await pickDevicePhoto(useCamera))
     } catch (e) {
       setError(e.message)
     } finally {
@@ -205,7 +178,7 @@ export default function PhotoCheckins({
     if (!item) return
     setBusy('Preparing photo…')
     try {
-      await accept(await preparePhoto(item))
+      accept(await preparePhoto(item))
     } catch (e) {
       setError(e.message)
     } finally {
@@ -236,7 +209,9 @@ export default function PhotoCheckins({
     }
   }
   const save = async (review = null) => {
-    if (!all) return
+    if (!all || saving.current) return
+    saving.current = true
+    setBusy('Saving photos…')
     const checkin = {
       id: uid(),
       date: today,
@@ -253,9 +228,13 @@ export default function PhotoCheckins({
         setDetail(checkin)
         setAdding(false)
         setSelectedFocus(review?.suggestedFocus?.map((f) => f.area) || [])
-        toast('Photo review saved')
+        toast(review ? 'Photo review saved' : 'Photos saved on this device')
       })
       .catch(() => setError('Couldn’t save these photos. Free some space and try again.'))
+      .finally(() => {
+        saving.current = false
+        setBusy('')
+      })
   }
   const analyze = async () => {
     if (!allowed) return
@@ -264,6 +243,7 @@ export default function PhotoCheckins({
       setError('Use three different photos: front, side and back.')
       return
     }
+    setConsent(false)
     const reviewStarted = performance.now()
     setReviewing(true)
     controller.current = new AbortController()
@@ -297,8 +277,7 @@ export default function PhotoCheckins({
     const common = {
       consent: true,
       ownPhotosConfirmed: !synthetic,
-      ageGroup: synthetic ? '18+' : p.ageGroup,
-      guardianPermission: guardian,
+      ageGroup: '18+',
       ...(synthetic ? { synthetic: true } : {}),
     }
     try {
@@ -451,9 +430,18 @@ export default function PhotoCheckins({
                   )}
                 </>
               ) : all ? (
-                <button className="btn-primary min-h-12 w-full" disabled={!allowed} onClick={analyze}>
-                  See my results
-                </button>
+                <div className="space-y-2">
+                  {aiAvailable && (
+                    <button className="btn-primary min-h-12 w-full" disabled={!allowed} onClick={analyze}>
+                      See my results
+                    </button>
+                  )}
+                  {!synthetic && (
+                    <button className={`${aiAvailable ? 'btn-secondary' : 'btn-primary'} min-h-12 w-full`} onClick={() => save()}>
+                      Save photos on this device
+                    </button>
+                  )}
+                </div>
               ) : (
                 <div className="flex gap-2">
                   <button className="btn-primary min-h-12 flex-1" onClick={() => pick(true)}>
@@ -521,7 +509,6 @@ export default function PhotoCheckins({
                 setChecks({})
                 setAngle('front')
                 setConsent(false)
-                setGuardian(false)
                 setSynthetic(false)
                 setLiveTest(false)
                 setFixtureLoaded(false)
@@ -586,9 +573,9 @@ export default function PhotoCheckins({
                   <img
                     src={
                       angle === 'side'
-                        ? '/onboarding/m1-photo-side.webp'
+                        ? onboardingImage('m1-photo-side.webp')
                         : angle === 'back'
-                          ? '/onboarding/m1-photo-back.webp'
+                          ? onboardingImage('m1-photo-back.webp')
                           : ONBOARDING_ART.neutral
                     }
                     alt={`Mannequin showing a relaxed ${angle} stance`}
@@ -637,35 +624,26 @@ export default function PhotoCheckins({
               onChange={loadFile}
               className="hidden"
             />
-            {!simulate && (
+            {all && aiAvailable && !simulate && (
               <div className="mt-5 space-y-3">
                 <label className="photo-consent">
-                  <input
-                    className="h-5 w-5 shrink-0"
-                    type="checkbox"
-                    checked={consent}
-                    onChange={(e) => setConsent(e.target.checked)}
-                  />
-                  <span>{synthetic ? 'Review test photos with OpenAI' : 'Review my photos with OpenAI'}</span>
+                  <input className="h-5 w-5 shrink-0" type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
+                  <span>{synthetic ? 'Review test photos with OpenAI' : 'I confirm these are my photos and agree to share them with OpenAI'}</span>
                 </label>
-                {!synthetic && p.ageGroup === '13-17' && (
-                  <label className="flex items-start gap-3 text-[13px]">
-                    <input
-                      type="checkbox"
-                      className="mt-1 h-5 w-5 shrink-0"
-                      checked={guardian}
-                      onChange={(e) => setGuardian(e.target.checked)}
-                    />
-                    I have parent or guardian permission.
-                  </label>
-                )}
+                <p className="text-[13px] leading-relaxed text-muted">
+                  OpenAI receives the photos, view labels and age band through Tally’s server. Full review also sends your training goal.
+                  OpenAI may retain inputs under its API policies. {HEALTH_NOTICE}
+                </p>
+                <p className="flex flex-wrap gap-3 text-[13px]"><InfoButton page="privacy" /><InfoButton page="support">Report an AI result</InfoButton></p>
               </div>
+            )}
+            {all && !aiAvailable && (
+              <p className="mt-4 text-[13px] text-muted">AI review is available after you confirm you’re 18 or older. You can save these photos on your device.</p>
             )}
             <details className="mt-4 border-t border-line">
               <summary className="min-h-11 cursor-pointer py-3 text-[13px] text-muted">Privacy</summary>
               <p className="text-[13px] leading-relaxed text-muted">
-                Not posted to other users. Reviews pass through our server to OpenAI under its API policies;
-                our server does not save your photos. Your last 20 check-ins stay on this device.
+                Photos stay on your device unless you agree to an AI review. Your last 20 check-ins can keep photo previews.
               </p>
               <button
                 disabled={Boolean(busy)}
@@ -673,6 +651,7 @@ export default function PhotoCheckins({
                 onClick={() => {
                   draftTouched.current = true
                   setPhotos({})
+                  setConsent(false)
                   setChecks({})
                   setAngle('front')
                   setSynthetic(false)
@@ -682,13 +661,6 @@ export default function PhotoCheckins({
                 }}
               >
                 Clear photo draft
-              </button>
-              <button
-                disabled={!all || Boolean(busy) || synthetic}
-                className="btn-ghost mt-3 min-h-11 w-full"
-                onClick={() => save()}
-              >
-                Use photos without AI
               </button>
               {onboarding && (
                 <button disabled={Boolean(busy)} className="btn-ghost min-h-11 w-full" onClick={onBack}>
@@ -804,7 +776,7 @@ export default function PhotoCheckins({
                     onZoom={setZoom}
                     selectedFocus={selectedFocus}
                     onFocusChange={setSelectedFocus}
-                    canApply={!detail.synthetic && p.ageGroup === '18+'}
+                    canApply={!detail.synthetic && canUseAI(p)}
                     appliesOnContinue={onboarding}
                     inSetup={onboarding}
                   />
@@ -854,7 +826,7 @@ export default function PhotoCheckins({
                 {!onboarding &&
                   reviewStep === reviewLast - 1 &&
                   !detail.synthetic &&
-                  p.ageGroup === '18+' &&
+                  canUseAI(p) &&
                   detail.review?.suggestedFocus?.length > 0 && (
                     <Field label="Training focus" hideLabel>
                       <details className="mt-4">
@@ -907,6 +879,9 @@ export default function PhotoCheckins({
                       ))}
                     </ul>
                   </details>
+                )}
+                {detail.review && (
+                  <p className="mt-4 text-[13px] text-muted"><InfoButton page="support">Report an AI result</InfoButton></p>
                 )}
                 {!onboarding && (
                   <button className="btn-danger-ghost mt-4 min-h-11" onClick={() => setDeleting(detail)}>

@@ -5,6 +5,8 @@ import { buildApp } from '../src/app.js'
 import { ASSIST_LIMITS, createAssistService, createInterpreter, revalidate, type AssistOutput, type Interpreter } from '../src/assistant.js'
 
 const base = {
+  consent: true as const,
+  ageGroup: '18+' as const,
   text: 'can I do the hotel thing for like quarter hr',
   today: '2026-11-05',
   timeZone: 'Europe/London',
@@ -44,6 +46,8 @@ test('requests are validated before any model call, and only bounded context is 
   let calls = 0
   const app = buildApp({ assist: createAssistService(fake(async () => { calls++; return out() })) })
   for (const payload of [
+    { ...base, consent: false },
+    { ...base, ageGroup: '13-17' },
     { ...base, text: '' },
     { ...base, text: 'x'.repeat(201) },
     { ...base, history: [{ date: '2026-10-01' }] },

@@ -22,6 +22,8 @@
       "predictiveBackGestureEnabled": false,
       "allowBackup": false
     },
+    "owner": "sparshvedi",
+    "extra": { "eas": { "projectId": "fd76d69e-2d1a-4ff3-b986-c5492e77fd23" } },
     "plugins": [
       "expo-status-bar",
       "expo-asset",

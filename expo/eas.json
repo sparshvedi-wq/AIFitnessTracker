@@ -4,5 +4,5 @@
     "preview": { "distribution": "internal", "environment": "preview", "env": { "EXPO_PUBLIC_INK_BUNDLED": "1", "EXPO_PUBLIC_INK_URL": "https://aifitnesstracker-production.up.railway.app" } },
     "production": { "distribution": "store", "ios": { "image": "sdk-58" }, "environment": "production", "autoIncrement": true, "env": { "EXPO_PUBLIC_INK_BUNDLED": "1", "EXPO_PUBLIC_INK_URL": "https://aifitnesstracker-production.up.railway.app" } }
   },
-  "submit": { "production": {} }
+  "submit": { "production": { "ios": { "ascAppId": "6835255367" } } }
 }

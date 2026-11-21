@@ -29,7 +29,13 @@ await includeFiles(web)
 const html = Buffer.from(archive['index.html']).toString('utf8')
 const scripts = [...html.matchAll(/<script type="module" crossorigin src="(\.\/[^"]+)"><\/script>/g)]
 if (scripts.length !== 1 || !archive[scripts[0][1].slice(2)]) throw new Error('Expected one local Tally entry script.')
-archive['index.html'] = Buffer.from(html.replace(scripts[0][0], '<script defer src="' + scripts[0][1] + '"></script>'))
+const localStyle = /<link rel="stylesheet" crossorigin href="(\.\/[^"]+)">/g
+const styles = [...html.matchAll(localStyle)]
+if (!styles.length || styles.some(([, href]) => !archive[href.slice(2)])) throw new Error('Expected a local Tally stylesheet.')
+// The packaged page uses a file URL. CORS requests for local CSS fail from its opaque origin.
+archive['index.html'] = Buffer.from(html
+  .replace(scripts[0][0], '<script defer src="' + scripts[0][1] + '"></script>')
+  .replace(localStyle, '<link rel="stylesheet" href="$1">'))
 
 await includeFiles(resolve(root, 'public/onboarding'), 'onboarding/')
 archive['tally.svg'] = new Uint8Array(await readFile(resolve(root, 'public/tally.svg')))

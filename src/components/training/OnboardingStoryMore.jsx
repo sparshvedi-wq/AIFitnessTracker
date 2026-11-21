@@ -476,22 +476,22 @@ function Proof({ headingRef, profile }) {
   return (
     <div className="story">
       {picked && <YouSaid>{FIRST_SESSION_OPTIONS.find(([id]) => id === profile.firstSession)?.[1]}</YouSaid>}
-      <Title headingRef={headingRef}>{picked ? 'You just did what works.' : 'Picking a time is what works.'}</Title>
-      <Lede>In one study, it more than doubled who actually trained.</Lede>
-      <div className="proof-bars story-in" style={delay(0.15)} role="img" aria-label={`${PLAN_STUDY.planned}% of people who decided when exercised that week, against ${PLAN_STUDY.others}% of others`}>
+      <Title headingRef={headingRef}>Make your first session specific.</Title>
+      <Lede>In one study, more people exercised after writing down when and where they would train.</Lede>
+      <div className="proof-bars story-in" style={delay(0.15)} role="img" aria-label={`${PLAN_STUDY.planned}% of people who planned when and where exercised that week, against ${PLAN_STUDY.others}% in the comparison group`}>
         <div className="proof-col is-win">
           <b>{a}%</b>
           <span className="proof-col-bar">
             <i style={{ height: `${PLAN_STUDY.planned}%` }} />
           </span>
-          <small>Decided when</small>
+          <small>Planned when and where</small>
         </div>
         <div className="proof-col">
           <b>{b}%</b>
           <span className="proof-col-bar">
             <i style={{ height: `${PLAN_STUDY.others}%` }} />
           </span>
-          <small>Just meant to</small>
+          <small>Comparison group</small>
         </div>
       </div>
       <p className="story-fine">Exercised within a week. {PLAN_STUDY.source}.</p>

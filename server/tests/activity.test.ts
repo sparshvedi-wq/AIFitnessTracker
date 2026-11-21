@@ -16,6 +16,26 @@ test('custom activity route requires explicit consent and validates text before 
   const blocked=await app.inject({method:'POST',url:'/api/activity-impact',headers:{origin:'https://other.example'},payload:{description:'Moved boxes upstairs',consent:true,ageGroup:'18+'}})
   assert.equal(blocked.statusCode,403);await app.close()
 })
+test('activity rate limits are enforced before the analyzer runs', async (context) => {
+  let calls = 0
+  const app = buildApp({ activity: async () => { calls++; return impact } })
+  context.after(() => app.close())
+  const request = {
+    method: 'POST' as const,
+    url: '/api/activity-impact',
+    remoteAddress: '2001:db8:1::1',
+    payload: { description: 'Moved furniture for an hour', consent: true, ageGroup: '18+' },
+  }
+  for (let i = 0; i < 8; i++) {
+    assert.equal((await app.inject(request)).statusCode, 200)
+  }
+  const limited = await app.inject({ ...request, remoteAddress: '2001:db8:1::2' })
+  assert.equal(limited.statusCode, 429)
+  assert.ok(Number(limited.headers['retry-after']) > 0)
+  assert.equal(calls, 8)
+  assert.equal((await app.inject({ ...request, remoteAddress: '192.0.2.2' })).statusCode, 200)
+})
+
 test('provider failures do not leak text or secrets, and malformed output is never applied',async()=>{
   const app=buildApp({activity:async()=>{throw new Error('sk-private-should-not-leak')}})
   const r=await app.inject({method:'POST',url:'/api/activity-impact',payload:{description:'A normal custom activity',consent:true,ageGroup:'18+'}})

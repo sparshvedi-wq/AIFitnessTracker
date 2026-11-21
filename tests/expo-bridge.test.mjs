@@ -93,6 +93,19 @@ test('the installed file bundle is the only file origin allowed to use native se
     assert.throws(() => parseRequest(raw, url, bundle))
 })
 
+test('timer cues preserve a silent preference and accept older messages', async () => {
+  const calls = []
+  const service = createDeviceService(device({ scheduleCue: async (...args) => { calls.push(args); return 'cue-1' } }))
+  const cue = { seconds: 20, title: 'Time’s up', body: 'Log your set.' }
+  assert.equal(await service.handle('timer.schedule', { ...cue, sound: false }), 'cue-1')
+  assert.equal(await service.handle('timer.schedule', cue), 'cue-1')
+  await assert.rejects(service.handle('timer.schedule', { ...cue, sound: 'false' }), /Invalid timer cue/)
+  assert.deepEqual(calls, [
+    [20, cue.title, cue.body, false],
+    [20, cue.title, cue.body, true],
+  ])
+})
+
 test('native erase removes legacy data, orphaned photos and drafts without touching unrelated keys', async () => {
   const entries = new Map([
     [LEGACY_STORAGE_KEY, snapshot],

@@ -24,6 +24,7 @@ import { isAppOrigin, isMailLink, MAX_SNAPSHOT, parseRequest, resolveInkUrl, res
 
 const AWAKE_TAG = 'tally-ink-workout'
 const CUE_CHANNEL = 'workout-timers'
+const SILENT_CUE_CHANNEL = 'workout-timers-silent'
 
 // Timer cues only matter while Tally is in the background; in the app, the
 // player already shows and speaks them.
@@ -31,9 +32,13 @@ Notifications.setNotificationHandler({
   handleNotification: async () => ({ shouldShowBanner: false, shouldShowList: false, shouldPlaySound: false, shouldSetBadge: false }),
 })
 
-async function cuePermission() {
+async function cuePermission(channelId: string, sound: boolean) {
   if (Platform.OS === 'android') {
-    await Notifications.setNotificationChannelAsync(CUE_CHANNEL, { name: 'Workout timers', importance: AndroidImportance.HIGH })
+    await Notifications.setNotificationChannelAsync(channelId, {
+      name: sound ? 'Workout timers' : 'Silent workout timers',
+      importance: sound ? AndroidImportance.HIGH : AndroidImportance.DEFAULT,
+      sound: sound ? 'default' : null,
+    })
   }
   const current = await Notifications.getPermissionsAsync()
   if (current.granted || current.ios?.status === IosAuthorizationStatus.PROVISIONAL) return true
@@ -125,11 +130,12 @@ function InkApp() {
         await work
       },
       shareText: text => Share.share({ message: text }),
-      scheduleCue: async (seconds, title, body) => {
-        if (!await cuePermission()) return null
+      scheduleCue: async (seconds, title, body, sound) => {
+        const channelId = sound ? CUE_CHANNEL : SILENT_CUE_CHANNEL
+        if (!await cuePermission(channelId, sound)) return null
         return Notifications.scheduleNotificationAsync({
-          content: { title, body, sound: true },
-          trigger: { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds, ...(Platform.OS === 'android' ? { channelId: CUE_CHANNEL } : {}) },
+          content: { title, body, sound },
+          trigger: { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds, ...(Platform.OS === 'android' ? { channelId } : {}) },
         })
       },
       cancelCue: id => Notifications.cancelScheduledNotificationAsync(id),

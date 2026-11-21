@@ -10,6 +10,15 @@ export function convertStateUnits(state, to) {
   const from = state.settings.weightUnit
   if (!['lb', 'kg'].includes(to) || from === to) return state
   const weight = (v, source = from) => convertWeight(v, source, to)
+  const equipment = (profile, source) => ({
+    ...profile,
+    homeDumbbells: (profile?.homeDumbbells || []).map((v) => weight(v, source)),
+    gymDumbbells: (profile?.gymDumbbells || []).map((v) => weight(v, source)),
+    places: (profile?.places || []).map((place) => ({
+      ...place,
+      dumbbells: (place.dumbbells || []).map((v) => weight(v, source)),
+    })),
+  })
   const sets = (items, source) =>
     (items || []).map((s) => ({
       ...s,
@@ -43,6 +52,18 @@ export function convertStateUnits(state, to) {
     ...(w.totals ? { totals: { ...w.totals, volume: weight(w.totals.volume, w.unit || from) } } : {}),
     records: (w.records || []).map((r) => ({ ...r, label: label(r.label, w.unit || from) })),
   })
+  const activeSession = (session) => {
+    const source = session.unit || from
+    const second = session.baseline?.second
+    return {
+      ...session,
+      unit: to,
+      exercises: exercises(session.exercises, source),
+      ...(session.equipmentProfile ? { equipmentProfile: equipment(session.equipmentProfile, source) } : {}),
+      ...(session.priorAttempts ? { priorAttempts: exercises(session.priorAttempts, source) } : {}),
+      ...(second ? { baseline: { ...session.baseline, second: { ...second, weight: weight(second.weight, source) } } } : {}),
+    }
+  }
   return {
     ...state,
     settings: {
@@ -51,15 +72,7 @@ export function convertStateUnits(state, to) {
       liftGoal: state.settings.liftGoal
         ? { ...state.settings.liftGoal, target: weight(state.settings.liftGoal.target) }
         : null,
-      training: {
-        ...state.settings.training,
-        homeDumbbells: (state.settings.training?.homeDumbbells || []).map((v) => weight(v)),
-        gymDumbbells: (state.settings.training?.gymDumbbells || []).map((v) => weight(v)),
-        places: (state.settings.training?.places || []).map((p) => ({
-          ...p,
-          dumbbells: (p.dumbbells || []).map((v) => weight(v)),
-        })),
-      },
+      training: equipment(state.settings.training, from),
     },
     metrics: Object.fromEntries(
       Object.entries(state.metrics).map(([date, m]) => [date, { ...m, weight: weight(m.weight) }]),
@@ -69,13 +82,7 @@ export function convertStateUnits(state, to) {
       items: r.items.map((it) => ({ ...it, weight: weight(it.weight) })),
     })),
     workouts: state.workouts.map(workout),
-    activeWorkout: state.activeWorkout
-      ? {
-          ...state.activeWorkout,
-          unit: to,
-          exercises: exercises(state.activeWorkout.exercises, state.activeWorkout.unit || from),
-        }
-      : null,
+    activeWorkout: state.activeWorkout ? activeSession(state.activeWorkout) : null,
   }
 }
 

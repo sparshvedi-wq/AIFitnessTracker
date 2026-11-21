@@ -373,7 +373,9 @@ export default function TrainingEvents({ onClose, onPrepare, initial = 'list' })
                     request.current?.abort()
                     version.current++
                     setBusy(false)
-                    patch({ impact: null })
+                    patch(draft.impact?.source === 'ai'
+                      ? { impact: null, description: '' }
+                      : { description: e.target.value.trim() })
                   }}
                 />
               </Field>
@@ -573,14 +575,14 @@ export default function TrainingEvents({ onClose, onPrepare, initial = 'list' })
               </div>
             </Field>
           )}
-          {(manual || draft.impact?.source === 'ai') && (
+          {draft.impact && (manual || draft.impact.source === 'ai') && (
             <Field label="Areas involved" hint="Check this. These areas get lighter work around it.">
               <div className="grid grid-cols-2 gap-2">
                 {EVENT_MUSCLES.map((m) => (
                   <Choice
                     key={m}
                     value={m}
-                    selected={draft.impact?.muscles.includes(m)}
+                    selected={draft.impact.muscles.includes(m)}
                     onClick={() =>
                       editImpact({
                         muscles: draft.impact.muscles.includes(m)

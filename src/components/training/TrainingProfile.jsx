@@ -5,7 +5,10 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import Modal from '../Modal.jsx'
 import Icon from '../Icon.jsx'
 import { useApp } from '../../store/AppContext.jsx'
-import { profileOf, buildDailyPlan } from '../../lib/planner.js'
+import { profileOf, buildDailyPlan, todayChoice } from '../../lib/planner.js'
+import { buildSession, prepareSession } from '../../lib/workout.js'
+import { unlockAudio } from '../../lib/coach.js'
+import { availableLoads } from '../../lib/preferences.js'
 import { SPORTS } from '../../lib/sports.js'
 import { findExercise } from '../../lib/exercises.js'
 import {
@@ -25,7 +28,7 @@ import { INTRO_CTA, INTRO_SLIDES } from './OnboardingIntro.jsx'
 import { reducedMotion } from './story-kit.jsx'
 // After the story styles, so Paper wins where both style the same thing.
 import './onboarding-paper.css'
-import { BASELINE_MINUTES, preferShortFirstSession } from '../../lib/baseline.js'
+import { BASELINE_MINUTES, baselineDue, buildBaselineSession, preferShortFirstSession } from '../../lib/baseline.js'
 import { startingSessionPreview } from '../../lib/onboarding-story.js'
 import { AGE_OPTIONS, ageProfile, checkAgeChoice } from '../../lib/ai-privacy.js'
 import { HEALTH_NOTICE, InfoButton } from '../AppInformation.jsx'
@@ -132,7 +135,7 @@ const DEV = import.meta.env.DEV
 const ONBOARDING_OPTIONS = { previewPaywall: DEV }
 // `initialGroup` opens a returning person straight at one answer to edit
 // (a row on You), instead of the plan review.
-export default function TrainingProfile({ onClose, initialGroup = null }) {
+export default function TrainingProfile({ onClose, onStart, initialGroup = null }) {
   const { state, dispatch, toast, today } = useApp()
   const returning =
     state.settings.training.completed && state.settings.training.onboardingVersion === ONBOARDING_VERSION
@@ -316,8 +319,7 @@ export default function TrainingProfile({ onClose, initialGroup = null }) {
   // Short sessions start with a normal workout that fits; anyone can choose
   // the longer starting-weights session instead.
   const skipStart = preferShortFirstSession(p)
-  // Saves the answers and closes setup: after the paywall, or "Save changes".
-  const finish = (choice = null) => {
+  const finish = (choice = null, startTraining = false) => {
     committing.current = true
     const { onboardingDraft, manualEntry: unused, firstSessionMode: _mode, ...profile } = p
     if (!returning && skipStart && !profile.baseline) profile.baseline = { status: 'skipped', at: Date.now() }
@@ -329,26 +331,55 @@ export default function TrainingProfile({ onClose, initialGroup = null }) {
         offer: Boolean(choice.offer),
         at: Date.now(),
       }
-    dispatch({
-      type: 'UPDATE_SETTINGS',
-      patch: {
-        name: name.trim().slice(0, 60),
-        training: {
-          ...profile,
-          completed: true,
-          onboardingVersion: ONBOARDING_VERSION,
-          onboardingDraft: undefined,
-          ...(p.ageGroup !== '18+'
-            ? { weakerSide: '', sideTestConfirmed: false, confirmedFocus: [] }
-            : {}),
-        },
-        workout: { ...state.settings.workout, weeklyGoal, goalMode },
+    const patch = {
+      name: name.trim().slice(0, 60),
+      training: {
+        ...profile,
+        completed: true,
+        onboardingVersion: ONBOARDING_VERSION,
+        onboardingDraft: undefined,
+        ...(p.ageGroup !== '18+' ? { weakerSide: '', sideTestConfirmed: false, confirmedFocus: [] } : {}),
       },
-    })
+      workout: { ...state.settings.workout, weeklyGoal, goalMode },
+    }
+    dispatch({ type: 'UPDATE_SETTINGS', patch })
     const baselineMetric = initialBaselineMetric(state, p, today)
     if (baselineMetric) dispatch({ type: 'SET_METRIC', date: today, patch: baselineMetric })
     if (returning) toast('Preferences saved')
     onClose()
+    if (!startTraining) return
+
+    let session = state.activeWorkout
+    if (!session) {
+      const saved = {
+        ...state,
+        settings: { ...state.settings, ...patch },
+        metrics: baselineMetric
+          ? { ...state.metrics, [today]: { ...state.metrics[today], ...baselineMetric } }
+          : state.metrics,
+      }
+      const now = Date.now()
+      const todayOptions = todayChoice(saved, today)
+      if (baselineDue(saved, today)) session = buildBaselineSession(saved, { today, now, location: todayOptions.location })
+      if (!session) {
+        const plan = buildDailyPlan(saved, { today, now, ...todayOptions })
+        if (plan.items.length) {
+          const place = resolvePlace(patch.training, plan.location)
+          session = prepareSession(buildSession({ ...plan, placeName: place.name, equipmentProfile: patch.training }, {
+            workouts: saved.workouts,
+            customExercises: saved.customExercises,
+            unit: saved.settings.weightUnit,
+            dumbbellWeights: availableLoads(patch.training, plan.location),
+            now,
+          }))
+        }
+      }
+      if (session) dispatch({ type: 'SET_ACTIVE_WORKOUT', session })
+    }
+    if (session) {
+      unlockAudio()
+      onStart()
+    } else toast('Nothing fits your place and settings right now.', 'info')
   }
   const advance = () => {
     if (step === 'welcome' && introSlide < INTRO_SLIDES - 1) {
@@ -360,7 +391,7 @@ export default function TrainingProfile({ onClose, initialGroup = null }) {
       return
     }
     if ((step === 'review' && returning) || (step === 'ready-demo' && !DEV)) {
-      finish()
+      finish(null, step === 'ready-demo' && !returning)
       return
     }
     if (step === 'photo-choice' && (p.baselineMode === 'none' || (p.ageGroup === 'under-13' && p.baselineMode !== 'manual'))) {

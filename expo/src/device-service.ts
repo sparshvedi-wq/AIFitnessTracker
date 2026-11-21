@@ -23,7 +23,7 @@ export type DeviceServices = {
   pickBackup: () => Promise<string | null>
   saveStatus: (failed: boolean) => void
   /** Local notification for a timer that ends while Tally is in the background. Resolves to its id, or null without permission. */
-  scheduleCue: (seconds: number, title: string, body: string) => Promise<string | null>
+  scheduleCue: (seconds: number, title: string, body: string, sound: boolean) => Promise<string | null>
   cancelCue: (id: string) => Promise<void>
 }
 
@@ -153,12 +153,13 @@ export function createDeviceService(device: DeviceServices) {
           return null
         }
         case 'timer.schedule': {
-          const { seconds, title, body } = payload
+          const { seconds, title, body, sound } = payload
           if (typeof seconds !== 'number' || !Number.isFinite(seconds) || seconds < 1 || seconds > 3600
-            || typeof title !== 'string' || title.length > 120 || typeof body !== 'string' || body.length > 240) {
+            || typeof title !== 'string' || title.length > 120 || typeof body !== 'string' || body.length > 240
+            || (sound !== undefined && typeof sound !== 'boolean')) {
             throw new Error('Invalid timer cue.')
           }
-          return device.scheduleCue(Math.round(seconds), title, body)
+          return device.scheduleCue(Math.round(seconds), title, body, sound !== false)
         }
         case 'timer.cancel':
           if (typeof payload.id !== 'string' || payload.id.length > 200) throw new Error('Invalid timer cue.')

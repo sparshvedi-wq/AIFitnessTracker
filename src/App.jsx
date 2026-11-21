@@ -221,7 +221,7 @@ export default function App() {
           <TrainingProfile
             initialGroup={typeof profileOpen === 'string' ? profileOpen : null}
             onClose={() => setProfileOpen(false)}
-            onPhotos={() => setPhotosOpen(true)}
+            onStart={() => setPlayerOpen(true)}
           />
         )}
         {eventsOpen && (

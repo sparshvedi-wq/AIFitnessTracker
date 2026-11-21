@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { validateSnapshot } from '../expo/src/protocol.js'
-import { validateBackup } from '../src/lib/backup.js'
+import { exportWithPhotoFallback, validateBackup } from '../src/lib/backup.js'
 import { defaultState, normalizeState } from '../src/lib/storage.js'
 import { makeSampleWorkouts } from '../src/lib/sample.js'
 import { SET_LIMITS, setEntryPatch } from '../src/lib/set-entry.js'
@@ -39,6 +39,8 @@ test('a restore with unreadable records is refused before anything is replaced',
   assert.equal(restore(ok).workouts.length, ok.workouts.length, 'real and sample records restore')
   assert.ok(restore({ entries: [] }), 'saves from before the rename still open')
   assert.ok(normalizeState(restore(ok)))
+  const manual = buildSession({ id: 'manual', kind: 'manual', items: [] })
+  assert.ok(restore({ ...ok, activeWorkout: manual }))
   for (const bad of [
     { workouts: [{ id: 'x', date: '2026-11-01', kind: 'adaptive' }] },
     { workouts: [record({ date: 20261101 })] },
@@ -47,9 +49,45 @@ test('a restore with unreadable records is refused before anything is replaced',
     { workouts: [], routines: [{ id: 'r', name: 'R' }] },
     { workouts: [], customExercises: [{ name: 'No id' }] },
     { workouts: [], activeWorkout: { id: 'a', exercises: 'push-up' } },
+    { workouts: [], activeWorkout: { id: 'a', exercises: [{ exId: 'push-up', sets: [] }] } },
     { workouts: [], settings: { training: [] } },
   ])
     assert.throws(() => restore(bad), /can’t read/, JSON.stringify(bad))
+})
+
+test('an oversized backup can export its training and check-ins without photo previews', async (context) => {
+  const image = 'data:image/jpeg;base64,' + 'A'.repeat(600_000)
+  const previews = { front: image, side: image, back: image }
+  const checkins = Array.from({ length: 14 }, (_, i) => ({
+    id: 'checkin-' + i,
+    date: '2026-11-07',
+    previews,
+  }))
+  const state = { ...defaultState(), workouts: [record()], checkins }
+  const downloaded = []
+  context.mock.method(URL, 'createObjectURL', (blob) => {
+    downloaded.push(blob)
+    return 'blob:test-backup'
+  })
+  context.mock.method(URL, 'revokeObjectURL', () => {})
+  globalThis.document = {
+    createElement: () => ({ click() {} }),
+    body: { appendChild() {}, removeChild() {} },
+  }
+  context.after(() => { delete globalThis.document })
+
+  const alerts = []
+  await exportWithPhotoFallback(state, (...args) => alerts.push(args))
+  assert.equal(downloaded.length, 0)
+  assert.equal(alerts.length, 1)
+  const [, , action] = alerts[0]
+  assert.equal(action.label, 'Export without photos')
+  await action.onClick()
+  const backup = validateBackup(validateSnapshot(await downloaded[0].text()))
+  assert.deepEqual(backup.workouts, state.workouts)
+  assert.equal(backup.checkins.length, checkins.length)
+  assert.ok(backup.checkins.every((checkin) => checkin.hasPreviews === false && !checkin.previews))
+  assert.equal(state.checkins[0].previews, previews)
 })
 
 test('zero assistance is the hardest assisted setting and can be logged as prescribed', () => {

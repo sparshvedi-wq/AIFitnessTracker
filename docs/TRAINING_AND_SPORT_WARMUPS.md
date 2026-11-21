@@ -31,9 +31,9 @@ Server-only configuration is in `server/.env` (Git ignored); `server/.env.exampl
 
 The API validates ownership/consent, age permissions, image encoding/size, distinct views and output schema. It strips image metadata and does not write uploads to disk or log request bodies. Responses use `store: false`; this does not mean the provider has no retention obligations or policies. Photo quality may require retakes; model failure never silently produces a successful review.
 
-Small previews of the most recent 20 check-ins and review text are saved on the current device. Older review metadata remains; preview images are omitted from exported backups. Removing a check-in clears its linked training focus. No account sync, automatic sharing or old-app photo migration was added. Native picker conversion cache files created by this flow are removed after conversion. Browser and Expo remain separate local stores.
+Small previews of the most recent 20 check-ins and review text are saved on the current device. Older review metadata remains. Backups can include saved previews. If the full file is too large, export without photos to keep the training and review records in the backup while the previews stay on the device. Removing a check-in clears its linked training focus. No account sync, automatic sharing or old-app photo migration was added. Native picker conversion cache files created by this flow are removed after conversion. Browser and Expo remain separate local stores.
 
-This remains local development, including unencrypted HTTP on your Wi-Fi. A production release needs HTTPS, real authentication and per-user abuse/billing controls before exposing the photo service beyond loopback.
+Development on Wi-Fi uses HTTP. The store build uses the hosted HTTPS service for optional adult AI features. Tally works without a user account. The service uses per-client request limits and a concurrent-request cap. Verify the deployed limits and production AI budget before submission.
 
 ## Verification
 

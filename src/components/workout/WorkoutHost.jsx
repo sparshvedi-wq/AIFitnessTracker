@@ -55,7 +55,7 @@ export default function WorkoutHost({ open, setOpen, showMiniBar = true, onPrevi
         s.phase === 'ready'
           ? { title: 'Time to start', body: cur.ex.name }
           : { title: 'Time’s up', body: `${cur.ex.name} is done. Log it when you’re back.` }
-      cue = nativeRequest('timer.schedule', { seconds, ...text }).catch(() => null)
+      cue = nativeRequest('timer.schedule', { seconds, ...text, sound: prefs.sound !== false }).catch(() => null)
     }
     const check = () => {
       if (document.visibilityState === 'hidden') scheduleCue()
@@ -84,7 +84,7 @@ export default function WorkoutHost({ open, setOpen, showMiniBar = true, onPrevi
       clearInterval(interval)
       cancelCue()
     }
-  }, [running, dispatch])
+  }, [running, dispatch, prefs.sound])
   const clockRunning = running && session?.phase !== 'rest'
   useEffect(() => {
     if (!clockRunning) return

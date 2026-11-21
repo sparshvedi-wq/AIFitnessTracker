@@ -1,7 +1,7 @@
 // Toast notifications with an optional action (e.g. "Undo" after delete).
 // They sit at the top so they never cover a screen's primary action.
 
-import { exportData } from '../lib/backup.js'
+import { exportWithPhotoFallback } from '../lib/backup.js'
 import { useApp } from '../store/AppContext.jsx'
 import Icon from './Icon.jsx'
 import { BROWSER_CONFLICT } from '../lib/browser-save.js'
@@ -27,7 +27,7 @@ export default function ToastHost() {
           <span className="flex-1">{conflict ? storageError : 'Changes aren’t saved yet.'}</span>
           {conflict ? (
             <div className="flex flex-wrap gap-2">
-              <button className="btn-secondary min-h-11" onClick={() => exportData(state).catch((error) => toast(error.message || 'Export failed', 'error'))}>
+              <button className="btn-secondary min-h-11" onClick={() => void exportWithPhotoFallback(state, toast)}>
                 Export this copy
               </button>
               <button className="btn-secondary min-h-11" onClick={() => {

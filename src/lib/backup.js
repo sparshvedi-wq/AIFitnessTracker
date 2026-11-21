@@ -10,22 +10,26 @@ import { deletePreviews, keptPreviewIds, loadPreviews, savePreviews } from './ph
 import { uid } from './id.js'
 import { photoReviewSlides } from './photo-review.js'
 
-export async function exportData(state) {
-  const photoIds = keptPreviewIds(state.checkins.filter((c) => c.hasPreviews !== false && !c.previews))
+export class BackupTooLargeError extends Error {}
+
+export async function exportData(state, { includePhotos = true } = {}) {
+  const photoIds = includePhotos
+    ? keptPreviewIds(state.checkins.filter((c) => c.hasPreviews !== false && !c.previews))
+    : []
   const previews = await loadPreviews(photoIds)
   const raw = JSON.stringify({
     ...state,
-    checkins: state.checkins.map((c) => {
-      const images = c.previews || previews[c.id]
-      return images ? { ...c, previews: images } : c
+    checkins: state.checkins.map(({ previews: inline, ...checkin }) => {
+      const images = includePhotos && (inline || previews[checkin.id])
+      return images ? { ...checkin, hasPreviews: true, previews: images } : { ...checkin, hasPreviews: false }
     }),
   })
-  if (raw.length > MAX_SNAPSHOT) throw new Error('This backup is too large to restore on a device.')
+  const blob = new Blob([raw], { type: 'application/json' })
+  if (blob.size > MAX_SNAPSHOT) throw new BackupTooLargeError('This backup is too large to restore on a device.')
   if (isNativeApp()) {
     await nativeRequest('backup.export', { raw }, 300_000)
     return
   }
-  const blob = new Blob([raw], { type: 'application/json' })
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url
@@ -35,6 +39,23 @@ export async function exportData(state) {
   a.click()
   document.body.removeChild(a)
   URL.revokeObjectURL(url)
+}
+
+export async function exportWithPhotoFallback(state, toast) {
+  try {
+    await exportData(state)
+  } catch (error) {
+    if (!(error instanceof BackupTooLargeError)) {
+      toast(error.message || 'Export failed', 'error')
+      return
+    }
+    toast('The backup is too large. Your photos are still on this device.', 'error', {
+      label: 'Export without photos',
+      onClick: () => exportData(state, { includePhotos: false }).catch((failure) =>
+        toast(failure.message || 'Export failed', 'error'),
+      ),
+    })
+  }
 }
 
 export async function pickNativeBackup() {
@@ -61,7 +82,7 @@ const readableSession = (w) =>
   listOf(w.attemptOnly, readableEvidence) &&
   listOf(w.priorAttempts, readableEvidence)
 function readableActive(w) {
-  if (!readableSession(w)) return false
+  if (!readableSession(w) || w.exercises.some((exercise) => !exercise.sets.length)) return false
   if (w.cursor == null) return true
   const { ex, set } = w.cursor
   return Number.isInteger(ex) && Number.isInteger(set) && Boolean(w.exercises[ex]?.sets[set])

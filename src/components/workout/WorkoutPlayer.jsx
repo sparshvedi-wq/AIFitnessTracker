@@ -1080,13 +1080,13 @@ function Plan({ session, update, onEditLogged }) {
       <div className="mt-2.5 rounded-tuck bg-surface px-4">
         {session.exercises.map((e, i) => {
           const isCur = cur?.ex === i
-          const allDone = e.sets.every((s) => s.status === 'done')
-          const skipped = e.sets.every((s) => s.status === 'skipped')
+          const first = e.sets[0]
+          const allDone = Boolean(first) && e.sets.every((s) => s.status === 'done')
+          const skipped = Boolean(first) && e.sets.every((s) => s.status === 'skipped')
           const firstTodo = e.sets.findIndex((s) => s.status === 'todo')
-          const planText =
-            e.type === 'time'
-              ? `${e.sets.filter((s) => s.status !== 'skipped').length} × ${e.sets[0].sec}s`
-              : `${e.sets.filter((s) => s.status !== 'skipped').length} × ${e.sets[0].reps}`
+          const remaining = e.sets.filter((s) => s.status !== 'skipped').length
+          const target = e.type === 'time' ? `${first?.sec}s` : first?.reps
+          const planText = first ? `${remaining} × ${target}` : 'No sets'
           return (
             <div key={e.key} className={i ? 'border-t border-line' : ''}>
               <button

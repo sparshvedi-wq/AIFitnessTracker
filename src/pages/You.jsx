@@ -6,7 +6,7 @@ import { MONTHS_LONG, addDays, fromKey, shortLabel } from '../lib/date.js'
 import { EXERCISES, findExercise } from '../lib/exercises.js'
 import { bestLifts, fmtNum, isAssisted } from '../lib/workout.js'
 import { liftedTotal } from '../lib/personal-records.js'
-import { exportData, importData, pickNativeBackup } from '../lib/backup.js'
+import { exportWithPhotoFallback, importData, pickNativeBackup } from '../lib/backup.js'
 import { isNativeApp } from '../lib/native.js'
 import Icon from '../components/Icon.jsx'
 import Modal from '../components/Modal.jsx'
@@ -378,9 +378,7 @@ export default function You({ nav }) {
         <div className="mt-2.5 rounded-tuck bg-surface px-4">
           <button
             className="list-row"
-            onClick={() =>
-              exportData(state).catch((error) => toast(error.message || 'Export failed', 'error'))
-            }
+            onClick={() => void exportWithPhotoFallback(state, toast)}
           >
             <RowIcon name="download" />
             <span className="flex-1 text-[15px]">Export backup</span>

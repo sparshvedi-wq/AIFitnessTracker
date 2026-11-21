@@ -649,7 +649,18 @@ test('answers with a rep count are read as measurements, and survive saving and 
   )
   s = B.pickBaselineWeight(s, 100)
   s = B.baselineTooHeavy(s, at('2026-11-02', 10))
+  s = {
+    ...s,
+    baseline: { ...s.baseline, second: { weight: 45 } },
+    equipmentProfile: { homeDumbbells: [25], places: [{ id: 'extra', dumbbells: [45] }] },
+    priorAttempts: [{ exId: s.exercises[0].exId, sets: [], attempts: [{ weight: 100, unit: 'lb' }] }],
+  }
   const kg = convertStateUnits({ ...state, activeWorkout: s }, 'kg').activeWorkout
+  assert.ok(Math.abs(kg.baseline.second.weight - 20.412) < 0.01)
+  assert.ok(Math.abs(kg.equipmentProfile.homeDumbbells[0] - 11.34) < 0.01)
+  assert.ok(Math.abs(kg.equipmentProfile.places[0].dumbbells[0] - 20.412) < 0.01)
+  assert.equal(kg.priorAttempts[0].attempts[0].unit, 'kg')
+  assert.ok(Math.abs(kg.priorAttempts[0].attempts[0].weight - 45.359) < 0.01)
   assert.ok(Math.abs(kg.exercises[0].attempts[0].weight - 45.359) < 0.01)
   assert.equal(kg.exercises[0].attempts[0].unit, 'kg')
 })

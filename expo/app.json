@@ -15,6 +15,7 @@
     ],
     "ios": {
       "supportsTablet": true,
+      "entitlements": { "com.apple.developer.declared-age-range": true },
       "config": { "usesNonExemptEncryption": false }
     },
     "android": {

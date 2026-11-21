@@ -29,15 +29,21 @@ const keyOf = (t) => {
 }
 const clock = { today: '2026-11-16', now: new Date('2026-11-16T12:00:00').getTime() }
 
-test('every story screen is part of the flow', () => {
-  const steps = onboardingSteps({
+test('each story screen is reachable in its intended build', () => {
+  const profile = {
     ...defaultState().settings.training,
     onboardingProblem: 'often',
     location: 'gym', goal: 'Get stronger', onboardingBarriers: ['time', 'unsure', 'enjoyment', 'schedule', 'starting'],
     sports: ['tennis'],
     wantsSport: true,
-  })
-  for (const step of STORY_STEPS) assert.ok(steps.includes(step), step)
+  }
+  const release = onboardingSteps(profile)
+  const preview = onboardingSteps(profile, { previewPaywall: true })
+  for (const step of STORY_STEPS) {
+    assert.ok(preview.includes(step), step)
+    const paidPreview = step === 'value-demo' || step.startsWith('paywall')
+    assert.equal(release.includes(step), !paidPreview, step)
+  }
 })
 
 test('squeezing a session re-plans it with the real planner, inside the time', () => {

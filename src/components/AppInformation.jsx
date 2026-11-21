@@ -50,6 +50,9 @@ function Information({ page }) {
       <Section title="On your device">
         <p>Workout history, settings, training preferences, readiness, measurements and saved check-ins are stored on your device. You can use workout logging without a name, body measurements or photos. Unfinished photo drafts are discarded when opened after seven days. The latest 20 saved check-ins can keep photo previews. A backup you export can include those images.</p>
       </Section>
+      <Section title="Age range">
+        <p>Tally uses your age band to show age-appropriate choices. Where the device requires age assurance, Tally asks Apple for an age range and uses it on the device. Tally does not send Apple’s age-range response or declaration method to OpenAI.</p>
+      </Section>
       <Section title="Optional AI analysis">
         <p>AI is available only after you confirm you are 18 or older. Each request requires permission. A photo quality check sends the selected images, view labels and age band. A full review also sends your training goal. Activity interpretation sends the description you choose to share. Tally’s server checks the age band for every AI request. Where available, Ask can send the request, calendar date, time zone, place and exercise names to interpret it. An identifier sent to our server helps limit repeated requests. The assistant service can temporarily reuse recent results.</p>
         <p>Our hosting provider, Railway, processes requests for Tally. We send the inputs needed for analysis to OpenAI. We use these providers to operate the requested features. Tally does not save uploads on its server. OpenAI’s default abuse-monitoring logs may retain inputs or outputs for up to 30 days, subject to exceptions. We do not sell this information, use it for targeted advertising or track you across apps.</p>

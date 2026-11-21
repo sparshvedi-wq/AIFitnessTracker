@@ -27,7 +27,7 @@ import { reducedMotion } from './story-kit.jsx'
 import './onboarding-paper.css'
 import { BASELINE_MINUTES, preferShortFirstSession } from '../../lib/baseline.js'
 import { startingSessionPreview } from '../../lib/onboarding-story.js'
-import { AGE_OPTIONS, ageProfile } from '../../lib/ai-privacy.js'
+import { AGE_OPTIONS, ageProfile, checkAgeChoice } from '../../lib/ai-privacy.js'
 import { HEALTH_NOTICE, InfoButton } from '../AppInformation.jsx'
 import {
   initialBaselineMetric,
@@ -120,7 +120,7 @@ const HINTS = {
 // more specific.
 const NEXT_LABEL = {
   'building-demo': 'See my plan',
-  'ready-demo': 'Unlock my plan',
+  'ready-demo': import.meta.env.DEV ? 'Unlock my plan' : 'Start training',
 }
 // The main button's motion on a few story screens.
 const CTA_MOTION = { 'ready-demo': 'story-cta--shine' }
@@ -129,6 +129,7 @@ const PLACE_DETAIL = { gym: 'Full kit', home: 'Your own kit', 'on-the-go': 'No k
 const timePatch = (minutes) => (minutes === 'flexible' ? { flexibleTime: true } : { minutes, flexibleTime: false })
 const placePatch = (location) => ({ location, ...(location === 'home' ? { hasHomeSetup: true } : {}) })
 const DEV = import.meta.env.DEV
+const ONBOARDING_OPTIONS = { previewPaywall: DEV }
 export default function TrainingProfile({ onClose }) {
   const { state, dispatch, toast, today } = useApp()
   const draft = state.settings.training.onboardingDraft
@@ -148,7 +149,15 @@ export default function TrainingProfile({ onClose }) {
         today,
       })
     : null
-  const [current, setCurrent] = useState(draft?.step || (returning ? 'review' : 'welcome'))
+  const [current, setCurrent] = useState(() => {
+    const saved = draft?.step || (returning ? 'review' : 'welcome')
+    const steps = onboardingSteps(p, ONBOARDING_OPTIONS)
+    if (!returning && !p.onboardingAgeConfirmed && steps.indexOf(saved) > steps.indexOf('age')) return 'age'
+    if (!DEV && ['value-demo', 'offer', ...PAYWALL_STEPS].includes(saved)) {
+      return !returning && !p.onboardingAgeConfirmed ? 'age' : 'ready-demo'
+    }
+    return saved
+  })
   // Which way the last move went, so the next screen slides in from that side.
   const [slide, setSlide] = useState('fwd')
   // Which of the five welcome slides is showing.
@@ -160,11 +169,12 @@ export default function TrainingProfile({ onClose }) {
   const [allSports, setAllSports] = useState(false)
   const [editingGroup, setEditingGroup] = useState(draft?.editingGroup || null)
   const [environmentValid, setEnvironmentValid] = useState(true)
+  const [checkingAge, setCheckingAge] = useState(false)
   const [demoNow] = useState(Date.now)
   // Demo screens already watched, so going back never makes anyone wait again.
   const watched = useRef(new Set())
   const [readyKey, setReadyKey] = useState(null)
-  const steps = onboardingSteps(p).filter((s) => !editingGroup || editableStep(s))
+  const steps = onboardingSteps(p, ONBOARDING_OPTIONS).filter((s) => !editingGroup || editableStep(s))
   // Saved drafts from earlier versions of the flow resume at the nearest step.
   const migratedStep =
     {
@@ -193,7 +203,7 @@ export default function TrainingProfile({ onClose }) {
   const index = steps.indexOf(step)
   const heading = useRef(null)
   const recap = responseFor ? chapterRecap(responseFor, { ...p, goalMode, weeklyGoal, name }) : null
-  const nextStep = nextOnboardingStep(step, p, editingGroup)
+  const nextStep = nextOnboardingStep(step, p, editingGroup, ONBOARDING_OPTIONS)
   // Welcome carries the brand; every question after it shows the five chapters.
   const fills = ['welcome', 'goal', ...PAYWALL_STEPS].includes(step)
     ? null
@@ -247,14 +257,19 @@ export default function TrainingProfile({ onClose }) {
   // answer brings.
   const choose = (patch) => {
     const next = { ...p, ...patch }
-    move(nextOnboardingStep(step, next, editingGroup), next)
+    move(nextOnboardingStep(step, next, editingGroup, ONBOARDING_OPTIONS), next)
   }
-  // Age is always picked on purpose. Weight loss isn't offered under 18, so a
-  // teen who chose it earlier is told their goal changed, never silently.
-  const pickAge = (ageGroup) => {
-    const teenGoal = ageGroup !== '18+' && p.goal === 'Lose weight'
-    set(ageProfile(p, ageGroup))
-    if (teenGoal) toast('Under 18, plans focus on fitness, so your goal is now Feel fitter.')
+  const pickAge = async (selected) => {
+    setCheckingAge(true)
+    try {
+      const { ageGroup, limited } = await checkAgeChoice(selected)
+      const teenGoal = ageGroup !== '18+' && p.goal === 'Lose weight'
+      set(ageProfile(p, ageGroup))
+      if (limited) toast('The age check couldn’t finish. You can keep training and retry in Training preferences.', 'info')
+      else if (teenGoal) toast('Under 18, plans focus on fitness, so your goal is now Feel fitter.')
+    } finally {
+      setCheckingAge(false)
+    }
   }
   const toggle = (key, value) =>
     set({ [key]: p[key].includes(value) ? p[key].filter((v) => v !== value) : [...p[key], value] })
@@ -340,11 +355,9 @@ export default function TrainingProfile({ onClose }) {
       move(nextStep)
       return
     }
-    if (step === 'review') {
-      if (returning) {
-        finish()
-        return
-      }
+    if ((step === 'review' && returning) || (step === 'ready-demo' && !DEV)) {
+      finish()
+      return
     }
     if (step === 'photo-choice' && (p.baselineMode === 'none' || (p.ageGroup === 'under-13' && p.baselineMode !== 'manual'))) {
       move(afterBaseline, { ...p, baselineMode: 'none' })
@@ -505,7 +518,7 @@ export default function TrainingProfile({ onClose }) {
             disabled={
               (['equipment', 'home-loads'].includes(step) && !environmentValid) ||
               (step === 'sport-choice' && !p.sports.length) ||
-              (step === 'age' && !p.onboardingAgeConfirmed && !returning) ||
+              (step === 'age' && (checkingAge || (!p.onboardingAgeConfirmed && !returning))) ||
               (step === 'barriers' && !p.onboardingBarriers?.length) ||
               (step === 'problem' && !p.onboardingProblem) ||
               (step === 'fallout' && !p.onboardingFallout) ||
@@ -578,7 +591,7 @@ export default function TrainingProfile({ onClose }) {
                 options={[
                   { id: 'Build muscle', title: 'Build muscle', art: 'muscle' },
                   { id: 'Get stronger', title: 'Get stronger', art: 'strength' },
-                  ...(!['13-17', 'under-13'].includes(p.ageGroup) ? [{ id: 'Lose weight', title: 'Lose weight', art: 'weight' }] : []),
+                  ...(p.onboardingAgeConfirmed === true && p.ageGroup === '18+' ? [{ id: 'Lose weight', title: 'Lose weight', art: 'weight' }] : []),
                   { id: 'General fitness', title: 'Feel fitter', art: 'rhythm' },
                 ]}
                 value={p.goal}
@@ -630,15 +643,18 @@ export default function TrainingProfile({ onClose }) {
               />
             )}
             {step === 'age' && (
-              <StoryOptions
-                label="Age group"
-                layout="grid"
-                options={AGE_OPTIONS.map(([id, title]) => ({ id, title }))}
-                value={p.onboardingAgeConfirmed ? p.ageGroup : null}
-                onSelect={pickAge}
-              />
+              <fieldset disabled={checkingAge}>
+                <StoryOptions
+                  label="Age group"
+                  layout="grid"
+                  options={AGE_OPTIONS.map(([id, title]) => ({ id, title }))}
+                  value={p.onboardingAgeConfirmed ? p.ageGroup : null}
+                  onSelect={pickAge}
+                />
+                {checkingAge && <p role="status" className="setup-hint">Checking age range…</p>}
+              </fieldset>
             )}
-            {!returning && step === 'age' && <p className="setup-hint">AI features are for adults only. Workout planning and logging are available without AI.</p>}
+            {!returning && step === 'age' && <p className="setup-hint">AI features are for adults only. Workout planning and logging are available without AI. Apple may ask for an age range where required.</p>}
             {step === 'barriers' && (
               <StoryOptions
                 multi

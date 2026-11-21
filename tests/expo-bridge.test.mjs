@@ -14,6 +14,7 @@ import {
   validateSnapshot,
 } from '../expo/src/protocol.js'
 import { createDeviceService } from '../expo/src/device-service.ts'
+import { createAppAPI } from '../expo/src/api.ts'
 import { createNativeBridge } from '../src/lib/native.js'
 
 const snapshot = JSON.stringify({
@@ -100,6 +101,22 @@ test('native erase removes legacy data, orphaned photos and drafts without touch
   assert.equal(await service.handle('storage.load', {}), null)
   assert.deepEqual([...entries], [['unrelated', 'preserve']])
   assert.ok(clearedCache)
+})
+
+test('native AI skips the network when age is unconfirmed or the user cancels during the age check', async (context) => {
+  const fetchCall = context.mock.method(globalThis, 'fetch', async () => assert.fail('The request reached the internet.'))
+  const payload = { path: '/api/photo-quality', body: '{}', token: 'test-request' }
+  const denied = createAppAPI('https://app.example.test', async () => false)
+  assert.equal((await denied.post(payload)).status, 403)
+
+  let completeAgeCheck
+  const checking = new Promise((resolve) => { completeAgeCheck = resolve })
+  const pending = createAppAPI('https://app.example.test', () => checking)
+  const request = pending.post(payload)
+  pending.cancel(payload.token)
+  completeAgeCheck(true)
+  await assert.rejects(request, /cancelled/)
+  assert.equal(fetchCall.mock.calls.length, 0)
 })
 
 test('invalid or oversized training backups are never persisted', async () => {

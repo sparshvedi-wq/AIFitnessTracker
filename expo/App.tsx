@@ -18,6 +18,7 @@ import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake'
 import bundledWeb from './src/bundled-web'
 import { openOfflineWeb } from './src/offline-web'
 import { createAppAPI } from './src/api'
+import { createAgeRangeCheck } from './src/age-range'
 import { createDeviceService, type HapticStyle } from './src/device-service'
 import { isAppOrigin, MAX_SNAPSHOT, parseRequest, resolveInkUrl, responseScript } from './src/protocol'
 
@@ -84,7 +85,8 @@ function InkApp() {
   }, [bundled])
   const uri = offline?.url || devAddress.url
   const origin = offline?.url || (devAddress.url ? new URL(devAddress.url).origin : '')
-  const api = useMemo(() => createAppAPI(process.env.EXPO_PUBLIC_INK_URL), [])
+  const ageRange = useMemo(() => createAgeRangeCheck(), [])
+  const api = useMemo(() => createAppAPI(process.env.EXPO_PUBLIC_INK_URL, ageRange.allowsAdultAI), [ageRange])
   useEffect(() => () => api.close(), [api])
   useEffect(() => {
     if (!bundled) return
@@ -203,6 +205,13 @@ function InkApp() {
       switch (request.method) {
         case 'photo.pick':
           result = await pickPhoto(request.payload.camera === true)
+          break
+        case 'age.range':
+          result = await ageRange.request(true)
+          break
+        case 'storage.erase':
+          result = await service.handle(request.method, request.payload)
+          ageRange.clear()
           break
         case 'api.request':
           if (!offline) throw new Error('Use the web service in development.')

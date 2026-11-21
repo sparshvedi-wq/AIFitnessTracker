@@ -12,7 +12,7 @@ import { Choice, Field } from './Fields.jsx'
 import { MUSCLES, findExercise } from '../../lib/exercises.js'
 import { count } from '../../lib/presentation.js'
 import { exerciseSignals, learnedSummary, resetEvent } from '../../lib/engine/learning.js'
-import { AGE_OPTIONS, ageProfile } from '../../lib/ai-privacy.js'
+import { AGE_OPTIONS, ageProfile, checkAgeChoice } from '../../lib/ai-privacy.js'
 
 const VARIETY = [
   ['familiar', 'Mostly familiar', 'Keeps to exercises you know'],
@@ -31,6 +31,17 @@ export default function PersonalSettings({ onClose, onEvents, onSetup }) {
   const [editingPlace, setEditingPlace] = useState(null)
   const places = placesOf(training)
   const [discarding, setDiscarding] = useState(false)
+  const [checkingAge, setCheckingAge] = useState(false)
+  const pickAge = async (selected) => {
+    setCheckingAge(true)
+    try {
+      const { ageGroup, limited } = await checkAgeChoice(selected)
+      setTraining((profile) => ageProfile(profile, ageGroup))
+      if (limited) toast('The age check couldn’t finish. You can keep training and try again.', 'info')
+    } finally {
+      setCheckingAge(false)
+    }
+  }
   const save = (after = onClose) => {
     dispatch({
       type: 'UPDATE_SETTINGS',
@@ -50,7 +61,7 @@ export default function PersonalSettings({ onClose, onEvents, onSetup }) {
         onClose={close}
         title="Training preferences"
         footer={
-          <button className="btn-primary w-full" onClick={() => save()}>
+          <button className="btn-primary w-full" disabled={checkingAge} onClick={() => save()}>
             Save changes
           </button>
         }
@@ -207,12 +218,15 @@ export default function PersonalSettings({ onClose, onEvents, onSetup }) {
             )}
           </Panel>
           <Panel icon="user" title="Age group" detail="Optional AI features require an adult age selection">
-            <div className="grid grid-cols-3 gap-2">
-              {AGE_OPTIONS.map(([id, label]) => (
-                <Choice key={id} value={id} selected={training.onboardingAgeConfirmed && training.ageGroup === id}
-                  onClick={() => setTraining((profile) => ageProfile(profile, id))}>{label}</Choice>
-              ))}
-            </div>
+            <fieldset disabled={checkingAge}>
+              <div className="grid grid-cols-3 gap-2">
+                {AGE_OPTIONS.map(([id, label]) => (
+                  <Choice key={id} value={id} selected={training.onboardingAgeConfirmed && training.ageGroup === id}
+                    onClick={() => pickAge(id)}>{label}</Choice>
+                ))}
+              </div>
+              {checkingAge && <p role="status" className="mt-2 text-[13px] text-muted">Checking age range…</p>}
+            </fieldset>
           </Panel>
           <Panel icon="monitor" title="Display" detail="Text, motion & metrics">
             <Option

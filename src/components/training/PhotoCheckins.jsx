@@ -77,7 +77,11 @@ export default function PhotoCheckins({
     camera = useRef(null),
     controller = useRef(null),
     qualityCache = useRef(new Map())
-  useEffect(() => () => controller.current?.abort(), [])
+  useEffect(() => () => {
+    const request = controller.current
+    controller.current = null
+    request?.abort()
+  }, [])
   useEffect(() => {
     let mounted = true
     photoDraft('read')
@@ -129,8 +133,15 @@ export default function PhotoCheckins({
         .then(() => setDraftError(''))
         .catch(() => setDraftError('Couldn’t save this draft. Keep this screen open.'))
   }, [photos, angle, checks, synthetic, fixtureLoaded, draftReady, adding, p.ageGroup])
+  const cancelReview = () => {
+    const request = controller.current
+    controller.current = null
+    request?.abort()
+    setBusy('')
+    setReviewing(false)
+  }
   const close = () => {
-    controller.current?.abort()
+    cancelReview()
     onClose()
   }
   const all = PHOTO_ANGLES.every((a) => photos[a])
@@ -237,7 +248,7 @@ export default function PhotoCheckins({
       })
   }
   const analyze = async () => {
-    if (!allowed) return
+    if (!allowed || controller.current || saving.current) return
     setError('')
     if (new Set(PHOTO_ANGLES.map((a) => photos[a]?.base64)).size !== 3) {
       setError('Use three different photos: front, side and back.')
@@ -246,41 +257,30 @@ export default function PhotoCheckins({
     setConsent(false)
     const reviewStarted = performance.now()
     setReviewing(true)
-    controller.current = new AbortController()
-    if (import.meta.env.DEV && simulate) {
-      setBusy('Reviewing your photos…')
-      try {
+    const request = new AbortController()
+    controller.current = request
+    const { signal } = request
+    try {
+      if (import.meta.env.DEV && simulate) {
+        setBusy('Reviewing your photos…')
         const { demoReview } = await import('../../lib/photo-demo.js')
-        const signal = controller.current.signal
-        await new Promise((resolve, reject) => {
-          const t = setTimeout(resolve, 4200)
-          signal.addEventListener(
-            'abort',
-            () => {
-              clearTimeout(t)
-              reject(new DOMException('Cancelled', 'AbortError'))
-            },
-            { once: true },
-          )
+        if (signal.aborted) return
+        await new Promise((resolve) => {
+          const timer = setTimeout(resolve, 4200)
+          signal.addEventListener('abort', () => {
+            clearTimeout(timer)
+            resolve()
+          }, { once: true })
         })
         if (!signal.aborted) await save(demoReview())
-      } catch (e) {
-        if (e.name !== 'AbortError') setError(e.message)
-      } finally {
-        setBusy('')
-        setReviewing(false)
+        return
       }
-      return
-    }
-    controller.current = new AbortController()
-    const signal = controller.current.signal
-    const common = {
-      consent: true,
-      ownPhotosConfirmed: !synthetic,
-      ageGroup: '18+',
-      ...(synthetic ? { synthetic: true } : {}),
-    }
-    try {
+      const common = {
+        consent: true,
+        ownPhotosConfirmed: !synthetic,
+        ageGroup: '18+',
+        ...(synthetic ? { synthetic: true } : {}),
+      }
       for (const a of PHOTO_ANGLES) {
         setBusy(`Checking ${a} view…`)
         const cacheKey = `${synthetic}:${common.ageGroup}:${a}:${photos[a].base64}`
@@ -291,6 +291,7 @@ export default function PhotoCheckins({
             { ...common, photo: { angle: a, base64: photos[a].base64 } },
             signal,
           )
+          if (signal.aborted) return
           qualityCache.current.set(cacheKey, quality)
         }
         setChecks((prev) => ({ ...prev, [a]: quality }))
@@ -309,6 +310,7 @@ export default function PhotoCheckins({
         },
         signal,
       )
+      if (signal.aborted) return
       if (review.status !== 'ready') {
         const bad = PHOTO_ANGLES.find((a) => !review.views?.[a]?.usable)
         if (bad) setAngle(bad)
@@ -319,10 +321,13 @@ export default function PhotoCheckins({
       if (remaining > 0 && !signal.aborted) await new Promise(resolve => setTimeout(resolve, remaining))
       if (!signal.aborted) await save(review)
     } catch (e) {
-      if (e.name !== 'AbortError') setError(e.message)
+      if (!signal.aborted && e.name !== 'AbortError') setError(e.message)
     } finally {
-      setBusy('')
-      setReviewing(false)
+      if (controller.current === request) {
+        controller.current = null
+        setBusy('')
+        setReviewing(false)
+      }
     }
   }
   const applyFocus = () => {
@@ -419,11 +424,7 @@ export default function PhotoCheckins({
                   {/Checking|Reviewing/.test(busy) && (
                     <button
                       className="btn-secondary min-h-12 w-full"
-                      onClick={() => {
-                        controller.current?.abort()
-                        setBusy('')
-                        setReviewing(false)
-                      }}
+                      onClick={cancelReview}
                     >
                       Cancel review
                     </button>
@@ -638,7 +639,7 @@ export default function PhotoCheckins({
               </div>
             )}
             {all && !aiAvailable && (
-              <p className="mt-4 text-[13px] text-muted">AI review is available after you confirm you’re 18 or older. You can save these photos on your device.</p>
+              <p className="mt-4 text-[13px] text-muted">AI photo review is for adults. You can save these photos on your device.</p>
             )}
             <details className="mt-4 border-t border-line">
               <summary className="min-h-11 cursor-pointer py-3 text-[13px] text-muted">Privacy</summary>

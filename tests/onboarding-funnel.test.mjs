@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { defaultState, normalizeState } from '../src/lib/storage.js'
+import { ageChoiceForRange, ageProfile, canUseAI } from '../src/lib/ai-privacy.js'
 import {
   onboardingSteps,
   nextOnboardingStep,
@@ -31,7 +32,7 @@ import { planSeconds } from '../src/lib/engine/session-time.js'
 
 const clock = { today: '2026-11-13', now: new Date('2026-11-13T12:00:00').getTime() }
 
-test('the longer flow demonstrates answers, builds the plan, lets them use it, then ends on the paywall', () => {
+test('the release lets people start training and reserves the preview paywall for development', () => {
   const p = defaultState().settings.training
   for (const profile of [
     p,
@@ -46,7 +47,15 @@ test('the longer flow demonstrates answers, builds the plan, lets them use it, t
     },
   ]) {
     const steps = onboardingSteps(profile)
-    assert.deepEqual(steps.slice(-3), PAYWALL_STEPS)
+    const preview = { previewPaywall: true }
+    const previewSteps = onboardingSteps(profile, preview)
+    assert.equal(steps.at(-1), 'ready-demo')
+    assert.equal(nextOnboardingStep('ready-demo', profile), undefined)
+    assert.ok(steps.indexOf('age') < steps.indexOf('goal'))
+    assert.ok(steps.indexOf('age') < steps.indexOf('physique'))
+    assert.ok(!['value-demo', ...PAYWALL_STEPS].some((step) => steps.includes(step)))
+    assert.deepEqual(previewSteps.slice(-3), PAYWALL_STEPS)
+    assert.equal(nextOnboardingStep('ready-demo', profile, null, preview), 'paywall')
     for (const [question, demo] of [
       ['goal', 'goal-demo'],
       ['rhythm', 'year-demo'],
@@ -59,8 +68,7 @@ test('the longer flow demonstrates answers, builds the plan, lets them use it, t
     assert.equal(steps.includes('sport-demo'), Boolean(profile.sports.length))
     assert.ok(steps.indexOf('review') > steps.indexOf('photos'))
     assert.ok(steps.indexOf('gender') > steps.indexOf('about'))
-    // Act 2 and 3 follow the plan, in order, and the paywall is last.
-    assert.deepEqual(steps.slice(steps.indexOf('building-demo'), steps.indexOf('paywall')), [
+    assert.deepEqual(steps.slice(steps.indexOf('building-demo')), [
       'building-demo',
       'review',
       'midworkout-demo',
@@ -70,10 +78,9 @@ test('the longer flow demonstrates answers, builds the plan, lets them use it, t
       'path-demo',
       'pledge',
       'proof-demo',
-      'value-demo',
       'ready-demo',
     ])
-    assert.equal(nextOnboardingStep('paywall-plans', profile), undefined)
+    assert.equal(nextOnboardingStep('paywall-plans', profile, null, preview), undefined)
     assert.ok(!steps.includes('offer') && !steps.includes('time-demo') && !steps.includes('compress-demo'))
     // A first-session commitment comes before the plan; the plan is built, then shown.
     assert.equal(nextOnboardingStep('recovery-demo', profile), 'photo-demo')
@@ -85,6 +92,21 @@ test('the longer flow demonstrates answers, builds the plan, lets them use it, t
     assert.ok(steps.indexOf('building-demo') > steps.indexOf(profile.baselineMode === 'manual' ? 'manual' : 'photos'))
     assert.ok(isOnboardingDemo('building-demo') && isOnboardingDemo('why-demo'))
   }
+})
+
+test('ages 13 to 17 retain local onboarding and keep adult AI disabled', () => {
+  const initial = { ...defaultState().settings.training, goal: 'Lose weight', baselineMode: 'photos' }
+  const teen = ageProfile(initial, '13-17')
+  assert.equal(teen.goal, 'General fitness')
+  assert.equal(canUseAI(teen), false)
+  assert.equal(nextOnboardingStep('age', teen), 'goal')
+  assert.equal(nextOnboardingStep('photo-choice', teen), 'photos')
+  assert.equal(onboardingSteps(teen).at(-1), 'ready-demo')
+  assert.equal(canUseAI(ageProfile(initial, '18+')), true)
+  assert.deepEqual(ageChoiceForRange('18+', 'unavailable'), { ageGroup: '13-17', limited: true })
+  assert.deepEqual(ageChoiceForRange('18+', '13-17'), { ageGroup: '13-17', limited: false })
+  assert.deepEqual(ageChoiceForRange('13-17', '18+'), { ageGroup: '13-17', limited: false })
+  assert.deepEqual(ageChoiceForRange('18+', 'manual'), { ageGroup: '18+', limited: false })
 })
 
 test('obstacles get their fix, and time is demonstrated live once, after the plan', () => {

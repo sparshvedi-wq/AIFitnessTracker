@@ -893,10 +893,12 @@ function Ready({ headingRef, profile, name, goalMode, weeklyGoal }) {
             {u}
           </div>
         ))}
-        <div className="ready-lock">
-          <Lock />
-          Session 2 is built and waiting
-        </div>
+        {import.meta.env.DEV && (
+          <div className="ready-lock">
+            <Lock />
+            Session 2 is built and waiting
+          </div>
+        )}
       </div>
     </div>
   )
@@ -1227,11 +1229,13 @@ const SCREENS = {
   'tally-demo': FirstTally,
   'path-demo': Path,
   pledge: Pledge,
-  'value-demo': Value,
   'ready-demo': Ready,
-  paywall: TryFree,
-  'paywall-reminder': TrialReminder,
-  'paywall-plans': Plans,
+  ...(import.meta.env.DEV ? {
+    'value-demo': Value,
+    paywall: TryFree,
+    'paywall-reminder': TrialReminder,
+    'paywall-plans': Plans,
+  } : {}),
 }
 export default function OnboardingStory({ step, ...props }) {
   const Screen = SCREENS[step]

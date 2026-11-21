@@ -2,7 +2,7 @@ const PATHS = new Set(['/api/photo-quality', '/api/photo-assessments', '/api/act
 const MAX_REQUEST = 4_000_000
 const MAX_RESPONSE = 512_000
 
-export function createAppAPI(url: string | undefined) {
+export function createAppAPI(url: string | undefined, allowsAdultAI: () => Promise<boolean>) {
   const active = new Map<string, AbortController>()
   const cancel = (token: unknown) => {
     if (typeof token === 'string') active.get(token)?.abort()
@@ -21,6 +21,11 @@ export function createAppAPI(url: string | undefined) {
     active.set(token, controller)
     const timeout = setTimeout(() => controller.abort(), 90_000)
     try {
+      const allowed = await allowsAdultAI()
+      if (controller.signal.aborted) throw new Error('The request was cancelled.')
+      if (!allowed) {
+        return { status: 403, text: JSON.stringify({ error: 'AI requires an adult age range. You can check your age group in Training preferences.' }) }
+      }
       const response = await fetch(new URL(path, base).href, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body, signal: controller.signal, redirect: 'error',

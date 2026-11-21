@@ -8,6 +8,8 @@ Status key: **PASS** = evidence in the code meets the item · **FAIL** = missing
 
 ## Non-payment changes — November 20, 2026
 
+The store build now ends setup at **Start training**. The pricing and purchase previews are available only in development. Tally asks for age before showing the weight-loss goal. Users ages 13–17 retain local training, workout history, manual activity entry and optional local photo check-ins. The iOS build includes the Declared Age Range capability and a privacy manifest for optional AI collection. Verify the capability in the signed profile and test Apple’s age-range sharing and unavailability cases in the sandbox. [Apple age assurance testing](https://developer.apple.com/support/age-assurance/)
+
 The audit below records the original findings. Tally now builds the shared Ink UI into the native release, with the published HTTPS host used for optional AI. Privacy, consumer health data and support pages are available in the app and through `/privacy`, `/consumer-health-privacy` and `/support` on the published site. The support contact is `boltelectronics011@gmail.com`. Adult users must separately approve each AI request. The app supports local photo check-ins, optional measurements, and erasure of legacy data, drafts and stored previews.
 
 - **Publish the web and service together.** Set the legal publisher with the public build variable `VITE_TALLY_PUBLISHER` on the web build and in the EAS preview/production environments. Confirm the production URLs work without signing in. Existing pages open from before the deploy need a refresh to send the new age and consent fields.

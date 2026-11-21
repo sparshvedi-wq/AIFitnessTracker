@@ -47,7 +47,7 @@ export function isAppOrigin(url, origin) {
   } catch { return false }
 }
 
-const methods = new Set(['storage.load', 'storage.save', 'storage.erase', 'photoDraft.read', 'photoDraft.write', 'photoDraft.clear', 'photos.load', 'photos.save', 'photos.delete', 'timer.schedule', 'timer.cancel', 'speech.say', 'haptics.buzz', 'screen.keepAwake', 'share.text', 'backup.export', 'backup.pick', 'photo.pick', 'api.request', 'api.cancel'])
+const methods = new Set(['storage.load', 'storage.save', 'storage.erase', 'photoDraft.read', 'photoDraft.write', 'photoDraft.clear', 'photos.load', 'photos.save', 'photos.delete', 'timer.schedule', 'timer.cancel', 'speech.say', 'haptics.buzz', 'screen.keepAwake', 'share.text', 'backup.export', 'backup.pick', 'photo.pick', 'age.range', 'api.request', 'api.cancel'])
 
 /** @param {string} raw @param {string} url @param {string} origin */
 export function parseRequest(raw, url, origin) {

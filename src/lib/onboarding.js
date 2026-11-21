@@ -1,6 +1,6 @@
 import { pickedBarriers } from './onboarding-demo.js'
 export const ONBOARDING_VERSION = 2
-export function onboardingSteps(p) {
+export function onboardingSteps(p, { previewPaywall = false } = {}) {
   const barriers = pickedBarriers(p)
   // The restart loop is only shown to people who said plans fall apart.
   const looped = ['often', 'some'].includes(p.onboardingProblem)
@@ -10,6 +10,7 @@ export function onboardingSteps(p) {
     'problem',
     ...(looped ? ['fallout', 'loop-demo'] : []),
     'solution-demo',
+    'age',
     'goal',
     'goal-demo',
     'physique',
@@ -24,7 +25,6 @@ export function onboardingSteps(p) {
     'variety',
     'about',
     'gender',
-    'age',
     'sports',
     ...(p.wantsSport || p.sports.length ? ['sport-choice', 'priority'] : []),
     ...(p.sports.length ? ['sport-demo'] : []),
@@ -52,13 +52,13 @@ export function onboardingSteps(p) {
     'rollover-demo',
     'feel-demo',
     'tally-demo',
-    // Act 3: the path, a commitment, why it works, the value, then the paywall.
+    // Act 3: review the plan and start training.
     'path-demo',
     'pledge',
     'proof-demo',
-    'value-demo',
+    ...(previewPaywall ? ['value-demo'] : []),
     'ready-demo',
-    ...PAYWALL_STEPS,
+    ...(previewPaywall ? PAYWALL_STEPS : []),
   ]
 }
 /** The three paywall screens. The store sheet and the one-time offer open over the last. */
@@ -71,6 +71,7 @@ const CHAPTERS = [
     'fallout',
     'loop-demo',
     'solution-demo',
+    'age',
     'goal',
     'goal-demo',
     'physique',
@@ -84,7 +85,6 @@ const CHAPTERS = [
     'variety',
     'about',
     'gender',
-    'age',
   ],
   ['sports', 'sport-choice', 'priority', 'sport-demo'],
   ['location', 'home', 'equipment', 'home-loads', 'movement', 'equipment-demo'],
@@ -144,8 +144,8 @@ export function chapterFills(step, p, done = false) {
 export function editableStep(step) {
   return !step.endsWith('-demo') && !['problem', 'fallout', 'pledge', ...PAYWALL_STEPS].includes(step)
 }
-export function nextOnboardingStep(step, p, editingGroup = null) {
-  const steps = onboardingSteps(p).filter((s) => !editingGroup || editableStep(s)),
+export function nextOnboardingStep(step, p, editingGroup = null, options) {
+  const steps = onboardingSteps(p, options).filter((s) => !editingGroup || editableStep(s)),
     next = steps[steps.indexOf(step) + 1]
   const finished =
     (editingGroup === 'goal' && step === 'physique') ||

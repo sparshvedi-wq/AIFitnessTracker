@@ -5,6 +5,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { defaultState } from '../src/lib/storage.js'
 import { editableStep, onboardingSteps } from '../src/lib/onboarding.js'
+import { DOCK_STEPS, dockChips } from '../src/lib/plan-dock.js'
 import { FALLOUT_OPTIONS, PLAN_STUDY, QUESTION_COPY, falloutStep } from '../src/lib/onboarding-questions.js'
 import {
   CTA_WAIT,
@@ -120,4 +121,22 @@ test('every demo holds Continue long enough to see it, and no question waits', (
     assert.ok(step.endsWith('-demo'), `${step} is a question; answers never wait`)
     assert.ok(STORY_STEPS.includes(step), step)
   }
+})
+
+test('the workout under each question only names answers already given', () => {
+  const base = { ...defaultState().settings.training, goal: 'Build muscle', minutes: 45, location: 'gym' }
+  const ids = (step, p = base) => dockChips(step, p).map((c) => c.id)
+  // On the first question only the goal is known; nothing else reads as an answer yet.
+  assert.deepEqual(ids('goal'), ['goal'])
+  assert.deepEqual(ids('experience'), ['goal', 'experience'])
+  assert.deepEqual(ids('time'), ['goal', 'experience', 'time'])
+  assert.deepEqual(ids('variety', { ...base, variety: 'balanced' }), ['goal', 'experience', 'time', 'place', 'comfort', 'sport', 'variety'])
+  // The chip this question sets is the lit one, and only that one.
+  for (const step of DOCK_STEPS) assert.ok(dockChips(step, { ...base, variety: 'balanced' }).filter((c) => c.on).length <= 1, step)
+  assert.equal(dockChips('time', base).find((c) => c.on).text, '45 min')
+  assert.equal(dockChips('sports', { ...base, wantsSport: true, sports: [] }).find((c) => c.id === 'sport').text, 'A sport')
+  assert.equal(dockChips('comfort', { ...base, avoidMuscles: ['Shoulders'] }).find((c) => c.id === 'comfort').text, 'Easy on shoulders')
+  // Every question with the workout under it is one the flow can show.
+  const all = onboardingSteps({ ...base, location: 'home', hasHomeSetup: true, equipment: ['Dumbbells'], wantsSport: true, sports: ['tennis'] })
+  for (const step of DOCK_STEPS.filter((s) => s !== 'home' && s !== 'movement')) assert.ok(all.includes(step), step)
 })

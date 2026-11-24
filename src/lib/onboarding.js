@@ -15,6 +15,9 @@ export const REASON_DEMO = { lift: 'feel-demo', time: 'midworkout-demo', places:
 export const REASON_BARRIERS = { lift: ['unsure'], time: ['time'], places: ['schedule'], consistency: ['starting'] }
 
 export function onboardingSteps(p, { previewPaywall = false } = {}) {
+  // Someone who finished this version of setup edits from the plan review:
+  // their obstacles are a question of their own, and the walk ends at the review.
+  const returning = Boolean(p.completed) && p.onboardingVersion === ONBOARDING_VERSION
   // A demo already shown as the answer to "What brought you here?" isn't repeated.
   const answered = REASON_DEMO[p.onboardingReason]
   const once = (step) => (step === answered ? [] : [step])
@@ -22,8 +25,7 @@ export function onboardingSteps(p, { previewPaywall = false } = {}) {
     // Act 1: the promise from the ad, their reason answered at once, and how
     // Tally bends when a week goes wrong.
     'welcome',
-    'reason',
-    'reason-demo',
+    ...(returning ? ['barriers'] : ['reason', ...(answered ? ['reason-demo'] : [])]),
     'solution-demo',
     // The questions, one per screen. The workout under them builds as they answer.
     'age',
@@ -53,21 +55,22 @@ export function onboardingSteps(p, { previewPaywall = false } = {}) {
     'photo-choice',
     ...(!['manual', 'none'].includes(p.baselineMode) && p.ageGroup !== 'under-13' ? ['photos'] : []),
     ...(p.baselineMode === 'manual' ? ['manual'] : []),
-    // Act 2, big and simple: the plan is built, then one feature a screen.
     'building-demo',
-    'starting-weights',
-    ...(p.sports.length ? ['sport-demo'] : []),
-    ...once('feel-demo'),
-    ...once('midworkout-demo'),
-    'path-demo',
-    // Act 3: lock in the first session and start.
-    'pledge',
-    ...(previewPaywall ? ['value-demo'] : []),
-    'ready-demo',
-    ...(previewPaywall ? PAYWALL_STEPS : []),
-    // After setup, answers are edited from the plan review. Obstacles came
-    // from "What brought you here?" the first time and are only edited there.
-    ...(p.completed ? ['barriers', 'review'] : []),
+    ...(returning
+      ? ['review']
+      : [
+          // Act 2, big and simple: the plan is built, then one feature a screen.
+          'starting-weights',
+          ...(p.sports.length ? ['sport-demo'] : []),
+          ...once('feel-demo'),
+          ...once('midworkout-demo'),
+          'path-demo',
+          // Act 3: lock in the first session and start.
+          'pledge',
+          ...(previewPaywall ? ['value-demo'] : []),
+          'ready-demo',
+          ...(previewPaywall ? PAYWALL_STEPS : []),
+        ]),
   ]
 }
 /** The three paywall screens. The store sheet and the one-time offer open over the last. */

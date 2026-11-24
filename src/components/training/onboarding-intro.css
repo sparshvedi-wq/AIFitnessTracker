@@ -1,25 +1,27 @@
 /* The opening hook: the player with a set already planned, one line, three
    chips. Colours come from the theme tokens. */
 
+/* Natural height, so the health notice under it shows without scrolling. */
 .story.hook {
+  flex: 0 0 auto;
   gap: 0;
-  justify-content: flex-end;
+  min-height: 0;
   padding-top: 4px;
 }
 .hook-player {
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  margin-bottom: auto;
+  gap: 10px;
 }
 .hook-stage {
   position: relative;
-  height: min(340px, 40dvh);
-  min-height: 240px;
+  height: min(260px, 30dvh);
+  min-height: 190px;
   overflow: hidden;
   border-radius: 32px;
-  /* Exercise art is drawn on paper, in both themes. */
-  background: #f5f3ee;
+  /* The exercise renders sit on a near-black stage in both themes; this is
+     what shows while the picture loads. */
+  background: #16171a;
 }
 .hook-stage img {
   display: block;
@@ -85,8 +87,8 @@
   letter-spacing: -0.02em;
 }
 .hook-title {
-  margin-top: 28px;
-  font-size: 48px;
+  margin-top: 16px;
+  font-size: 44px;
   line-height: 0.98;
   letter-spacing: -0.03em;
 }
@@ -94,7 +96,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  margin: 16px 0 8px;
+  margin: 12px 0 0;
   padding: 0;
   list-style: none;
 }

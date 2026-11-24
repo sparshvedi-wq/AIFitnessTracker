@@ -130,9 +130,17 @@ test('why they came is asked once, answered at once, and never asked again', () 
     assert.ok(!steps.includes(gone), gone)
   // No step appears twice.
   assert.equal(new Set(steps).size, steps.length)
-  // After setup, obstacles can still be edited from the plan review.
-  const done = onboardingSteps({ ...base, completed: true })
-  assert.ok(done.includes('barriers') && done.includes('review'))
+  // After setup, obstacles are edited on their own and the walk ends at the plan review,
+  // so a returning person never re-answers "What brought you here?" or reaches the paywall.
+  for (const options of [undefined, { previewPaywall: true }]) {
+    const done = onboardingSteps({ ...base, onboardingReason: 'time', completed: true, onboardingVersion: ONBOARDING_VERSION }, options)
+    assert.deepEqual(done.slice(0, 3), ['welcome', 'barriers', 'solution-demo'])
+    assert.deepEqual(done.slice(-2), ['building-demo', 'review'])
+    for (const gone of ['reason', 'reason-demo', 'pledge', 'ready-demo', ...PAYWALL_STEPS]) assert.ok(!done.includes(gone), gone)
+  }
+  // Someone who finished an older version goes through the new setup in full.
+  const older = onboardingSteps({ ...base, completed: true, onboardingVersion: 1 })
+  assert.ok(older.includes('reason') && !older.includes('review') && older.at(-1) === 'ready-demo')
 })
 
 test('every persuasive line is either the person’s own answer, real arithmetic or something the app does', () => {

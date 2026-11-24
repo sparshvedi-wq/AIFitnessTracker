@@ -67,7 +67,7 @@ const PROBLEM_ICONS = {
 // The opening question. The answer is also the obstacle Tally works around,
 // so it is never asked again.
 function Reason({ headingRef, profile, set }) {
-  const answer = (id) => set({ onboardingReason: id, onboardingBarriers: REASON_BARRIERS[id] })
+  const answer = (id) => set({ onboardingReason: id, onboardingBarriers: [...REASON_BARRIERS[id]] })
   return (
     <div className="story">
       <Title headingRef={headingRef}>What brought you here?</Title>

@@ -4010,29 +4010,43 @@
 }
 
 /* ── The workout under each setup question ───────────────── */
-/* Exercise pictures and the card itself sit on paper in both themes, like
-   the hero card on Home. */
+/* A card on the ground colour in light mode; on dark it is paper, like the
+   hero card on Home. */
 .plan-dock {
   display: flex;
   flex-direction: column;
   gap: 10px;
   margin-top: 20px;
   padding: 16px;
+  border: 1px solid rgb(var(--line));
   border-radius: 26px;
+  background: rgb(var(--surface));
+  color: rgb(var(--ink));
+  box-shadow: 0 4px 0 rgb(var(--depth));
+  animation: story-up 0.5s var(--story-ease, ease) both;
+}
+.dark .plan-dock {
+  border-color: transparent;
   background: #f5f3ee;
   color: #17181a;
-  animation: story-up 0.5s var(--story-ease, ease) both;
+  box-shadow: none;
 }
 .plan-dock-head {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
   gap: 10px;
+  color: rgb(var(--muted));
   font-size: 13px;
   font-weight: 800;
-  color: #5e5d58;
 }
 .plan-dock-head b {
+  color: rgb(var(--ink));
+}
+.dark .plan-dock-head {
+  color: #5e5d58;
+}
+.dark .plan-dock-head b {
   color: #17181a;
 }
 .plan-dock-chips {
@@ -4067,7 +4081,6 @@
   width: 40px;
   height: 40px;
   border-radius: 11px;
-  background: #fff;
 }
 .plan-dock-name {
   flex: 1;
@@ -4079,13 +4092,19 @@
   white-space: nowrap;
 }
 .plan-dock-detail {
-  color: #2342b5;
+  color: rgb(var(--accent-ink));
   font-size: 14px;
   font-weight: 800;
 }
+.dark .plan-dock-detail {
+  color: #2342b5;
+}
 .plan-dock-more {
   padding-top: 4px;
-  color: #5e5d58;
+  color: rgb(var(--muted));
   font-size: 13px;
   font-weight: 800;
+}
+.dark .plan-dock-more {
+  color: #5e5d58;
 }

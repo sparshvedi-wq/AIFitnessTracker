@@ -23,10 +23,12 @@ test('onboarding chapters stay ordered across optional branches', () => {
       for (const sports of [[], ['tennis', 'soccer']])
         for (const equipment of [[], ['Dumbbells', 'Bench']])
           for (const baselineMode of ['photos', 'manual']) {
-            const p = { ...base, location, hasHomeSetup, sports, equipment, baselineMode }
+            const p = { ...base, location, hasHomeSetup, sports, equipment, baselineMode, onboardingReason: 'consistency' }
             const steps = onboardingSteps(p)
             // The hook, why they came and its answer, then how Tally bends, then the questions.
             assert.deepEqual(steps.slice(0, 6), ['welcome', 'reason', 'reason-demo', 'solution-demo', 'age', 'goal'])
+            // Before a reason is picked there is no demo to answer it yet.
+            assert.deepEqual(onboardingSteps({ ...p, onboardingReason: undefined }).slice(0, 3), ['welcome', 'reason', 'solution-demo'])
             // Chapters only ever move forward, whatever branches an answer adds.
             assert.ok(
               steps.every((s, i) => !i || onboardingStage(s).index >= onboardingStage(steps[i - 1]).index),

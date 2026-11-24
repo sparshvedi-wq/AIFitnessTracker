@@ -40,7 +40,8 @@ import {
 import { PlanRibbon, SetupHeader, SetupRecap } from './SetupVisuals.jsx'
 import { ArtOptions, QuestionHead, StoryOptions } from './OnboardingQuestions.jsx'
 import { FirstSession } from './OnboardingStoryMore.jsx'
-import PlanDock, { DOCK_STEPS } from './PlanDock.jsx'
+import PlanDock from './PlanDock.jsx'
+import { DOCK_STEPS } from '../../lib/plan-dock.js'
 import { ONBOARDING_BARRIERS, toggleOnboardingBarrier } from '../../lib/onboarding-demo.js'
 import { EXPERIENCE_OPTIONS, TIME_OPTIONS, VARIETY_OPTIONS } from '../../lib/onboarding-questions.js'
 import ExerciseThumbs from '../ExerciseThumbs.jsx'
@@ -190,7 +191,7 @@ export default function TrainingProfile({ onClose, onStart, initialGroup = null 
   const migratedStep =
     {
       commit: 'photo-demo',
-      'why-demo': 'barriers',
+      'why-demo': returning ? 'barriers' : 'variety',
       'squeeze-demo': 'midworkout-demo',
       'barrier-demo': steps.find((id) => id.startsWith('barrier-')) || 'variety',
       'planning-demo': 'comfort',
@@ -225,7 +226,17 @@ export default function TrainingProfile({ onClose, onStart, initialGroup = null 
             review: 'starting-weights',
           }),
     }[current] || current
-  const step = steps.includes(migratedStep) ? migratedStep : 'welcome'
+  // A step this person's answers no longer include (a demo their reason already
+  // showed, an older screen) resumes at the next one in the same part of setup,
+  // never past an unconfirmed age.
+  const resumeAt = () => {
+    const at = onboardingStage(migratedStep).index
+    const next = steps.find((s) => s !== 'welcome' && onboardingStage(s).index >= at)
+    if (!next) return 'welcome'
+    const age = steps.indexOf('age')
+    return !returning && !p.onboardingAgeConfirmed && age !== -1 && steps.indexOf(next) > age ? 'age' : next
+  }
+  const step = steps.includes(migratedStep) ? migratedStep : current ? resumeAt() : 'welcome'
   const index = steps.indexOf(step)
   const heading = useRef(null)
   const recap = responseFor ? chapterRecap(responseFor, { ...p, goalMode, weeklyGoal, name }) : null
@@ -338,6 +349,8 @@ export default function TrainingProfile({ onClose, onStart, initialGroup = null 
   // Short sessions start with a normal workout that fits; anyone can choose
   // the longer starting-weights session instead.
   const skipStart = preferShortFirstSession(p)
+  // The answer to "When's your first workout?": only "Right now" opens one.
+  const startsNow = p.firstSession === 'now'
   const finish = (choice = null, startTraining = false) => {
     committing.current = true
     const { onboardingDraft, manualEntry: unused, firstSessionMode: _mode, ...profile } = p
@@ -410,7 +423,8 @@ export default function TrainingProfile({ onClose, onStart, initialGroup = null 
       return
     }
     if ((step === 'review' && returning) || (step === 'ready-demo' && !DEV)) {
-      finish(null, step === 'ready-demo' && !returning)
+      // "Later today" and "Not sure" finish setup without opening a workout.
+      finish(null, step === 'ready-demo' && !returning && startsNow)
       return
     }
     if (step === 'photo-choice' && (p.baselineMode === 'none' || (p.ageGroup === 'under-13' && p.baselineMode !== 'manual'))) {
@@ -593,7 +607,9 @@ export default function TrainingProfile({ onClose, onStart, initialGroup = null 
                   : 'See how it adapts'
                 : step === 'barriers' && p.onboardingBarriers?.filter((id) => id !== 'none').length
                   ? `Fix ${p.onboardingBarriers.filter((id) => id !== 'none').length === 1 ? 'this' : `these ${p.onboardingBarriers.filter((id) => id !== 'none').length}`}`
-                  : NEXT_LABEL[step] || 'Continue'}
+                  : step === 'ready-demo' && !DEV && !startsNow
+                    ? 'Go to my plan'
+                    : NEXT_LABEL[step] || 'Continue'}
           </button>
         </div>
         )

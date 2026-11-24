@@ -40,8 +40,8 @@ import {
 import { PlanRibbon, SetupHeader, SetupRecap } from './SetupVisuals.jsx'
 import { ArtOptions, QuestionHead, StoryOptions } from './OnboardingQuestions.jsx'
 import { FirstSession } from './OnboardingStoryMore.jsx'
-import PlanDock from './PlanDock.jsx'
-import { DOCK_STEPS } from '../../lib/plan-dock.js'
+import InkOnboarding from './InkOnboarding.jsx'
+import { firstRunStep } from '../../lib/onboarding-ink.js'
 import { ONBOARDING_BARRIERS, toggleOnboardingBarrier } from '../../lib/onboarding-demo.js'
 import { EXPERIENCE_OPTIONS, TIME_OPTIONS, VARIETY_OPTIONS } from '../../lib/onboarding-questions.js'
 import ExerciseThumbs from '../ExerciseThumbs.jsx'
@@ -165,8 +165,8 @@ export default function TrainingProfile({ onClose, onStart, initialGroup = null 
     const saved = draft?.step || (returning ? initialGroup || 'review' : 'welcome')
     const steps = onboardingSteps(p, ONBOARDING_OPTIONS)
     if (!returning && !p.onboardingAgeConfirmed && steps.indexOf(saved) > steps.indexOf('age')) return 'age'
-    if (!DEV && ['value-demo', 'offer', ...PAYWALL_STEPS].includes(saved)) {
-      return !returning && !p.onboardingAgeConfirmed ? 'age' : 'ready-demo'
+    if (!DEV && ['value-demo', 'offer', 'paywall', ...PAYWALL_STEPS].includes(saved)) {
+      return !returning && !p.onboardingAgeConfirmed ? 'age' : returning ? 'review' : 'starting-weights'
     }
     return saved
   })
@@ -188,8 +188,9 @@ export default function TrainingProfile({ onClose, onStart, initialGroup = null 
   const [readyKey, setReadyKey] = useState(null)
   const steps = onboardingSteps(p, ONBOARDING_OPTIONS).filter((s) => !editingGroup || editableStep(s))
   // Saved drafts from earlier versions of the flow resume at the nearest step.
-  const migratedStep =
-    {
+  const migratedStep = !returning
+    ? firstRunStep(current)
+    : {
       commit: 'photo-demo',
       'why-demo': returning ? 'barriers' : 'variety',
       'squeeze-demo': 'midworkout-demo',
@@ -225,7 +226,7 @@ export default function TrainingProfile({ onClose, onStart, initialGroup = null 
             'fix-demo': 'variety',
             review: 'starting-weights',
           }),
-    }[current] || current
+      }[current] || current
   // A step this person's answers no longer include (a demo their reason already
   // showed, an older screen) resumes at the next one in the same part of setup,
   // never past an unconfirmed age.
@@ -344,7 +345,7 @@ export default function TrainingProfile({ onClose, onStart, initialGroup = null 
     if (next === 'review') setEditingGroup(null)
   }
   // The first time through, the plan is built on screen before it is shown.
-  const afterBaseline = returning || editingGroup ? 'review' : 'building-demo'
+  const afterBaseline = returning || editingGroup ? 'review' : 'ready-demo'
   const manualEntry = p.manualEntry || manualEntryOf(p.manualBaseline, state.settings.weightUnit)
   // Short sessions start with a normal workout that fits; anyone can choose
   // the longer starting-weights session instead.
@@ -422,7 +423,7 @@ export default function TrainingProfile({ onClose, onStart, initialGroup = null 
       move(nextStep)
       return
     }
-    if ((step === 'review' && returning) || (step === 'ready-demo' && !DEV)) {
+    if ((step === 'review' && returning) || (step === 'ready-demo' && !returning)) {
       // "Later today" and "Not sure" finish setup without opening a workout.
       finish(null, step === 'ready-demo' && !returning && startsNow)
       return
@@ -537,6 +538,35 @@ export default function TrainingProfile({ onClose, onStart, initialGroup = null 
             baselinePhotoId: checkin.id,
           })
         }
+      />
+    )
+  if (!returning)
+    return (
+      <InkOnboarding
+        {...storyProps}
+        steps={steps}
+        setP={setP}
+        choose={choose}
+        setName={setName}
+        goTo={(to) => move(to)}
+        onPrimary={advance}
+        onBack={index > 0 ? back : null}
+        onExit={DEV ? close : null}
+        onSubscribe={(choice) =>
+          move(nextStep, {
+            ...p,
+            offerChoice: { plan: choice.plan, trial: Boolean(choice.trial), offer: false, at: Date.now() },
+          })
+        }
+        pickAge={pickAge}
+        checkingAge={checkingAge}
+        environmentValid={environmentValid}
+        setEnvironmentValid={setEnvironmentValid}
+        startsNow={startsNow}
+        manualEntry={manualEntry}
+        manualValid={readManualBaseline(manualEntry).valid}
+        onPhotos={() => move('photos', { ...p, baselineMode: 'photos' })}
+        onSkip={() => move(afterBaseline, { ...p, baselineMode: 'none' })}
       />
     )
   return (
@@ -1036,9 +1066,6 @@ export default function TrainingProfile({ onClose, onStart, initialGroup = null 
                   </button>
                 )}
               </>
-            )}
-            {!returning && !editingGroup && DOCK_STEPS.includes(step) && (
-              <PlanDock state={state} profile={p} today={today} now={demoNow} step={step} />
             )}
           </>
         )}

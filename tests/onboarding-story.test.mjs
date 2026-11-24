@@ -8,10 +8,9 @@ import { buildSession, toWorkoutRecord } from '../src/lib/workout.js'
 import { shortenSession } from '../src/lib/workout-adjustments.js'
 import { rolloverCandidates } from '../src/lib/engine/rollover.js'
 import { planSeconds } from '../src/lib/engine/session-time.js'
-import { onboardingSteps } from '../src/lib/onboarding.js'
+import { onboardingSteps, PAYWALL_STEPS } from '../src/lib/onboarding.js'
 import { OFFER_PRICES, saveOfferPrice, SAVE_OFFER_PERCENT } from '../src/lib/onboarding-demo.js'
 import {
-  STORY_STEPS,
   feelChange,
   feelDemo,
   midWorkoutDemo,
@@ -29,7 +28,7 @@ const keyOf = (t) => {
 }
 const clock = { today: '2026-11-16', now: new Date('2026-11-16T12:00:00').getTime() }
 
-test('each story screen is reachable in its intended build', () => {
+test('story screens still used are reachable in their intended build', () => {
   const profile = {
     ...defaultState().settings.training,
     location: 'gym', goal: 'Get stronger', onboardingReason: 'consistency',
@@ -38,11 +37,14 @@ test('each story screen is reachable in its intended build', () => {
   }
   const release = onboardingSteps(profile)
   const preview = onboardingSteps(profile, { previewPaywall: true })
-  for (const step of STORY_STEPS) {
-    assert.ok(preview.includes(step), step)
-    const paidPreview = step === 'value-demo' || step.startsWith('paywall')
-    assert.equal(release.includes(step), !paidPreview, step)
+  // The first run is the Ink flow; returning people walk the story screens to their review.
+  const returning = onboardingSteps({ ...profile, completed: true, onboardingVersion: 2 })
+  for (const step of ['welcome', 'building-demo', 'starting-weights', 'pledge', 'ready-demo']) {
+    assert.ok(release.includes(step) && preview.includes(step), step)
   }
+  for (const step of PAYWALL_STEPS) assert.ok(preview.includes(step) && !release.includes(step), step)
+  for (const step of ['solution-demo', 'goal-demo', 'year-demo', 'recent-demo', 'photo-demo'])
+    assert.ok(returning.includes(step), step)
 })
 
 test('squeezing a session re-plans it with the real planner, inside the time', () => {

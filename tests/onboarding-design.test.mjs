@@ -25,10 +25,8 @@ test('onboarding chapters stay ordered across optional branches', () => {
           for (const baselineMode of ['photos', 'manual']) {
             const p = { ...base, location, hasHomeSetup, sports, equipment, baselineMode, onboardingReason: 'consistency' }
             const steps = onboardingSteps(p)
-            // The hook, why they came and its answer, then how Tally bends, then the questions.
-            assert.deepEqual(steps.slice(0, 6), ['welcome', 'reason', 'reason-demo', 'solution-demo', 'age', 'goal'])
-            // Before a reason is picked there is no demo to answer it yet.
-            assert.deepEqual(onboardingSteps({ ...p, onboardingReason: undefined }).slice(0, 3), ['welcome', 'reason', 'solution-demo'])
+            // The hook, why they came and its answer, their name and age, then the goal.
+            assert.deepEqual(steps.slice(0, 7), ['welcome', 'reason', 'reason-moment', 'about', 'age', 'hello', 'goal'])
             // Chapters only ever move forward, whatever branches an answer adds.
             assert.ok(
               steps.every((s, i) => !i || onboardingStage(s).index >= onboardingStage(steps[i - 1]).index),
@@ -65,7 +63,7 @@ test('responses use actual choices, and no recap screen interrupts the questions
   assert.equal(state.settings.training.onboardingDraft.responseFor, 'about')
 })
 
-test('the six chapter segments fill in order and never run backwards', () => {
+test('the chapter segments fill in order and never run backwards', () => {
   for (const p of [
     defaultState().settings.training,
     {
@@ -82,7 +80,7 @@ test('the six chapter segments fill in order and never run backwards', () => {
     let before = -1
     for (const step of steps) {
       const fills = chapterFills(step, p)
-      assert.equal(fills.length, 6)
+      assert.equal(fills.length, 5)
       const here = onboardingStage(step).index
       assert.ok(
         fills.slice(0, here).every((f) => f === 1) && fills.slice(here + 1).every((f) => f === 0),
@@ -99,7 +97,7 @@ test('the six chapter segments fill in order and never run backwards', () => {
       // The recap completes the chapter.
       if (shouldShowOnboardingResponse(step, p)) assert.equal(chapterFills(step, p, true)[here], 1)
     }
-    assert.deepEqual(chapterFills('ready-demo', p), [1, 1, 1, 1, 1, 1])
+    assert.deepEqual(chapterFills('ready-demo', p), [1, 1, 1, 1, 1])
   }
 })
 

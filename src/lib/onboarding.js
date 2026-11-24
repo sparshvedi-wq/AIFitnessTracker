@@ -14,20 +14,91 @@ export const REASON_DEMO = { lift: 'feel-demo', time: 'midworkout-demo', places:
  */
 export const REASON_BARRIERS = { lift: ['unsure'], time: ['time'], places: ['schedule'], consistency: ['starting'] }
 
+const homeSteps = (p) => [
+  ...(p.location === 'home' ? [] : ['home']),
+  ...(p.hasHomeSetup || p.location === 'home' ? ['equipment'] : []),
+  ...((p.hasHomeSetup || p.location === 'home') && p.equipment?.includes('Dumbbells') ? ['home-loads'] : []),
+  ...(p.location === 'on-the-go' ? ['movement'] : []),
+]
+const photoSteps = (p) => [
+  ...(!['manual', 'none'].includes(p.baselineMode) && p.ageGroup !== 'under-13' ? ['photos'] : []),
+  ...(p.baselineMode === 'manual' ? ['manual'] : []),
+]
+
+/**
+ * First run, four chapters. One question a screen, a short moment after most
+ * answers, and a page closing each chapter. The plan is written and signed
+ * before the paywall; questions that only tune the first week (starting
+ * weights, gender, body photos) come after it.
+ */
+function firstRunSteps(p, previewPaywall) {
+  const sport = p.wantsSport || p.sports.length
+  return [
+    // I · You
+    'welcome',
+    'reason',
+    'reason-moment',
+    'about',
+    'age',
+    'hello',
+    'goal',
+    'goal-moment',
+    'physique',
+    'experience',
+    'experience-moment',
+    'page-one',
+    // II · Your week
+    'chapter-two',
+    'rhythm',
+    'rhythm-moment',
+    'time',
+    'time-moment',
+    'location',
+    ...homeSteps(p),
+    'place-moment',
+    'when',
+    'busy-moment',
+    'page-two',
+    // III · Your body
+    'chapter-three',
+    'comfort',
+    ...(p.avoidMuscles?.length ? ['comfort-moment'] : []),
+    'sports',
+    ...(sport ? ['sport-choice', 'priority', 'sport-moment'] : []),
+    'variety',
+    'variety-moment',
+    'page-three',
+    // IV · Your plan
+    'chapter-four',
+    'building-demo',
+    'plan-ready',
+    'handled',
+    'learns-moment',
+    'projection',
+    'pledge',
+    'sign',
+    'signed',
+    // Unlock, then a short setup.
+    ...(previewPaywall ? PAYWALL_STEPS : []),
+    'starting-weights',
+    'gender',
+    'photo-choice',
+    ...photoSteps(p),
+    'ready-demo',
+  ]
+}
+
 export function onboardingSteps(p, { previewPaywall = false } = {}) {
   // Someone who finished this version of setup edits from the plan review:
   // their obstacles are a question of their own, and the walk ends at the review.
   const returning = Boolean(p.completed) && p.onboardingVersion === ONBOARDING_VERSION
-  // A demo already shown as the answer to "What brought you here?" isn't repeated.
+  if (!returning) return firstRunSteps(p, previewPaywall)
+  // A returning person walking setup from the start ends at their plan review.
   const answered = REASON_DEMO[p.onboardingReason]
-  const once = (step) => (step === answered ? [] : [step])
   return [
-    // Act 1: the promise from the ad, their reason answered at once, and how
-    // Tally bends when a week goes wrong.
     'welcome',
-    ...(returning ? ['barriers'] : ['reason', ...(answered ? ['reason-demo'] : [])]),
+    'barriers',
     'solution-demo',
-    // The questions, one per screen. The workout under them builds as they answer.
     'age',
     'goal',
     'goal-demo',
@@ -37,13 +108,8 @@ export function onboardingSteps(p, { previewPaywall = false } = {}) {
     'year-demo',
     'time',
     'location',
-    ...(p.location === 'home' ? [] : ['home']),
-    ...(p.hasHomeSetup || p.location === 'home' ? ['equipment'] : []),
-    ...((p.hasHomeSetup || p.location === 'home') && p.equipment?.includes('Dumbbells')
-      ? ['home-loads']
-      : []),
-    ...(p.location === 'on-the-go' ? ['movement'] : []),
-    ...once('equipment-demo'),
+    ...homeSteps(p),
+    ...(answered === 'equipment-demo' ? [] : ['equipment-demo']),
     'comfort',
     'recent-demo',
     'sports',
@@ -53,55 +119,39 @@ export function onboardingSteps(p, { previewPaywall = false } = {}) {
     'gender',
     'photo-demo',
     'photo-choice',
-    ...(!['manual', 'none'].includes(p.baselineMode) && p.ageGroup !== 'under-13' ? ['photos'] : []),
-    ...(p.baselineMode === 'manual' ? ['manual'] : []),
+    ...photoSteps(p),
     'building-demo',
-    ...(returning
-      ? ['review']
-      : [
-          // Act 2, big and simple: the plan is built, then one feature a screen.
-          'starting-weights',
-          ...(p.sports.length ? ['sport-demo'] : []),
-          ...once('feel-demo'),
-          ...once('midworkout-demo'),
-          'path-demo',
-          // Act 3: lock in the first session and start.
-          'pledge',
-          ...(previewPaywall ? ['value-demo'] : []),
-          'ready-demo',
-          ...(previewPaywall ? PAYWALL_STEPS : []),
-        ]),
+    'review',
   ]
 }
-/** The three paywall screens. The store sheet and the one-time offer open over the last. */
-export const PAYWALL_STEPS = ['paywall', 'paywall-reminder', 'paywall-plans']
+/** The paywall: how the free week works, then the plans. Development builds only until a store is connected. */
+export const PAYWALL_STEPS = ['paywall-reminder', 'paywall-plans']
 // Six internal chapters keep progress stable across conditional branches.
 // Steps no longer in the flow stay listed so older saved drafts still resume.
 const CHAPTERS = [
-  ['welcome', 'reason', 'reason-demo', 'problem', 'fallout', 'loop-demo', 'solution-demo'],
-  ['age', 'goal', 'goal-demo', 'physique', 'experience', 'rhythm', 'year-demo', 'time', 'time-demo', 'compress-demo'],
-  ['location', 'home', 'equipment', 'home-loads', 'movement', 'equipment-demo', 'comfort', 'recent-demo', 'recovery-demo', 'planning-demo', 'commit'],
-  ['sports', 'sport-choice', 'priority', 'barriers', 'fix-demo', 'why-demo', 'barrier-demo', 'variety', 'about', 'gender'],
-  ['photo-demo', 'photo-choice', 'photos', 'manual'],
   [
-    'building-demo',
-    'starting-weights',
-    'review',
-    'sport-demo',
-    'squeeze-demo',
-    'feel-demo',
-    'midworkout-demo',
-    'rollover-demo',
-    'tally-demo',
-    'path-demo',
-    'pledge',
-    'proof-demo',
-    'value-demo',
-    'ready-demo',
-    ...PAYWALL_STEPS,
+    'welcome', 'reason', 'reason-moment', 'about', 'age', 'hello', 'goal', 'goal-moment', 'physique', 'experience',
+    'experience-moment', 'page-one',
+    'reason-demo', 'problem', 'fallout', 'loop-demo', 'solution-demo', 'goal-demo', 'barriers',
   ],
+  [
+    'chapter-two', 'rhythm', 'rhythm-moment', 'time', 'time-moment', 'location', 'home', 'equipment', 'home-loads',
+    'movement', 'place-moment', 'when', 'busy-moment', 'page-two',
+    'year-demo', 'time-demo', 'compress-demo', 'equipment-demo', 'planning-demo', 'commit',
+  ],
+  [
+    'chapter-three', 'comfort', 'comfort-moment', 'sports', 'sport-choice', 'priority', 'sport-moment', 'variety',
+    'variety-moment', 'page-three',
+    'recent-demo', 'recovery-demo', 'fix-demo', 'why-demo', 'barrier-demo', 'photo-demo',
+  ],
+  [
+    'chapter-four', 'building-demo', 'plan-ready', 'handled', 'learns-moment', 'projection', 'pledge', 'sign', 'signed',
+    'review', 'sport-demo', 'squeeze-demo', 'feel-demo', 'midworkout-demo', 'rollover-demo', 'tally-demo', 'path-demo',
+    'proof-demo', 'value-demo',
+  ],
+  [...PAYWALL_STEPS, 'paywall', 'offer', 'starting-weights', 'gender', 'photo-choice', 'photos', 'manual', 'ready-demo'],
 ]
-const CHAPTER_LABELS = ['Why Tally', 'About you', 'Your setup', 'Your week', 'Your body', 'Your plan']
+const CHAPTER_LABELS = ['You', 'Your week', 'Your body', 'Your plan', 'Setup']
 export function onboardingStage(step) {
   if (step.startsWith('barrier-')) step = 'barrier-demo'
   const index = Math.max(
@@ -128,7 +178,13 @@ export function chapterFills(step, p, done = false) {
 }
 /** Steps that edit an answer. Stories, the pledge and the paywall are first-run only. */
 export function editableStep(step) {
-  return !step.endsWith('-demo') && !['reason', 'starting-weights', 'problem', 'fallout', 'pledge', ...PAYWALL_STEPS].includes(step)
+  return (
+    !/-demo$|-moment$|^page-|^chapter-/.test(step) &&
+    ![
+      'reason', 'starting-weights', 'problem', 'fallout', 'pledge', 'hello', 'plan-ready', 'handled', 'projection',
+      'sign', 'signed', ...PAYWALL_STEPS,
+    ].includes(step)
+  )
 }
 export function nextOnboardingStep(step, p, editingGroup = null, options) {
   const steps = onboardingSteps(p, options).filter((s) => !editingGroup || editableStep(s)),

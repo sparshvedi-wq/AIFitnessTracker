@@ -37,9 +37,10 @@ test('every question in the flow is short, with at most a few words of help', ()
     equipment: ['Dumbbells'],
     location: 'on-the-go',
   }
+  // The first run's questions live in the Ink screens; the returning walk keeps QUESTION_COPY.
   for (const baselineMode of ['photos', 'manual']) {
-    for (const step of onboardingSteps({ ...p, baselineMode })) {
-      if (STORY_STEPS.includes(step) || step.endsWith('-demo') || ['review', 'photos'].includes(step)) continue
+    for (const step of onboardingSteps({ ...p, baselineMode, completed: true, onboardingVersion: 2 })) {
+      if (STORY_STEPS.includes(step) || step.endsWith('-demo') || ['review', 'photos', 'barriers'].includes(step)) continue
       const copy = QUESTION_COPY[step]
       assert.ok(copy, step)
       const [question, why] = copy

@@ -268,13 +268,14 @@ function Warmup({ headingRef, profile }) {
   )
 }
 
-function Places({ headingRef, state, profile, today, now }) {
+function Places({ headingRef, state, profile, today, now, youSaid }) {
   const places = useMemo(() => placesDemo(state, profile, { today, now }), [state, profile, today, now])
   const [at, setAt] = useState(0)
   const auto = useAutoplay([[1700, () => setAt(1)]])
   const place = places[at] || places[0]
   return (
     <div className="story">
+      {youSaid && <YouSaid>{youSaid}</YouSaid>}
       <Title headingRef={headingRef}>Gym, home or a hotel room.</Title>
       <Lede>Pick a place. The session rebuilds.</Lede>
       <div className="story-seg story-in" style={delay(0.1)} role="radiogroup" aria-label="Where are you today?">

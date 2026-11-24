@@ -32,8 +32,7 @@ const clock = { today: '2026-11-16', now: new Date('2026-11-16T12:00:00').getTim
 test('each story screen is reachable in its intended build', () => {
   const profile = {
     ...defaultState().settings.training,
-    onboardingProblem: 'often',
-    location: 'gym', goal: 'Get stronger', onboardingBarriers: ['time', 'unsure', 'enjoyment', 'schedule', 'starting'],
+    location: 'gym', goal: 'Get stronger',
     sports: ['tennis'],
     wantsSport: true,
   }

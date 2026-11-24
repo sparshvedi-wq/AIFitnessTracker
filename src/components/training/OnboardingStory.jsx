@@ -17,7 +17,10 @@ import {
   roundMoney,
   useCountUp,
   useTimers,
+  YouSaid,
 } from './story-kit.jsx'
+import { REASON_BARRIERS, REASON_DEMO, REASON_OPTIONS } from '../../lib/onboarding.js'
+import { BASELINE_MINUTES, preferShortFirstSession } from '../../lib/baseline.js'
 import { STORY_SCREENS } from './OnboardingStoryMore.jsx'
 import OnboardingIntro from './OnboardingIntro.jsx'
 import Icon from '../Icon.jsx'
@@ -61,6 +64,46 @@ const PROBLEM_ICONS = {
 }
 // A tap picks; Continue moves on (to the restart loop for "often" or
 // "sometimes").
+// The opening question. The answer is also the obstacle Tally works around,
+// so it is never asked again.
+function Reason({ headingRef, profile, set }) {
+  const answer = (id) => set({ onboardingReason: id, onboardingBarriers: REASON_BARRIERS[id] })
+  return (
+    <div className="story">
+      <Title headingRef={headingRef}>What brought you here?</Title>
+      <div className="story-tiles" role="radiogroup" aria-label="What brought you here?">
+        {REASON_OPTIONS.map(([id, label, icon], i) => {
+          const on = profile.onboardingReason === id
+          return (
+            <button
+              key={id}
+              type="button"
+              role="radio"
+              aria-checked={on}
+              className={`story-tile story-in ${on ? 'is-on' : ''}`}
+              style={delay(0.12 + i * 0.07)}
+              onClick={() => answer(id)}
+            >
+              <span className="story-tile-icon">
+                <Icon name={icon} size={22} strokeWidth={2.2} />
+              </span>
+              {label}
+            </button>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
+// Their reason, answered straight away by the demo made for it.
+function ReasonDemo(props) {
+  const id = props.profile.onboardingReason
+  const Screen = SCREENS[REASON_DEMO[id]]
+  const label = REASON_OPTIONS.find(([key]) => key === id)?.[1]
+  return Screen ? <Screen {...props} youSaid={label} /> : null
+}
+
 function Problem({ headingRef, profile, set }) {
   const answer = (id) => set({ onboardingProblem: id })
   return (
@@ -93,39 +136,29 @@ function Problem({ headingRef, profile, set }) {
   )
 }
 
+// Three ordinary ways a week goes wrong, and what Tally does about each. Every
+// fix is a real control: less time left, another place, a sore-muscle check-in.
+const BENDS = [
+  ['Late at work', '20-minute version', 'clock'],
+  ['Stuck at home', 'Home version', 'home'],
+  ['Legs sore', 'Lighter, no legs', 'heart'],
+]
 function Solution({ headingRef }) {
   return (
     <div className="story">
-      <Title headingRef={headingRef}>Only 20 minutes? Tally rebuilds the workout.</Title>
-      <Lede>Key moves first. No starting over.</Lede>
-      <div className="solution-trigger story-in" style={delay(0.15)}>
-        <span>
-          <Icon name="clock" size={18} strokeWidth={2.4} />
-          Only 20 minutes today
-        </span>
-      </div>
-      <div
-        className="solution-card story-in"
-        style={delay(0.3)}
-        role="img"
-        aria-label="A 45-minute session with six moves shrinks to a 20-minute session with three"
-      >
-        <div className="solution-head">
-          <span>Today’s session</span>
-          <span className="solution-min" aria-hidden="true">
-            <b className="is-long">45 min</b>
-            <b className="is-short">20 min</b>
-          </span>
-        </div>
-        <div className="solution-rows" aria-hidden="true">
-          {[46, 58, 40, 52, 36, 48].map((w, i) => (
-            <div key={i} className={`solution-row ${i > 2 ? 'is-drop' : ''}`}>
-              <span className="sq" />
-              <span className="ln" style={{ width: `${w}%` }} />
-              <span className="ln ln--end" />
-            </div>
-          ))}
-        </div>
+      <Title headingRef={headingRef}>Plans break. Yours bends.</Title>
+      <div className="bends">
+        {BENDS.map(([life, fix, icon], i) => (
+          <div key={life} className="bend story-in" style={delay(0.15 + i * 0.25)}>
+            <span className="bend-life">{life}</span>
+            <span className="bend-fix" style={delay(0.45 + i * 0.25)}>
+              <span className="bend-icon">
+                <Icon name={icon} size={18} strokeWidth={2.4} />
+              </span>
+              {fix}
+            </span>
+          </div>
+        ))}
       </div>
     </div>
   )
@@ -343,7 +376,7 @@ function Building({ headingRef, state, profile, today, now, onNext }) {
       <div className="story-own-cta">
         {done && (
           <button type="button" className="btn-primary story-cta-in min-h-12 w-full" onClick={onNext}>
-            See my plan
+            Continue
           </button>
         )}
       </div>
@@ -417,7 +450,7 @@ function Squeeze({ headingRef, state, profile, today, now }) {
 }
 
 const FIT_CHOICES = [5, 10, 15]
-function MidWorkout({ headingRef, state, profile, today, now }) {
+function MidWorkout({ headingRef, state, profile, today, now, youSaid }) {
   const demo = useMemo(() => midWorkoutDemo(state, profile, { today, now }), [state, profile, today, now])
   const [phase, setPhase] = useState('live')
   const [left, setLeft] = useState(null)
@@ -444,8 +477,8 @@ function MidWorkout({ headingRef, state, profile, today, now }) {
   }
   return (
     <div className="story">
-      <Title headingRef={headingRef}>Out of time mid-workout?</Title>
-      <Lede>One tap trims the rest.</Lede>
+      {youSaid && <YouSaid>{youSaid}</YouSaid>}
+      <Title headingRef={headingRef}>Running late? One tap.</Title>
       <div className="mid-phone story-in" style={delay(0.15)}>
         <div className="mid-top">
           <div>
@@ -522,12 +555,13 @@ function MidWorkout({ headingRef, state, profile, today, now }) {
 // The same two moves, followed over three sessions: cut today, held while
 // those muscles recover, then back. Plays once, top to bottom.
 const ROLL_ICON = { cut: 'timer', wait: 'clock', back: 'repeat' }
-function Rollover({ headingRef }) {
+function Rollover({ headingRef, youSaid }) {
   const { cut, sessions } = ROLLOVER_STORY
   return (
     <div className="story">
-      <Title headingRef={headingRef}>Skipped moves come back later.</Title>
-      <Lede>Tally holds them until those muscles are ready.</Lede>
+      {youSaid && <YouSaid>{youSaid}</YouSaid>}
+      <Title headingRef={headingRef}>Miss a workout? Nothing is lost.</Title>
+      <Lede>Skipped moves come back when you’re ready.</Lede>
       <ol className="roll-line" aria-label="Two moves cut today, over your next sessions">
         {sessions.map((s, i) => (
           <li key={s.state} className={`roll-step is-${s.state}`} style={{ '--d': `${0.15 + i * 1.1}s` }}>
@@ -566,7 +600,7 @@ const FEEL_WHY = {
   hard: 'Hard. Same weight, fewer reps.',
   heavy: 'Too heavy. Dropped right away.',
 }
-function Feel({ headingRef, state, today, now }) {
+function Feel({ headingRef, state, today, now, youSaid }) {
   const unit = state.settings.weightUnit === 'kg' ? 'kg' : 'lb'
   const demo = useMemo(() => feelDemo(unit, { today, now }), [unit, today, now])
   const [feel, setFeel] = useState(null)
@@ -584,8 +618,8 @@ function Feel({ headingRef, state, today, now }) {
   const change = next ? feelChange(demo.start, next, unit) : ''
   return (
     <div className="story">
-      <Title headingRef={headingRef}>Rate the set. Tally picks your next weight.</Title>
-      <Lede>One tap after each set.</Lede>
+      {youSaid && <YouSaid>{youSaid}</YouSaid>}
+      <Title headingRef={headingRef}>Rate the set. Tally picks the next weight.</Title>
       <div className="feel-done story-in" style={delay(0.1)}>
         <Thumb src={ROLLOVER_STORY.cut[0].image} className="is-lg" />
         <div>
@@ -705,27 +739,15 @@ function Path({ headingRef, name, goalMode, weeklyGoal }) {
           ))}
         </div>
       </div>
-      <div className="path-stats">
-        <div className="path-stat" style={delay(1.8)}>
-          <b>{target ? weeklyGoal * 4 : 4}</b>
-          <span>{target ? 'sessions planned' : 'weeks planned'}</span>
-        </div>
-        <div className="path-stat" style={delay(1.95)}>
-          <b>{target ? `${weeklyGoal}×` : 'Any'}</b>
-          <span>{target ? 'a week, any days' : 'day you’re free'}</span>
-        </div>
-      </div>
+      <p className="path-note story-in" style={delay(1.8)}>
+        {target ? `${weeklyGoal * 4} workouts in four weeks, each one planned.` : 'Train when you’re free. Each workout is planned.'}
+      </p>
     </div>
   )
 }
 
-const LEVELS = [
-  ['some', 'Kind of', 30],
-  ['fair', 'Fairly', 52],
-  ['very', 'Very', 74],
-  ['all', 'All in', 96],
-]
 const NEXT_SAY = { now: 'It’s ready now.', later: 'It’ll be waiting.', unsure: 'Open Tally when you’re free.' }
+// One question (when is the first workout), then hold to lock it in.
 function Pledge({ headingRef, profile, set, onNext }) {
   const level = profile.commitment || 'very'
   const when = FIRST_SESSION_OPTIONS.some(([id]) => id === profile.firstSession) ? profile.firstSession : 'later'
@@ -751,17 +773,8 @@ function Pledge({ headingRef, profile, set, onNext }) {
   }
   return (
     <div className="story">
-      <Title headingRef={headingRef}>How committed are you?</Title>
-      <div className="pledge-levels story-in" style={delay(0.1)} role="radiogroup" aria-label="Commitment">
-        {LEVELS.map(([id, label, h]) => (
-          <button key={id} type="button" role="radio" aria-checked={level === id} className={level === id ? 'is-on' : ''} onClick={() => set({ commitment: id })}>
-            <span className="pledge-col" style={{ height: h }} />
-            {label}
-          </button>
-        ))}
-      </div>
-      <h4 className="pledge-sub story-in" style={delay(0.2)}>Next free moment?</h4>
-      <div className="pledge-when story-in" style={delay(0.25)} role="radiogroup" aria-label="Next free moment">
+      <Title headingRef={headingRef}>When’s your first workout?</Title>
+      <div className="pledge-when story-in" style={delay(0.15)} role="radiogroup" aria-label="When’s your first workout?">
         {FIRST_SESSION_OPTIONS.map(([id, label]) => (
           <button key={id} type="button" role="radio" aria-checked={when === id} className={when === id ? 'is-on' : ''} onClick={() => set({ firstSession: id })}>
             {label}
@@ -870,7 +883,6 @@ function Ready({ headingRef, profile, name, goalMode, weeklyGoal }) {
   const first = name.trim().split(' ')[0]
   const { count } = yearSessions({ goalMode, weeklyGoal })
   const chips = planChips(profile, { goalMode, weeklyGoal, placeName: resolvePlace(profile, profile.location)?.name })
-  const used = ['Session rebuilt to fit your time', 'Skipped moves saved for later', 'Next weight picked from a tap', 'First tally marked']
   return (
     <div className="story">
       <Title headingRef={headingRef}>{first ? `${first}, your plan is ready.` : 'Your plan is ready.'}</Title>
@@ -886,19 +898,51 @@ function Ready({ headingRef, profile, name, goalMode, weeklyGoal }) {
         </div>
         <div className="ready-track" aria-hidden="true"><i /></div>
       </div>
-      <div className="ready-used" aria-label="Already working for you">
-        {used.map((u, i) => (
-          <div key={u} className="ready-row" style={delay(1 + i * 0.2)}>
-            <span className="ready-tick" style={delay(1.1 + i * 0.2)}><Check size={13} /></span>
-            {u}
-          </div>
-        ))}
-        {import.meta.env.DEV && (
-          <div className="ready-lock">
-            <Lock />
-            Session 2 is built and waiting
-          </div>
-        )}
+    </div>
+  )
+}
+
+// One question: the starting-point session first, or straight into training.
+// With no starting session to offer, it just says how weights get picked.
+function Weights({ headingRef, profile, set, startingPreview }) {
+  const choice = profile.firstSessionMode || (preferShortFirstSession(profile) ? 'training' : 'baseline')
+  if (!startingPreview)
+    return (
+      <div className="story">
+        <Title headingRef={headingRef}>Your weights get picked as you go.</Title>
+        <Lede>Rate each set. The next one follows.</Lede>
+      </div>
+    )
+  const options = [
+    ['baseline', 'Yes, find them first', `${BASELINE_MINUTES} min · one easy set of each move`, 'scale'],
+    ['training', 'No, just start', 'Pick weights as you go', 'arrowRight'],
+  ]
+  return (
+    <div className="story">
+      <Title headingRef={headingRef}>First, find your starting weights?</Title>
+      <div className="story-tiles" role="radiogroup" aria-label="First, find your starting weights?">
+        {options.map(([id, label, sub, icon], i) => {
+          const on = choice === id
+          return (
+            <button
+              key={id}
+              type="button"
+              role="radio"
+              aria-checked={on}
+              className={`story-tile story-tile--sub story-in ${on ? 'is-on' : ''}`}
+              style={delay(0.12 + i * 0.07)}
+              onClick={() => set({ firstSessionMode: id, baseline: null })}
+            >
+              <span className="story-tile-icon">
+                <Icon name={icon} size={22} strokeWidth={2.2} />
+              </span>
+              <span className="story-tile-text">
+                {label}
+                <small>{sub}</small>
+              </span>
+            </button>
+          )
+        })}
       </div>
     </div>
   )
@@ -1216,6 +1260,9 @@ function SaveOffer({ price, onClaim, onDecline }) {
 const SCREENS = {
   ...STORY_SCREENS,
   welcome: OnboardingIntro,
+  reason: Reason,
+  'reason-demo': ReasonDemo,
+  'starting-weights': Weights,
   problem: Problem,
   'solution-demo': Solution,
   rhythm: Rhythm,

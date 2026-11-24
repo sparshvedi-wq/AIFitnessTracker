@@ -345,6 +345,73 @@
   color: #fff;
 }
 
+/* A choice tile with a second line under its label. */
+.story-tile--sub {
+  min-height: 84px;
+  padding-block: 12px;
+}
+.story-tile-text {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.story-tile-text small {
+  color: rgb(var(--muted));
+  font-size: 14px;
+  font-weight: 600;
+}
+/* A picked tile can be light or dark by theme; its second line follows the label. */
+.story-tile.is-on .story-tile-text small {
+  color: inherit;
+  opacity: 0.8;
+}
+
+/* ── Plans break, yours bends: what went wrong, then the fix ── */
+.bends {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 8px;
+}
+.bend {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px;
+  border-radius: 22px;
+  background: rgb(var(--surface));
+  border: 1px solid rgb(var(--line));
+}
+.bend-life {
+  color: rgb(var(--muted));
+  font-family: 'Fraunces Variable', Georgia, serif;
+  font-size: 24px;
+  font-weight: 560;
+}
+.bend-fix {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 18px;
+  font-weight: 800;
+  animation: story-up 0.5s var(--story-ease) both;
+}
+.bend-icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+  background: rgb(var(--accent));
+  color: #fff;
+}
+.path-note {
+  margin: 4px 2px 0;
+  color: rgb(var(--ink-2));
+  font-size: 16px;
+  font-weight: 600;
+}
+
 /* ── Solution: the session re-fits on a loop ─────────────── */
 .solution-trigger {
   display: flex;
@@ -3940,4 +4007,85 @@
   to {
     transform: scaleX(0);
   }
+}
+
+/* ── The workout under each setup question ───────────────── */
+/* Exercise pictures and the card itself sit on paper in both themes, like
+   the hero card on Home. */
+.plan-dock {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 20px;
+  padding: 16px;
+  border-radius: 26px;
+  background: #f5f3ee;
+  color: #17181a;
+  animation: story-up 0.5s var(--story-ease, ease) both;
+}
+.plan-dock-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 13px;
+  font-weight: 800;
+  color: #5e5d58;
+}
+.plan-dock-head b {
+  color: #17181a;
+}
+.plan-dock-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.plan-dock-chips span {
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: #e6ebfb;
+  color: #2342b5;
+  font-size: 12px;
+  font-weight: 800;
+}
+.plan-dock-chips span.is-on {
+  background: #2b50d8;
+  color: #fff;
+}
+.plan-dock-moves {
+  display: flex;
+  flex-direction: column;
+}
+.plan-dock-move {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 5px 0;
+  animation: story-up 0.4s var(--story-ease, ease) both;
+}
+.plan-dock-move .story-thumb {
+  width: 40px;
+  height: 40px;
+  border-radius: 11px;
+  background: #fff;
+}
+.plan-dock-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 800;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.plan-dock-detail {
+  color: #2342b5;
+  font-size: 14px;
+  font-weight: 800;
+}
+.plan-dock-more {
+  padding-top: 4px;
+  color: #5e5d58;
+  font-size: 13px;
+  font-weight: 800;
 }

@@ -4,7 +4,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { defaultState } from '../src/lib/storage.js'
-import { editableStep, nextOnboardingStep, onboardingSteps } from '../src/lib/onboarding.js'
+import { editableStep, onboardingSteps } from '../src/lib/onboarding.js'
 import { FALLOUT_OPTIONS, PLAN_STUDY, QUESTION_COPY, falloutStep } from '../src/lib/onboarding-questions.js'
 import {
   CTA_WAIT,
@@ -49,18 +49,18 @@ test('every question in the flow is short, with at most a few words of help', ()
   }
 })
 
-test('the restart loop follows only an answer that plans fall apart', () => {
+test('one question per screen, none asked twice', () => {
   const base = defaultState().settings.training
-  for (const answer of ['often', 'some']) {
-    const p = { ...base, onboardingProblem: answer }
-    assert.equal(nextOnboardingStep('problem', p), 'fallout')
-    assert.equal(nextOnboardingStep('fallout', p), 'loop-demo')
-    assert.equal(nextOnboardingStep('loop-demo', p), 'solution-demo')
+  for (const p of [base, { ...base, onboardingReason: 'time', wantsSport: true, sports: ['tennis'], baselineMode: 'manual' }]) {
+    const steps = onboardingSteps(p)
+    assert.equal(new Set(steps).size, steps.length)
+    // "Has a plan fallen apart?" and "What gets in your way?" repeated "What brought you here?".
+    for (const gone of ['problem', 'fallout', 'loop-demo', 'barriers']) assert.ok(!steps.includes(gone), gone)
   }
-  for (const answer of ['no', 'new', undefined])
-    assert.equal(nextOnboardingStep('problem', { ...base, onboardingProblem: answer }), 'solution-demo')
+  assert.equal(editableStep('reason'), false)
+  assert.equal(editableStep('starting-weights'), false)
   assert.equal(editableStep('fallout'), false)
-  // Their answer becomes one stop of the loop, and every answer has one.
+  // Older drafts that stopped on the restart loop still name every answer.
   for (const [id] of FALLOUT_OPTIONS) assert.notEqual(falloutStep(id), 'Fall behind')
   assert.equal(new Set(FALLOUT_OPTIONS.map(([id]) => falloutStep(id))).size, FALLOUT_OPTIONS.length)
 })
@@ -106,8 +106,10 @@ test('act 1 demos run the real planner for every place, within the equipment the
 test('every demo holds Continue long enough to see it, and no question waits', () => {
   const base = defaultState().settings.training
   const variants = [
-    { ...base, onboardingProblem: 'often', onboardingBarriers: ['unsure', 'enjoyment'], wantsSport: true, sports: ['tennis'] },
-    { ...base, onboardingProblem: 'no', onboardingBarriers: ['time'], baselineMode: 'manual' },
+    { ...base, onboardingReason: 'lift', wantsSport: true, sports: ['tennis'] },
+    { ...base, onboardingReason: 'time', baselineMode: 'manual' },
+    { ...base, onboardingReason: 'places' },
+    { ...base, onboardingReason: 'consistency' },
   ]
   const demos = new Set()
   for (const p of variants)

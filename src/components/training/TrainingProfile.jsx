@@ -40,6 +40,7 @@ import {
 import { PlanRibbon, SetupHeader, SetupRecap } from './SetupVisuals.jsx'
 import { ArtOptions, QuestionHead, StoryOptions } from './OnboardingQuestions.jsx'
 import { FirstSession } from './OnboardingStoryMore.jsx'
+import PlanDock, { DOCK_STEPS } from './PlanDock.jsx'
 import { ONBOARDING_BARRIERS, toggleOnboardingBarrier } from '../../lib/onboarding-demo.js'
 import { EXPERIENCE_OPTIONS, TIME_OPTIONS, VARIETY_OPTIONS } from '../../lib/onboarding-questions.js'
 import ExerciseThumbs from '../ExerciseThumbs.jsx'
@@ -57,6 +58,9 @@ export { Choice, Field } from './Fields.jsx'
 
 const TITLES = {
   welcome: 'Welcome to Tally',
+  reason: 'What brought you here?',
+  'reason-demo': 'How Tally helps',
+  'starting-weights': 'Your starting weights',
   goal: 'What’s your main goal?',
   physique: 'What would you like to build toward?',
   experience: 'How familiar is training?',
@@ -77,11 +81,11 @@ const TITLES = {
   time: 'How much time usually works?',
   rhythm: 'How often can you train?',
   problem: 'Ever had a plan fall apart?',
-  'solution-demo': 'Tally re-plans around real life',
+  'solution-demo': 'Plans break. Yours bends.',
   'year-demo': 'Your year in sessions',
   'fix-demo': 'Here’s the fix',
   'squeeze-demo': 'Squeeze a session',
-  'midworkout-demo': 'Less time mid-workout',
+  'midworkout-demo': 'Running late',
   'rollover-demo': 'Where cut moves go',
   'feel-demo': 'Weights from a tap',
   'tally-demo': 'Your first tally',
@@ -93,7 +97,7 @@ const TITLES = {
   'recent-demo': 'Recovery between sessions',
   'photo-demo': 'Starting photos',
   'proof-demo': 'Why a time helps',
-  pledge: 'How committed are you?',
+  pledge: 'When’s your first workout?',
   'value-demo': 'What Tally costs',
   'ready-demo': 'Your plan is ready',
   paywall: 'Start your plan free',
@@ -122,7 +126,7 @@ const HINTS = {
 // Plain labels: "Continue" everywhere except where the button does something
 // more specific.
 const NEXT_LABEL = {
-  'building-demo': 'See my plan',
+  'building-demo': 'Continue',
   'ready-demo': import.meta.env.DEV ? 'Unlock my plan' : 'Start training',
 }
 // The main button's motion on a few story screens.
@@ -205,6 +209,21 @@ export default function TrainingProfile({ onClose, onStart, initialGroup = null 
       'barrier-starting-demo': steps.find((id) => id.startsWith('barrier-')) || 'variety',
       'barrier-form-demo': 'variety',
       offer: 'ready-demo',
+      // Screens the first run no longer has (reason, demo and plan order changed).
+      'rollover-demo': 'path-demo',
+      'tally-demo': 'path-demo',
+      'proof-demo': 'pledge',
+      'recovery-demo': 'sports',
+      ...(returning
+        ? {}
+        : {
+            problem: 'reason',
+            fallout: 'reason',
+            'loop-demo': 'reason',
+            barriers: 'variety',
+            'fix-demo': 'variety',
+            review: 'starting-weights',
+          }),
     }[current] || current
   const step = steps.includes(migratedStep) ? migratedStep : 'welcome'
   const index = steps.indexOf(step)
@@ -220,7 +239,7 @@ export default function TrainingProfile({ onClose, onStart, initialGroup = null 
   // Someone new starts with the starting-point session (lib/baseline.js)
   // when it is due; the review says so, and lets them skip it.
   const startingSession = useMemo(() => {
-    if (returning || !['review', 'paywall'].includes(step)) return null
+    if (returning || !['review', 'starting-weights', 'paywall'].includes(step)) return null
     return startingSessionPreview(state, p, { today, now: demoNow })
   }, [returning, step, state, p, today, demoNow])
   useEffect(() => {
@@ -485,6 +504,8 @@ export default function TrainingProfile({ onClose, onStart, initialGroup = null 
     onBack: back,
     onSubscribe: finish,
     startingSession: skipStart ? null : startingSession,
+    // The weights question offers the session even after "just start" is picked.
+    startingPreview: startingSession,
   }
   if (step === 'photos')
     return (
@@ -555,6 +576,7 @@ export default function TrainingProfile({ onClose, onStart, initialGroup = null 
               (step === 'sport-choice' && !p.sports.length) ||
               (step === 'age' && (checkingAge || (!p.onboardingAgeConfirmed && !returning))) ||
               (step === 'barriers' && !p.onboardingBarriers?.length) ||
+              (step === 'reason' && !p.onboardingReason) ||
               (step === 'problem' && !p.onboardingProblem) ||
               (step === 'fallout' && !p.onboardingFallout) ||
               (step === 'manual' && !readManualBaseline(manualEntry).valid)
@@ -998,6 +1020,9 @@ export default function TrainingProfile({ onClose, onStart, initialGroup = null 
                   </button>
                 )}
               </>
+            )}
+            {!returning && !editingGroup && DOCK_STEPS.includes(step) && (
+              <PlanDock state={state} profile={p} today={today} now={demoNow} step={step} />
             )}
           </>
         )}

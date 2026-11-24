@@ -8,6 +8,9 @@ import {
   ONBOARDING_VERSION,
   PAYWALL_STEPS,
   editableStep,
+  REASON_BARRIERS,
+  REASON_DEMO,
+  REASON_OPTIONS,
 } from '../src/lib/onboarding.js'
 import {
   onboardingDemoPlan,
@@ -59,31 +62,29 @@ test('the release lets people start training and reserves the preview paywall fo
     for (const [question, demo] of [
       ['goal', 'goal-demo'],
       ['rhythm', 'year-demo'],
-      ['time', 'recent-demo'],
-      ['comfort', 'recovery-demo'],
+      ['comfort', 'recent-demo'],
     ]) {
       assert.equal(nextOnboardingStep(question, profile), demo)
       assert.ok(isOnboardingDemo(demo))
     }
     assert.equal(steps.includes('sport-demo'), Boolean(profile.sports.length))
-    assert.ok(steps.indexOf('review') > steps.indexOf('photos'))
+    // First run has no plan review: the plan is built, then shown one feature a screen.
+    assert.ok(!steps.includes('review'))
     assert.ok(steps.indexOf('gender') > steps.indexOf('about'))
     assert.deepEqual(steps.slice(steps.indexOf('building-demo')), [
       'building-demo',
-      'review',
-      'midworkout-demo',
-      'rollover-demo',
+      'starting-weights',
+      ...(profile.sports.length ? ['sport-demo'] : []),
       'feel-demo',
-      'tally-demo',
+      'midworkout-demo',
       'path-demo',
       'pledge',
-      'proof-demo',
       'ready-demo',
     ])
     assert.equal(nextOnboardingStep('paywall-plans', profile, null, preview), undefined)
     assert.ok(!steps.includes('offer') && !steps.includes('time-demo') && !steps.includes('compress-demo'))
-    // A first-session commitment comes before the plan; the plan is built, then shown.
-    assert.equal(nextOnboardingStep('recovery-demo', profile), 'photo-demo')
+    // The body snapshot comes after the last question; the plan is built, then shown.
+    assert.equal(nextOnboardingStep('gender', profile), 'photo-demo')
     assert.equal(nextOnboardingStep('photo-demo', profile), 'photo-choice')
     assert.equal(
       nextOnboardingStep('photo-choice', profile),
@@ -109,20 +110,29 @@ test('ages 13 to 17 retain local onboarding and keep adult AI disabled', () => {
   assert.deepEqual(ageChoiceForRange('18+', 'manual'), { ageGroup: '18+', limited: false })
 })
 
-test('obstacles get their fix, and time is demonstrated live once, after the plan', () => {
-  const profile = { ...defaultState().settings.training, onboardingBarriers: ['time', 'schedule'] }
-  assert.equal(nextOnboardingStep('barriers', profile), 'fix-demo')
-  // Time and schedule are shown live in act 2, so they need no screen here.
-  assert.equal(nextOnboardingStep('fix-demo', profile), 'variety')
-  const both = { ...profile, onboardingBarriers: ['enjoyment', 'unsure'] }
-  // Answered in the order they were picked.
-  assert.equal(nextOnboardingStep('fix-demo', both), 'barrier-enjoyment-demo')
-  assert.equal(nextOnboardingStep('barrier-enjoyment-demo', both), 'barrier-unsure-demo')
-  assert.equal(nextOnboardingStep('barrier-unsure-demo', both), 'variety')
-  const steps = onboardingSteps(profile)
-  for (const gone of ['time-demo', 'barrier-time-demo', 'barrier-compress-demo']) assert.ok(!steps.includes(gone))
-  assert.equal(steps.filter((s) => s === 'midworkout-demo').length, 1)
-  assert.equal(nextOnboardingStep('barriers', { ...profile, onboardingBarriers: ['none'] }), 'variety')
+test('why they came is asked once, answered at once, and never asked again', () => {
+  const base = defaultState().settings.training
+  for (const [reason, demo] of Object.entries(REASON_DEMO)) {
+    const profile = { ...base, onboardingReason: reason, onboardingBarriers: REASON_BARRIERS[reason] }
+    const steps = onboardingSteps(profile)
+    assert.deepEqual(steps.slice(0, 3), ['welcome', 'reason', 'reason-demo'])
+    // The demo that answered it is not shown a second time later on.
+    assert.ok(!steps.includes(demo), `${reason}: ${demo}`)
+    // The reason doubles as the obstacle, so the obstacle question is gone.
+    assert.ok(!steps.includes('barriers') && !steps.includes('fix-demo'))
+    assert.deepEqual(pickedBarriers(profile), REASON_BARRIERS[reason])
+    for (const id of REASON_BARRIERS[reason]) assert.ok(BARRIER_ANSWERS[id], id)
+  }
+  assert.deepEqual(REASON_OPTIONS.map(([id]) => id).sort(), Object.keys(REASON_DEMO).sort())
+  // Questions that asked the same thing again are gone from the first run.
+  const steps = onboardingSteps(base)
+  for (const gone of ['problem', 'fallout', 'loop-demo', 'barriers', 'fix-demo', 'recovery-demo', 'rollover-demo', 'tally-demo', 'proof-demo'])
+    assert.ok(!steps.includes(gone), gone)
+  // No step appears twice.
+  assert.equal(new Set(steps).size, steps.length)
+  // After setup, obstacles can still be edited from the plan review.
+  const done = onboardingSteps({ ...base, completed: true })
+  assert.ok(done.includes('barriers') && done.includes('review'))
 })
 
 test('every persuasive line is either the person’s own answer, real arithmetic or something the app does', () => {

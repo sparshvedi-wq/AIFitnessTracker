@@ -7,6 +7,7 @@ import {
   nextOnboardingStep,
   ONBOARDING_VERSION,
   PAYWALL_STEPS,
+  TRIAL_INTRO_STEPS,
   editableStep,
   REASON_BARRIERS,
   REASON_DEMO,
@@ -57,14 +58,16 @@ test('the release lets people start training and reserves the preview paywall fo
     assert.equal(nextOnboardingStep('ready-demo', profile), undefined)
     assert.ok(steps.indexOf('age') < steps.indexOf('goal'))
     assert.ok(steps.indexOf('age') < steps.indexOf('physique'))
-    assert.ok(!['value-demo', ...PAYWALL_STEPS].some((step) => steps.includes(step)))
+    assert.ok(!['value-demo', ...TRIAL_INTRO_STEPS, ...PAYWALL_STEPS].some((step) => steps.includes(step)))
     // The paywall comes once the plan is written and signed, before the short setup.
-    assert.deepEqual(previewSteps.slice(previewSteps.indexOf('signed'), previewSteps.indexOf('signed') + 4), [
+    assert.deepEqual(previewSteps.slice(previewSteps.indexOf('signed'), previewSteps.indexOf('signed') + TRIAL_INTRO_STEPS.length + 4), [
       'signed',
+      ...TRIAL_INTRO_STEPS,
       ...PAYWALL_STEPS,
       'starting-weights',
     ])
-    assert.equal(nextOnboardingStep('signed', profile, null, preview), PAYWALL_STEPS[0])
+    assert.equal(nextOnboardingStep('signed', profile, null, preview), TRIAL_INTRO_STEPS[0])
+    assert.equal(nextOnboardingStep(TRIAL_INTRO_STEPS.at(-1), profile, null, preview), PAYWALL_STEPS[0])
     assert.equal(nextOnboardingStep('signed', profile), 'starting-weights')
     // Most answers get a short moment straight after.
     for (const [question, moment] of [

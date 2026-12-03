@@ -1,4 +1,5 @@
 export const ONBOARDING_VERSION = 2
+export const TRIAL_INTRO_STEPS = ['trial-year', 'trial-inputs', 'trial-flex', 'trial-learn', 'trial-goal']
 /** Why someone opened Tally. Each answer gets its own demo straight away. */
 export const REASON_OPTIONS = [
   ['lift', 'Not sure what to lift', 'help'],
@@ -79,7 +80,7 @@ function firstRunSteps(p, previewPaywall) {
     'sign',
     'signed',
     // Unlock, then a short setup.
-    ...(previewPaywall ? PAYWALL_STEPS : []),
+    ...(previewPaywall ? [...TRIAL_INTRO_STEPS, ...PAYWALL_STEPS] : []),
     'starting-weights',
     'gender',
     'photo-choice',
@@ -149,7 +150,7 @@ const CHAPTERS = [
     'review', 'sport-demo', 'squeeze-demo', 'feel-demo', 'midworkout-demo', 'rollover-demo', 'tally-demo', 'path-demo',
     'proof-demo', 'value-demo',
   ],
-  [...PAYWALL_STEPS, 'paywall', 'offer', 'starting-weights', 'gender', 'photo-choice', 'photos', 'manual', 'ready-demo'],
+  [...TRIAL_INTRO_STEPS, ...PAYWALL_STEPS, 'paywall', 'offer', 'starting-weights', 'gender', 'photo-choice', 'photos', 'manual', 'ready-demo'],
 ]
 const CHAPTER_LABELS = ['You', 'Your week', 'Your body', 'Your plan', 'Setup']
 export function onboardingStage(step) {
@@ -182,7 +183,7 @@ export function editableStep(step) {
     !/-demo$|-moment$|^page-|^chapter-/.test(step) &&
     ![
       'reason', 'starting-weights', 'problem', 'fallout', 'pledge', 'hello', 'plan-ready', 'handled', 'projection',
-      'sign', 'signed', ...PAYWALL_STEPS,
+      'sign', 'signed', ...TRIAL_INTRO_STEPS, ...PAYWALL_STEPS,
     ].includes(step)
   )
 }

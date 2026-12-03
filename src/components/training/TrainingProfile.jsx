@@ -3,6 +3,7 @@ import './onboarding.css'
 import { physiqueOptions, physiqueChoice } from '../../lib/physique-preferences.js'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Modal from '../Modal.jsx'
+import useDialogAccessibility from '../useDialogAccessibility.js'
 import Icon from '../Icon.jsx'
 import { useApp } from '../../store/AppContext.jsx'
 import { profileOf, buildDailyPlan, todayChoice } from '../../lib/planner.js'
@@ -21,6 +22,7 @@ import {
   restoredOnboardingResponse,
   editableStep,
   PAYWALL_STEPS,
+  TRIAL_INTRO_STEPS,
 } from '../../lib/onboarding.js'
 import { CTA_WAIT, isStoryStep, OWN_CTA_STEPS } from '../../lib/onboarding-story.js'
 import OnboardingStory from './OnboardingStory.jsx'
@@ -165,7 +167,7 @@ export default function TrainingProfile({ onClose, onStart, initialGroup = null 
     const saved = draft?.step || (returning ? initialGroup || 'review' : 'welcome')
     const steps = onboardingSteps(p, ONBOARDING_OPTIONS)
     if (!returning && !p.onboardingAgeConfirmed && steps.indexOf(saved) > steps.indexOf('age')) return 'age'
-    if (!DEV && ['value-demo', 'offer', 'paywall', ...PAYWALL_STEPS].includes(saved)) {
+    if (!DEV && ['value-demo', 'offer', 'paywall', ...TRIAL_INTRO_STEPS, ...PAYWALL_STEPS].includes(saved)) {
       return !returning && !p.onboardingAgeConfirmed ? 'age' : returning ? 'review' : 'starting-weights'
     }
     return saved
@@ -240,6 +242,10 @@ export default function TrainingProfile({ onClose, onStart, initialGroup = null 
   const step = steps.includes(migratedStep) ? migratedStep : current ? resumeAt() : 'welcome'
   const index = steps.indexOf(step)
   const heading = useRef(null)
+  // The first-run screens are one full-screen dialog: the app behind them is
+  // inert and doesn't scroll. Photos open their own dialog in its place.
+  const inkDialog = useRef(null)
+  useDialogAccessibility(inkDialog, !returning && step !== 'photos', null)
   const recap = responseFor ? chapterRecap(responseFor, { ...p, goalMode, weeklyGoal, name }) : null
   const nextStep = nextOnboardingStep(step, p, editingGroup, ONBOARDING_OPTIONS)
   // Welcome carries the brand; every question after it shows the five chapters.
@@ -542,6 +548,7 @@ export default function TrainingProfile({ onClose, onStart, initialGroup = null 
     )
   if (!returning)
     return (
+      <div ref={inkDialog} role="dialog" aria-modal="true" aria-label="Set up your plan" tabIndex={-1} style={{ outline: "none" }}>
       <InkOnboarding
         {...storyProps}
         steps={steps}
@@ -568,6 +575,7 @@ export default function TrainingProfile({ onClose, onStart, initialGroup = null 
         onPhotos={() => move('photos', { ...p, baselineMode: 'photos' })}
         onSkip={() => move(afterBaseline, { ...p, baselineMode: 'none' })}
       />
+      </div>
     )
   return (
     <Modal
@@ -770,9 +778,10 @@ export default function TrainingProfile({ onClose, onStart, initialGroup = null 
             {step === 'variety' && (
               <StoryOptions
                 label="Variety"
-                options={VARIETY_OPTIONS.map(([id, title], i) => ({
+                options={VARIETY_OPTIONS.map(([id, title, sub], i) => ({
                   id,
                   title,
+                  ...(id === 'balanced' ? { detail: sub } : {}),
                   icon: ['target', 'repeat', 'sparkle'][i],
                 }))}
                 value={p.variety}

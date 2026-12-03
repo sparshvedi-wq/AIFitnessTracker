@@ -5,7 +5,7 @@
 import { useEffect, useRef, useState } from 'react'
 import './ink-onboarding.css'
 import { ONBOARDING_ART } from '../../lib/onboarding-art.js'
-import { REASON_OPTIONS, REASON_BARRIERS, PAYWALL_STEPS } from '../../lib/onboarding.js'
+import { REASON_OPTIONS, REASON_BARRIERS, PAYWALL_STEPS, TRIAL_INTRO_STEPS } from '../../lib/onboarding.js'
 import { EXPERIENCE_OPTIONS, TIME_OPTIONS, VARIETY_OPTIONS } from '../../lib/onboarding-questions.js'
 import { FIRST_SESSION_OPTIONS, OFFER_PRICES, TRIAL_DAYS, offerPricing } from '../../lib/onboarding-demo.js'
 import { AGE_OPTIONS } from '../../lib/ai-privacy.js'
@@ -33,6 +33,7 @@ import BodyAreaPicker from './BodyAreaPicker.jsx'
 import EnvironmentFields from './EnvironmentFields.jsx'
 import MovementFields from './MovementFields.jsx'
 import ManualBaselineFields from './ManualBaselineFields.jsx'
+import InkTrialIntro from './InkTrialIntro.jsx'
 import { reducedMotion } from './story-kit.jsx'
 
 const ART = ONBOARDING_ART
@@ -307,7 +308,7 @@ function Age({ headingRef, profile, pickAge, checkingAge }) {
       <fieldset disabled={checkingAge} style={{ border: 0, margin: 0, padding: 0 }}>
         <div className="ink-opts" role="radiogroup" aria-label="Age group">
           {AGE_OPTIONS.map(([id, label]) => (
-            <Option key={id} ring on={profile.onboardingAgeConfirmed && profile.ageGroup === id} onClick={() => pickAge(id)}>
+            <Option key={id} ring on={Boolean(profile.onboardingAgeConfirmed) && profile.ageGroup === id} onClick={() => pickAge(id)}>
               <Text title={label} />
             </Option>
           ))}
@@ -400,13 +401,13 @@ function Physique({ headingRef, profile, set, choose }) {
     <>
       <Kicker>You</Kicker>
       <Title headingRef={headingRef}>Which look are you after?</Title>
-      <div className="ink-grid ink-grid--3" role="radiogroup" aria-label="Look">
+      <div className="ink-grid ink-grid--3 ink-looks" role="radiogroup" aria-label="Look">
         {physiqueOptions(profile.goal, profile.ageGroup).map((o) => {
           const on = value === o.id
           return (
-            <button key={o.id} type="button" role="radio" aria-checked={on} className={`ink-card ${on ? 'is-on' : ''}`} style={{ height: 'min(330px, 40dvh)' }} onClick={() => set({ idealPhysique: { goal: profile.goal, id: o.id } })}>
-              <img src={ART[o.scene]} alt="" />
-              <span>{o.label}</span>
+            <button key={o.id} type="button" role="radio" aria-checked={on} className={`ink-card ${on ? 'is-on' : ''}`} onClick={() => set({ idealPhysique: { goal: profile.goal, id: o.id } })}>
+              <img src={ART[o.scene]} alt="" width="256" height="512" />
+              <span className="ink-look-label">{o.label}</span>
               {on && (
                 <span className="ink-check">
                   <Svg d={CHECK} size={14} width={3} />
@@ -557,7 +558,7 @@ function Rhythm({ headingRef, goalMode, weeklyGoal, setGoalMode, setWeeklyGoal }
             </div>
           )}
         </div>
-        <p>{free ? 'Whatever the week allows' : n === 2 ? 'Twice a week' : `${OFTEN_WORDS[n]} days a week`}</p>
+        <p>{free ? 'Whatever the week allows' : n === 1 ? 'Once a week' : n === 2 ? 'Twice a week' : n >= 7 ? 'Every day' : `${OFTEN_WORDS[n]} days a week`}</p>
       </div>
       <div className="ink-grid ink-grid--3" role="radiogroup" aria-label="Days a week" style={{ marginTop: 16 }}>
         {[2, 3, 4, 5, 6].map((v) => {
@@ -595,7 +596,7 @@ function RhythmMoment({ headingRef, goalMode, weeklyGoal }) {
         <Week days={target ? weekDays(weeklyGoal) : weekDays(0)} height="min(200px, 24dvh)" />
       </div>
       <Title headingRef={headingRef} className="ink-rise" style={{ marginTop: 26 }}>
-        {target ? `${OFTEN_WORDS[weeklyGoal] === 'Twice' ? 'Two' : OFTEN_WORDS[weeklyGoal] || 'A few'} good days beat seven tired ones.` : 'Any day you train counts.'}
+        {!target ? 'Any day you train counts.' : weeklyGoal >= 7 ? 'Every day, done well.' : weeklyGoal === 1 ? 'One good day beats seven tired ones.' : `${OFTEN_WORDS[weeklyGoal] === 'Twice' ? 'Two' : OFTEN_WORDS[weeklyGoal]} good days beat seven tired ones.`}
       </Title>
       <p className="ink-line ink-rise" style={delay(0.3)}>
         But how long is a good day?
@@ -1201,30 +1202,44 @@ function Pledge({ headingRef, profile, set }) {
 }
 
 const SIGN_WHEN = { now: 'my first workout is right now', later: 'my first workout is later today', unsure: 'I’ll pick my first workout soon' }
+const SIGN_HOLD_MS = 1200
 function Sign({ headingRef, profile, name, goalMode, weeklyGoal, set, onNext }) {
   const [holding, setHolding] = useState(false)
   const [sealed, setSealed] = useState(false)
-  const timer = useRef(null)
+  const holdTimer = useRef(null)
+  const nextTimer = useRef(null)
+  const didSign = useRef(false)
+  const advance = useRef(onNext)
+  useEffect(() => { advance.current = onNext }, [onNext])
+  const signature = name.trim().replace(/\s+/g, ' ') || 'Me'
   const goal = { 'Build muscle': 'build muscle', 'Get stronger': 'get stronger', 'Lose weight': 'lose weight', 'General fitness': 'feel fitter' }[profile.goal] || 'feel fitter'
   const often = goalMode === 'target' ? `${numberWord(weeklyGoal)} ${{ morning: 'mornings', midday: 'lunchtimes', evening: 'evenings' }[profile.trainingTime] || 'days'} a week` : 'whenever I’m free'
   const seal = () => {
+    if (didSign.current) return
+    didSign.current = true
+    clearTimeout(holdTimer.current)
+    holdTimer.current = null
     setHolding(false)
     setSealed(true)
     set({ commitment: 'very', firstSession: profile.firstSession || 'later' })
     navigator.vibrate?.(30)
-    timer.current = setTimeout(onNext, reducedMotion() ? 300 : 1500)
+    nextTimer.current = setTimeout(() => advance.current(), reducedMotion() ? 400 : 1500)
   }
   const start = () => {
-    if (sealed) return
+    if (didSign.current || holdTimer.current !== null) return
     setHolding(true)
-    timer.current = setTimeout(seal, reducedMotion() ? 0 : 1200)
+    holdTimer.current = setTimeout(seal, SIGN_HOLD_MS)
   }
   const stop = () => {
-    if (sealed) return
-    clearTimeout(timer.current)
+    if (didSign.current) return
+    clearTimeout(holdTimer.current)
+    holdTimer.current = null
     setHolding(false)
   }
-  useEffect(() => () => clearTimeout(timer.current), [])
+  useEffect(() => () => {
+    clearTimeout(holdTimer.current)
+    clearTimeout(nextTimer.current)
+  }, [])
   return (
     <>
       <Title headingRef={headingRef} style={{ marginTop: 26 }}>
@@ -1238,12 +1253,15 @@ function Sign({ headingRef, profile, name, goalMode, weeklyGoal, set, onNext }) 
           I’ll train {often} to {goal}, and {SIGN_WHEN[profile.firstSession] || SIGN_WHEN.later}.
         </p>
         <div className="ink-sign-line">
-          {sealed && (
-            <svg width="220" height="86" viewBox="0 0 220 90" fill="none" role="img" aria-label="Signed" style={{ position: 'absolute', left: 4, bottom: 2 }}>
-              <path d="M10 62 C 20 20, 44 14, 40 40 S 18 74, 34 70 S 70 30, 72 52 S 80 70, 96 50 S 104 36, 110 52 S 122 66, 132 48 S 140 40, 150 54 C 160 66, 176 40, 210 30" stroke="rgb(var(--accent-ink))" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-          )}
-          <small>{firstName(name) || 'Me'} · today</small>
+          <span
+            className={`ink-signature-box ${sealed ? 'is-sealed' : holding ? 'is-writing' : ''}`}
+            dir="auto"
+            style={{ '--sign-time': `${SIGN_HOLD_MS}ms` }}
+          >
+            <span className="ink-signature" aria-hidden={!sealed}>{signature}</span>
+            <span className="ink-signature-nib" aria-hidden="true" />
+          </span>
+          <small>Today</small>
         </div>
       </div>
       <div style={{ flex: 1 }} />
@@ -1251,11 +1269,14 @@ function Sign({ headingRef, profile, name, goalMode, weeklyGoal, set, onNext }) 
         type="button"
         className={`ink-hold ${holding ? 'is-holding' : ''} ${sealed ? 'is-sealed' : ''}`}
         onPointerDown={(e) => {
+          if (e.button !== 0 || !e.isPrimary) return
           e.currentTarget.setPointerCapture?.(e.pointerId)
           start()
         }}
         onPointerUp={stop}
         onPointerCancel={stop}
+        onLostPointerCapture={stop}
+        onBlur={stop}
         onContextMenu={(e) => e.preventDefault()}
         onKeyDown={(e) => {
           if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) {
@@ -1264,22 +1285,24 @@ function Sign({ headingRef, profile, name, goalMode, weeklyGoal, set, onNext }) 
           }
         }}
         onKeyUp={(e) => {
-          if (e.key === ' ' || e.key === 'Enter') stop()
+          if (e.key === ' ' || e.key === 'Enter') {
+            e.preventDefault()
+            stop()
+          }
         }}
         onClick={(e) => {
           // Assistive technology activates without a press: sign at once.
-          if (e.detail === 0 && !holding && !sealed) seal()
+          if (e.detail === 0 && holdTimer.current === null) seal()
         }}
         aria-label={sealed ? 'Signed' : 'Press and hold to sign'}
       >
-        <i aria-hidden="true" />
         <span>
           <Svg d={sealed ? CHECK : ['M3 21c3-1 5-4 7-7l7-7 3 3-7 7c-3 2-6 4-7 7', 'M14 6l4 4']} />
           {sealed ? 'Signed' : holding ? 'Keep holding…' : 'Hold to sign'}
         </span>
       </button>
       <p className="ink-hint" style={{ textAlign: 'center', marginTop: 10 }}>
-        {sealed ? 'Nice. That’s a promise to yourself.' : 'Just between you and you.'}
+        {sealed ? 'Nice. That’s a promise to yourself.' : 'It’s you vs. you.'}
       </p>
     </>
   )
@@ -1595,6 +1618,7 @@ const NO_TALLY = ['welcome', 'page-one', 'page-two', 'page-three', 'signed', ...
 
 export default function InkOnboarding(props) {
   const { step, steps, profile, onPrimary, onBack, onExit, checkingAge, environmentValid, manualValid, startsNow } = props
+  if (TRIAL_INTRO_STEPS.includes(step)) return <InkTrialIntro {...props} />
   const Screen = SCREENS[step]
   const dark = INK_DARK_STEPS.includes(step)
   const { chapter, marks } = inkProgress(step, steps)
@@ -1616,7 +1640,7 @@ export default function InkOnboarding(props) {
           : 'Go to my plan'
         : CTA[step] || 'Continue'
   return (
-    <div className={`ink ${dark ? 'ink--dark' : ''}`} role="dialog" aria-modal="true" aria-label="Set up your plan">
+    <div className={`ink ${dark ? 'ink--dark' : ''}`}>
       <div className="ink-frame">
         {step !== 'welcome' && (
           <div className="ink-head">

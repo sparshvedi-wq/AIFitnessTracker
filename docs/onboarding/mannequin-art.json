@@ -1,6 +1,7 @@
 {
   "character": "M1",
-  "method": "Built-in image generation, with one canonical identity reference. Lossless WebP packaging; no geometry, crop or color changes.",
+  "method": "Built-in image generation using the canonical identity reference. Original scenes are packaged as WebP. Look comparison cards are cropped and downsampled from a transparent three-column PNG.",
+  "lookComparisonPrompt": "Transparent 1536×1024 wide production triptych, 3 equal columns for adjacent Tally fitness onboarding portrait cards. Exactly three separate, fully contained full-body unisex matte ivory ceramic articulated faceless mannequins, precise dark charcoal joints and oval head matching reference. All in same soft product lighting, equal standing-equivalent scale, large clear silhouettes at 90px display width. Left Everyday fit: relaxed light jog in profile or three quarter, realistic modest alternating arms and stride, small dark running trainers with blue trim. Center Athletic: general strength and mobility, controlled low step-up onto a compact charcoal exercise platform with a subtle Tally-blue edge, upright balanced torso, one foot planted on low step, back foot natural just off ground, arms softly relaxed, no sports equipment or sports association. Right Muscular: powerful thicker arms and legs, finishing a deadlift with matte charcoal hex dumbbell in each hand resting by thighs, feet hip width, knees softly unlocked, no flexing, clear grips. Keep equipment and figures strictly within each 512px column including full feet and props. Same floor line near bottom. Genuine transparent background, no text or borders, no shadows or halo, no overlapping columns, keep props compact, natural technique and an approachable mood.",
   "records": [
     {
       "scene": "neutral",
@@ -208,6 +209,33 @@
       "bytes": 377396,
       "sha256": "7aa7f91e8b6caa0bfbfb34ae332249f897c004e1269c7f417532a364484a8044",
       "prompt": "Use case: stylized-concept. Reference image is identity/material reference for Tally's M1 mannequin, NOT an edit of the background. Create a portrait transparent-background premium 3D render of the same manufactured unisex ivory matte featureless mannequin, oval head, thin charcoal joint seams, round joint caps. A solid, broad athletic build with visibly broader shoulders, substantial arms and legs, still naturally proportioned and unisex. Not a bodybuilder, not shredded or exaggerated. One character only, no equipment. Standing in a relaxed front three-quarter stance, arms a little apart so its build reads clearly. Full body, feet included, fills 92% of 1024x1536 portrait. Same neutral camera, pose and soft studio lighting in all variants. Smooth flat chest, no genital or sexual detail. Real alpha transparency, no background, floor, gradient backdrop, shadow plane, text, numbers or labels. Not a real person. This is an optional style reference, not before/after or a ranked ideal."
+    },
+    {
+      "scene": "look-everyday",
+      "file": "m1-look-everyday.png",
+      "width": 256,
+      "height": 512,
+      "bytes": 105661,
+      "sha256": "2a510e2371b0a091e3b52f03d40eae9c110a7cf8b174fac27bd1ac35ac1e7897",
+      "prompt": "An easy jog in blue-trimmed running shoes."
+    },
+    {
+      "scene": "look-sport",
+      "file": "m1-look-sport.png",
+      "width": 256,
+      "height": 512,
+      "bytes": 125053,
+      "sha256": "1533ed46e1ace4941be827ab607a9430533eabf106194686126c4c56eca6a371",
+      "prompt": "A controlled step-up for general strength and mobility."
+    },
+    {
+      "scene": "look-muscular",
+      "file": "m1-look-muscular.png",
+      "width": 256,
+      "height": 512,
+      "bytes": 131019,
+      "sha256": "cb028ede32690d5de824f7370c2ad2fbbe6a7a4f269d6e655dcc37b0672a93ae",
+      "prompt": "The standing finish of a dumbbell deadlift."
     }
   ]
 }

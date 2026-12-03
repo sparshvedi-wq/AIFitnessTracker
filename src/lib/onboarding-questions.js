@@ -45,7 +45,7 @@ export const EXPERIENCE_OPTIONS = [
 ]
 export const VARIETY_OPTIONS = [
   ['familiar', 'Keep it familiar', 'Mostly the same moves'],
-  ['balanced', 'A mix of both', 'A new move now and then'],
+  ['balanced', 'A mix of both', 'Recommended'],
   ['more', 'Keep it fresh', 'New moves more often'],
 ]
 export const TIME_OPTIONS = [15, 30, 45, 60]

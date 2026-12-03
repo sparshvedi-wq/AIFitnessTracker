@@ -3,6 +3,9 @@ const base = import.meta.env?.BASE_URL || '/'
 export const onboardingImage = (name) => base + 'onboarding/' + name
 
 export const ONBOARDING_ART = {
+  'look-everyday': onboardingImage('m1-look-everyday.png'),
+  'look-sport': onboardingImage('m1-look-sport.png'),
+  'look-muscular': onboardingImage('m1-look-muscular.png'),
   'physique-athletic': onboardingImage('m1-physique-athletic.webp'),
   'physique-balanced': onboardingImage('m1-physique-balanced.webp'),
   'physique-powerful': onboardingImage('m1-physique-powerful.webp'),

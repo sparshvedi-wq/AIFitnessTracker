@@ -397,6 +397,32 @@
   background: #1b1c1f;
   color: #f4f1ea;
 }
+/* The three silhouettes share a baseline and the same image scale. */
+.ink-looks .ink-card {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  height: clamp(156px, 34dvh, 268px);
+  padding: 8px 3px 10px;
+}
+.ink-looks .ink-card img {
+  position: static;
+  height: 100%;
+  mix-blend-mode: normal;
+}
+.ink-looks .ink-look-label {
+  position: static;
+  min-height: 2.4em;
+  display: grid;
+  place-items: center;
+  font-size: clamp(13px, 3.8vw, 16px);
+  line-height: 1.2;
+}
+.ink-looks .ink-check {
+  right: 5px;
+  top: 5px;
+  left: auto;
+  bottom: auto;
+}
 .ink-pills {
   display: flex;
   flex-wrap: wrap;
@@ -927,20 +953,101 @@
   font-weight: 460;
   line-height: 1.3;
 }
+@font-face {
+  font-family: 'Allura';
+  src: url('../../assets/fonts/Allura-Regular.ttf') format('truetype');
+  font-display: swap;
+}
 .ink-sign-line {
-  position: relative;
-  height: 90px;
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 90px;
   margin-top: 16px;
   border-bottom: 2px solid rgb(var(--ink));
 }
-.ink-sign-line svg path {
-  stroke-dasharray: 700;
-  animation: ink-sign 1.3s ease-out both;
+.ink-signature-box {
+  position: relative;
+  display: block;
+  min-width: 0;
+  padding: 6px 0;
+}
+.ink-signature {
+  display: block;
+  padding-inline: .09em;
+  color: rgb(var(--accent-ink));
+  font: 400 clamp(34px, 11vw, 58px)/.94 'Allura', 'Snell Roundhand', 'Segoe Script', cursive;
+  overflow-wrap: anywhere;
+  clip-path: inset(-13% 100% -10% 0);
+  visibility: hidden;
+}
+.ink-signature-box.is-writing .ink-signature {
+  visibility: visible;
+  animation: ink-handwrite var(--sign-time) linear both;
+}
+.ink-signature-nib {
+  position: absolute;
+  inset-inline-start: 0;
+  bottom: .86em;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: rgb(var(--accent-ink));
+  opacity: 0;
+  pointer-events: none;
+}
+.ink-signature-box.is-writing .ink-signature-nib {
+  animation: ink-nib var(--sign-time) linear both, ink-nib-bob .22s ease-in-out infinite alternate;
+}
+.ink-signature-box.is-sealed .ink-signature {
+  visibility: visible;
+  clip-path: none;
+}
+.ink-signature-box.is-sealed::after {
+  content: '';
+  position: absolute;
+  inset-inline: 5% 4%;
+  bottom: 6px;
+  height: 6px;
+  border-bottom: 1.5px solid rgb(var(--accent-ink) / .72);
+  border-radius: 50%;
+  transform-origin: left;
+  animation: ink-sign-flourish .3s .02s ease-out both;
+}
+.ink-signature-box:dir(rtl).is-writing .ink-signature { animation-name: ink-handwrite-rtl; }
+.ink-signature-box:dir(rtl).is-sealed::after { transform-origin: right; }
+@keyframes ink-handwrite {
+  0% { clip-path: inset(-13% 100% -10% 0); }
+  26% { clip-path: inset(-13% 72% -10% 0); }
+  64% { clip-path: inset(-13% 30% -10% 0); }
+  100% { clip-path: inset(-13% -9% -10% 0); }
+}
+@keyframes ink-handwrite-rtl {
+  0% { clip-path: inset(-13% 0 -10% 100%); }
+  26% { clip-path: inset(-13% 0 -10% 72%); }
+  64% { clip-path: inset(-13% 0 -10% 30%); }
+  100% { clip-path: inset(-13% 0 -10% -9%); }
+}
+@keyframes ink-nib {
+  0% { inset-inline-start: 0; opacity: 0; }
+  9% { opacity: 1; }
+  26% { inset-inline-start: 28%; }
+  64% { inset-inline-start: 70%; }
+  86% { opacity: 1; }
+  100% { inset-inline-start: 98%; opacity: 0; }
+}
+@keyframes ink-nib-bob { from { transform: translateY(-5px); } to { transform: translateY(2px); } }
+@keyframes ink-sign-flourish { from { transform: rotate(-3deg) scaleX(0); } to { transform: rotate(-3deg) scaleX(1); } }
+@media (prefers-reduced-motion: reduce) {
+  .ink-signature-box.is-writing .ink-signature,
+  .ink-signature-box.is-writing .ink-signature-nib,
+  .ink-signature-box.is-sealed::after { display: none; }
+  .ink-signature-box.is-writing .ink-signature { display: block; visibility: hidden; animation: none; }
 }
 .ink-sign-line small {
-  position: absolute;
-  right: 0;
-  bottom: 8px;
+  flex: none;
+  margin-bottom: 8px;
   color: rgb(var(--muted));
   font-size: 13px;
   font-weight: 700;
@@ -948,9 +1055,8 @@
 .ink-hold {
   position: relative;
   height: 64px;
-  overflow: hidden;
   border: 0;
-  border-radius: 32px;
+  border-radius: 999px;
   background: rgb(var(--surface-2));
   color: rgb(var(--ink));
   font: 700 17px 'Hanken Grotesk Variable', ui-sans-serif, system-ui, sans-serif;
@@ -960,28 +1066,19 @@
   -webkit-user-select: none;
   -webkit-touch-callout: none;
 }
-.ink-hold > i {
-  position: absolute;
-  inset: 0;
+.ink-hold.is-holding {
+  background: rgb(var(--lit));
+  color: rgb(var(--accent-ink));
+  box-shadow: inset 0 0 0 2px rgb(var(--accent));
+}
+.ink-hold.is-sealed {
   background: rgb(var(--ink));
-  transform: scaleX(0);
-  transform-origin: left;
-  transition: transform 0.2s ease-out;
-}
-.ink-hold.is-holding > i {
-  transform: scaleX(1);
-  transition: transform 1.2s linear;
-}
-.ink-hold.is-sealed > i {
-  transform: scaleX(1);
+  color: rgb(var(--bg));
 }
 .ink-hold > span {
-  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  mix-blend-mode: difference;
-  color: #f4f1ea;
 }
 .ink-signed {
   display: grid;
@@ -1279,14 +1376,6 @@
   }
   to {
     clip-path: inset(0 0 0 0);
-  }
-}
-@keyframes ink-sign {
-  from {
-    stroke-dashoffset: 700;
-  }
-  to {
-    stroke-dashoffset: 0;
   }
 }
 @keyframes ink-ghost {

@@ -11,7 +11,7 @@ import { findExercise } from '../exercises.js'
 import { completeSet, updateSet } from '../workout.js'
 import { anchorEvent } from '../engine/learning.js'
 import { DAY_SD, MATERIAL_REP_CHANGE } from './config.js'
-import { loadGrid } from './loads.js'
+import { loadGrid, loadLimits } from './loads.js'
 import { clamp, isNum } from './math.js'
 import {
   FEELS,
@@ -37,7 +37,7 @@ const SOFT_DROP_MAX = 0.125
 /**
  * What the live adaptation needs from app state.
  * @param {object} args workouts, learning, unit, now, today, goal, experience,
- *   readiness, sizes (listed dumbbells here), customExercises
+ *   readiness, sizes (what can be loaded here), customExercises
  */
 export function liveContext(args) {
   const r = args.readiness || {}
@@ -108,7 +108,7 @@ function gridFor(ex, ctx, meta, used = []) {
   return loadGrid({
     load: meta?.load,
     unit: ctx.unit,
-    sizes: ['hand', 'one'].includes(meta?.load) ? ctx.sizes || [] : [],
+    ...loadLimits(ctx.sizes, meta),
     used: [...used, ...logged],
   })
 }
@@ -147,7 +147,7 @@ function graphPlan(session, ex, ctx, { def, next, range, rir, failure }) {
     easy: Boolean(ctx.easy || session.schedule?.systemic || trainsAny(ex.exId, session.lighterMuscles || [], def)),
     activities: ctx.activities,
     place: session.location || null,
-    sizes: ['hand', 'one'].includes(profile.loadConvention) ? ctx.sizes || [] : [],
+    sizes: ctx.sizes || [],
     customExercises: ctx.customExercises,
     range,
     rir,

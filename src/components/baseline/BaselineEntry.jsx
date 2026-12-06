@@ -2,17 +2,13 @@
 // typing numbers already known, and the balance section on the You tab.
 import { useMemo, useState } from 'react'
 import { useApp } from '../../store/AppContext.jsx'
-import Icon from '../Icon.jsx'
 import Modal from '../Modal.jsx'
 import StrengthBalance from './StrengthBalance.jsx'
-import { CardFacts } from '../TrainingCard.jsx'
-import { SectionHead } from '../Ink.jsx'
 import { findExercise } from '../../lib/exercises.js'
 import { metaOf } from '../../lib/catalog/index.js'
 import { profileOf } from '../../lib/planner.js'
-import { ONBOARDING_ART } from '../../lib/onboarding-art.js'
 import { strengthBalance } from '../../lib/strength/index.js'
-import { BASELINE_MINUTES, baselineAnchors, baselineMoves, buildBaselineSession } from '../../lib/baseline.js'
+import { baselineAnchors, baselineMoves, buildBaselineSession } from '../../lib/baseline.js'
 
 /** Starts the session (asking first if another workout is in progress). */
 export function useStartBaseline(nav) {
@@ -21,7 +17,7 @@ export function useStartBaseline(nav) {
     const begin = () => {
       const session = buildBaselineSession(state, { today, now: Date.now() })
       if (!session) {
-        toast('Nothing fits your place and settings right now.', 'info')
+        toast('No exercises fit this place', 'info')
         return
       }
       dispatch({ type: 'SET_ACTIVE_WORKOUT', session })
@@ -37,53 +33,6 @@ const setBaseline = (state, dispatch, status) =>
     type: 'UPDATE_SETTINGS',
     patch: { training: { ...state.settings.training, baseline: { status, at: Date.now() } } },
   })
-
-/** Home, before any strength training is saved: the first thing to do. */
-export function BaselineCard({ nav }) {
-  const { state, dispatch, today, toast } = useApp()
-  const start = useStartBaseline(nav)
-  const [typing, setTyping] = useState(false)
-  const moves = useMemo(() => baselineMoves(state, { today }).moves, [state, today])
-  return (
-    <section className="training-card">
-      <div className="training-art" aria-hidden="true">
-        <span className="training-art-orbit" />
-        <img src={ONBOARDING_ART.strength} alt="" decoding="async" />
-      </div>
-      <p className="training-card-eyebrow">Start here</p>
-      <h2 className="training-card-title">Find your starting point</h2>
-      <CardFacts
-        facts={[
-          [BASELINE_MINUTES, 'min'],
-          [moves.length, 'moves'],
-          [1, 'set each'],
-        ]}
-      />
-      <button onClick={start} className="btn-primary mt-5 w-full" disabled={!moves.length}>
-        Start
-        <Icon name="arrowRight" size={17} />
-      </button>
-      <div className="mt-2 flex flex-wrap justify-center gap-x-2">
-        <button
-          className="btn-ghost min-h-11 whitespace-nowrap !px-3 text-[14px]"
-          onClick={() => setTyping(true)}
-        >
-          I know my numbers
-        </button>
-        <button
-          className="btn-ghost min-h-11 whitespace-nowrap !px-3 text-[14px]"
-          onClick={() => {
-            setBaseline(state, dispatch, 'skipped')
-            toast('Skipped. It’s on the You tab if you want it later.', 'info')
-          }}
-        >
-          Skip for now
-        </button>
-      </div>
-      {typing && <BaselineNumbers onClose={() => setTyping(false)} />}
-    </section>
-  )
-}
 
 function balanceArgs(state, today) {
   const p = profileOf(state)
@@ -131,17 +80,13 @@ export function BaselineNumbers({ onClose }) {
       <Modal
         open
         onClose={onClose}
-        title="Your starting point"
+        title="Your strength"
         footer={
           <button className="btn-primary min-h-12 w-full" onClick={onClose}>
             Done
           </button>
         }
       >
-        <p className="mt-1 text-[15px] leading-relaxed text-ink2">
-          Every related exercise now starts from your numbers. They keep adjusting as you train.
-        </p>
-        <h3 className="mt-5 text-[15px] font-semibold">How your areas compare</h3>
         <StrengthBalance balance={strengthBalance(balanceArgs(state, today))} className="mt-3 pb-2" />
       </Modal>
     )
@@ -149,10 +94,8 @@ export function BaselineNumbers({ onClose }) {
     <Modal
       open
       onClose={onClose}
-      title="Your numbers"
-      subtitle={`A weight you can lift for those reps with about two left. Leave blank what you don’t know.${
-        state.workouts.some((w) => !w.sample) ? ' Lifts you fill in start again from your numbers.' : ''
-      }`}
+      title="Your lifts"
+      subtitle="Only the ones you know"
       footer={
         <button
           className="btn-primary min-h-12 w-full"
@@ -163,9 +106,7 @@ export function BaselineNumbers({ onClose }) {
             setSaved(true)
           }}
         >
-          {events.length
-            ? `Save ${events.length} ${events.length === 1 ? 'lift' : 'lifts'}`
-            : 'Enter at least one'}
+          Save
         </button>
       }
     >
@@ -220,8 +161,8 @@ export function BaselineNumbers({ onClose }) {
   )
 }
 
-/** You tab: how the areas compare, and ways to (re)do the starting point. */
-export function BalanceSection({ nav }) {
+/** Progress: how the areas compare, and ways to (re)do the starting point. */
+export function BalanceSheet({ nav, onClose }) {
   const { state, today } = useApp()
   const start = useStartBaseline(nav)
   const [typing, setTyping] = useState(false)
@@ -240,30 +181,28 @@ export function BalanceSection({ nav }) {
   const status = state.settings.training.baseline?.status
   const measured = (balance?.measured || 0) >= 2
   return (
-    <section className="page-section">
-      <SectionHead title="Strength balance" />
-      <div className="mt-3 rounded-tuck bg-surface p-4">
-        {measured ? (
-          <StrengthBalance balance={balance} />
-        ) : (
-          <p className="text-[14px] leading-snug text-muted">
-            See how your main lifts compare. Test them in a short session, or enter what you know.
-          </p>
-        )}
-        <div className="mt-4 grid grid-cols-2 gap-2">
-          <button
-            className="btn-secondary min-h-11 !px-3 text-[14px]"
-            onClick={start}
-            disabled={Boolean(state.activeWorkout)}
-          >
-            {status === 'done' ? 'Redo check' : 'Start check'}
-          </button>
-          <button className="btn-secondary min-h-11 !px-3 text-[14px]" onClick={() => setTyping(true)}>
-            Enter lifts
-          </button>
-        </div>
+    <Modal open onClose={onClose} title="Your strength">
+      {measured ? (
+        <StrengthBalance balance={balance} className="mt-3" />
+      ) : (
+        <p className="mt-3 text-[17px] font-semibold">Do a strength check, or type in your lifts.</p>
+      )}
+      <div className="mb-2 mt-6 grid grid-cols-2 gap-2">
+        <button
+          className="btn-secondary"
+          onClick={() => {
+            onClose()
+            start()
+          }}
+          disabled={Boolean(state.activeWorkout)}
+        >
+          {status === 'done' ? 'Check again' : 'Start check'}
+        </button>
+        <button className="btn-secondary" onClick={() => setTyping(true)}>
+          Type lifts
+        </button>
       </div>
       {typing && <BaselineNumbers onClose={() => setTyping(false)} />}
-    </section>
+    </Modal>
   )
 }

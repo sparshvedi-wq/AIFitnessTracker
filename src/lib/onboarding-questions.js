@@ -19,6 +19,8 @@ export const QUESTION_COPY = {
   home: ['Train at home too?', null],
   equipment: ['What’s at home?', null],
   'home-loads': ['Which dumbbells?', null],
+  'home-kettlebells': ['Which kettlebells?', null],
+  'home-barbell': ['How heavy can it go?', 'Bar plus your plates'],
   movement: ['What works in your space?', null],
   time: ['How long per session?', 'Change it any day'],
   comfort: ['Any areas to avoid?', 'Tap the body'],

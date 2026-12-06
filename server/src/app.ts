@@ -33,6 +33,34 @@ export function cancelOnDisconnect(reply: FastifyReply) {
   return controller.signal
 }
 
+/**
+ * The app has no accounts, so anyone who finds the address could run up the AI
+ * bill. This caps paid model calls for everyone together, per day and process.
+ */
+export function createDailyCap(limit: number, now: () => number = Date.now) {
+  let day = ''
+  let used = 0
+  return () => {
+    const today = new Date(now()).toISOString().slice(0, 10)
+    if (today !== day) {
+      day = today
+      used = 0
+    }
+    if (used >= limit) return false
+    used++
+    return true
+  }
+}
+const DAILY_CALLS = 300
+const FULL = { error: 'AI has reached its limit for today. Everything else still works.' }
+const SECURITY_HEADERS = {
+  'X-Content-Type-Options': 'nosniff',
+  'X-Frame-Options': 'DENY',
+  'Referrer-Policy': 'no-referrer',
+  'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=()',
+  'Strict-Transport-Security': 'max-age=31536000',
+}
+
 export function buildApp(
   options: {
     analyze?: Analyzer
@@ -40,16 +68,18 @@ export function buildApp(
     activity?: ActivityAnalyzer
     assist?: ReturnType<typeof createAssistService> | null
     allowSynthetic?: boolean
+    dailyCalls?: number
   } = {},
 ) {
   // No request logger: images, goals, provider errors and credentials must never be logged.
   const app = Fastify({ logger: false })
-  const behindRailway = Boolean(process.env.RAILWAY_SERVICE_ID)
+  // These hosts (and the bundled Nginx) overwrite X-Real-IP with the real client
+  // address. Anywhere else the header could be forged, so it is ignored.
+  const trustRealIP = Boolean(process.env.RAILWAY_SERVICE_ID || process.env.VERCEL) || process.env.TRUST_REAL_IP === 'true'
   app.register(rateLimit, {
     global: false,
     keyGenerator: (request) => {
-      // Railway sets X-Real-IP to the client address at its public edge.
-      const client = behindRailway && request.headers['x-real-ip']
+      const client = trustRealIP && request.headers['x-real-ip']
       return normalizeIP(typeof client === 'string' && isIP(client) ? client : request.ip)
     },
   })
@@ -63,6 +93,8 @@ export function buildApp(
       : process.env.ASSIST_AI_ENABLED === 'true' && process.env.OPENAI_API_KEY?.trim()
         ? createAssistService(createInterpreter())
         : null
+  const dailyLimit = options.dailyCalls ?? Number(process.env.AI_DAILY_LIMIT || DAILY_CALLS)
+  const spend = createDailyCap(Number.isFinite(dailyLimit) && dailyLimit >= 0 ? dailyLimit : DAILY_CALLS)
   let active = 0
   app.setErrorHandler((error, _req, reply) => {
     const status = (error as { statusCode?: number }).statusCode || 500
@@ -78,7 +110,7 @@ export function buildApp(
     configured: Boolean(process.env.OPENAI_API_KEY?.trim()),
   }))
   app.addHook('onRequest', async (request, reply) => {
-    reply.header('Cache-Control', 'no-store')
+    reply.headers({ ...SECURITY_HEADERS, 'Cache-Control': 'no-store' })
     // Dev service binds to loopback and is reached only through Vite's same-origin proxy.
     const origin = request.headers.origin
     if (origin) {
@@ -102,6 +134,7 @@ export function buildApp(
       const parsed=activityRequest.safeParse(request.body)
       if (!parsed.success) return reply.code(400).send({error:'Describe the activity in 8–700 characters and allow AI interpretation.'})
       if (active>=2) return reply.code(503).send({error:'AI service is busy. You can set the activity details manually.'})
+      if (!spend()) return reply.code(429).send(FULL)
       active++
       try { return { ...activityImpact.parse(await activity(parsed.data.description, cancelOnDisconnect(reply))), model:'gpt-6-luna' } }
       catch { return reply.code(502).send({error:'AI could not interpret this activity. Try again or choose the involved areas yourself.'}) }
@@ -114,6 +147,7 @@ export function buildApp(
         if (!assist) return reply.code(503).send({ code: 'disabled', error: 'Language help is off. Common requests still work.' })
         const parsed = assistRequest.safeParse(request.body)
         if (!parsed.success) return reply.code(400).send({ code: 'invalid', error: 'That request could not be read.' })
+        if (!spend()) return reply.code(429).send({ code: 'budget', ...FULL })
         const result = await assist.interpret(parsed.data, cancelOnDisconnect(reply))
         if (result.status === 'ok') return { ...result.output, cached: result.cached, schemaVersion: 1 }
         const status = { budget: 429, timeout: 504, cancelled: 499, error: 502 }[result.status]
@@ -143,6 +177,7 @@ export function buildApp(
           return reply
             .code(503)
             .send({ error: 'Photo service is busy. Please try again.' })
+        if (!spend()) return reply.code(429).send(FULL)
         active++
         try {
           const signal = cancelOnDisconnect(reply)
@@ -153,7 +188,7 @@ export function buildApp(
             error:
               err instanceof PhotoInputError
                 ? err.message
-                : 'Photo quality could not be checked. Check the server key, model access or billing and retry.',
+                : 'This photo could not be checked. Try again shortly.',
           })
         } finally {
           active--
@@ -177,6 +212,7 @@ export function buildApp(
           return reply
             .code(503)
             .send({ error: 'Photo service is busy. Please try again.' })
+        if (!spend()) return reply.code(429).send(FULL)
         active++
         try {
           const signal = cancelOnDisconnect(reply)
@@ -199,7 +235,7 @@ export function buildApp(
             error:
               err instanceof PhotoInputError
                 ? err.message
-                : 'Photo review could not finish. Check the server key, model access or billing and retry. Your photos were not saved on the server.',
+                : 'The review could not finish. Try again shortly. Your photos were not saved.',
           })
         } finally {
           active--

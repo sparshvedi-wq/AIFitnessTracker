@@ -5,10 +5,8 @@ import { count } from '../../lib/presentation.js'
 import { useMemo, useState } from 'react'
 import { useApp } from '../../store/AppContext.jsx'
 import {
-  describeSets,
-  elapsedMs,
+  describeBest,
   findRecords,
-  fmtClock,
   fmtNum,
   setCounts,
   toWorkoutRecord,
@@ -17,19 +15,18 @@ import {
 import Icon from '../Icon.jsx'
 import ConfirmDialog from '../ConfirmDialog.jsx'
 import { isNativeApp, nativeRequest } from '../../lib/native.js'
-import { WorkoutInfo } from './SetControls.jsx'
 import useFreshTapGuard from '../useFreshTapGuard.js'
 
 // Keep historical effort values; labels do not change saved intensity.
 export const EFFORT = [
   { value: 1, label: 'Easy', d: 'M2 7 H18' },
-  { value: 2, label: 'Moderate', d: 'M2 9 C 7 4, 13 4, 18 9' },
+  { value: 2, label: 'Okay', d: 'M2 9 C 7 4, 13 4, 18 9' },
   { value: 3, label: 'Hard', d: 'M2 11 L7 5 L11 9 L18 3' },
   { value: 4, label: 'Very hard', d: 'M2 12 L5 3 L8 11 L11 2 L14 11 L18 3' },
   { value: 5, label: 'Very hard', hidden: true },
 ]
 
-export default function WorkoutSummary({ session, now, onKeepGoing, onClose, onSaved, onAddExercise }) {
+export default function WorkoutSummary({ session, onKeepGoing, onClose, onSaved, onAddExercise }) {
   const { state, dispatch, toast, today } = useApp()
   const [effort, setEffort] = useState(session.summaryDraft?.effort ?? null)
   const [note, setNote] = useState(session.summaryDraft?.note || '')
@@ -37,7 +34,6 @@ export default function WorkoutSummary({ session, now, onKeepGoing, onClose, onS
   const [saveRoutine, setSaveRoutine] = useState(Boolean(session.summaryDraft?.saveRoutine))
   const [confirmDiscard, setConfirmDiscard] = useState(false)
   const [logDate, setLogDate] = useState(session.summaryDraft?.logDate || session.logDate || today)
-  const [includeTime, setIncludeTime] = useState(false)
   // Save sits near the player's last button; a double tap must not skip the review.
   const guard = useFreshTapGuard()
   const keepDraft = (patch) =>
@@ -89,7 +85,7 @@ export default function WorkoutSummary({ session, now, onKeepGoing, onClose, onS
   }
 
   async function share() {
-    const text = `${session.name} on Tally: ${count(worked.length, 'exercise')}, ${count(done, 'set')}${t.volume ? `, ${fmtNum(t.volume)} ${session.unit} moved` : ''}${includeTime ? ` in ${fmtClock(elapsedMs(session, now))}` : ''}.`
+    const text = `${session.name} on Tally: ${count(worked.length, 'exercise')}, ${count(done, 'set')}${t.volume ? `, ${fmtNum(t.volume)} ${session.unit} moved` : ''}.`
     try {
       if (isNativeApp()) await nativeRequest('share.text', { text }, 300_000)
       else if (navigator.share) await navigator.share({ text })
@@ -105,26 +101,19 @@ export default function WorkoutSummary({ session, now, onKeepGoing, onClose, onS
   if (done === 0) {
     return (
       <div className="flex min-h-[80vh] flex-col items-center justify-center text-center">
-        <h2 className="font-display text-[30px]">Nothing logged yet</h2>
-        <p className="mt-1 text-[15px] text-muted">Log at least one set to save this workout.</p>
+        <h2 className="big text-[32px]">Nothing logged yet</h2>
         {remaining > 0 && (
           <button onClick={onKeepGoing} className="btn-primary mt-6 h-[52px] w-full max-w-xs">
             Back to workout
           </button>
         )}
         <button onClick={() => setConfirmDiscard(true)} className="btn-danger-ghost mt-2">
-          Discard workout
+          Discard
         </button>
         <DiscardConfirm open={confirmDiscard} onClose={() => setConfirmDiscard(false)} />
       </div>
     )
   }
-
-  const cells = [
-    t.volume > 0 ? { l: 'Volume', v: fmtNum(t.volume), u: session.unit } : { l: 'Reps', v: fmtNum(t.reps) },
-    // Working sets, as on the rest screen and the Saved sheet; warm-ups are shown apart.
-    { l: 'Sets logged', v: t.sets, u: t.warmupSets ? `+ ${count(t.warmupSets, 'warm-up')}` : null },
-  ]
 
   return (
     <div>
@@ -133,47 +122,27 @@ export default function WorkoutSummary({ session, now, onKeepGoing, onClose, onS
           <Icon name="x" size={16} strokeWidth={2.4} />
         </button>
       </div>
-      <div className="mt-1 flex flex-col items-center text-center">
-        <span className="icon-tile !h-14 !w-14 !rounded-2xl text-accent">
-          <Icon name="check" size={27} />
-        </span>
-        <h1 className="mt-4 font-display text-[32px] leading-tight">
-          {session.kind === 'manual' ? 'Your workout' : remaining > 0 ? 'Save session' : 'Session complete'}
-        </h1>
-      </div>
-
-      <div className="mt-7 grid grid-cols-2 gap-2.5">
-        {cells.map((c) => (
-          <div key={c.l} className="rounded-tuck bg-surface p-4">
-            <p className="text-[12px] text-muted">{c.l}</p>
-            <p className="mt-1.5 flex items-baseline gap-1">
-              <span className="num text-[28px]">{c.v}</span>
-              {c.u && <span className="text-[13px] text-muted">{c.u}</span>}
-            </p>
-          </div>
-        ))}
-      </div>
-
-      <h2 className="section-title mt-7">What you did</h2>
-      <div className="mt-2.5 rounded-tuck bg-surface px-4">
+      <h1 className="big dash-title">{session.kind === 'manual' ? 'Your workout' : 'Nice work.'}</h1>
+      <div className="mt-5 rounded-hero bg-surface px-5 py-1">
         {worked.map((e, i) => {
           const best = records.some((r) => r.exId === e.exId)
           return (
-            <div key={e.key} className={`flex items-center gap-3 py-3 ${i ? 'border-t border-line' : ''}`}>
-              <span className="dot h-6 w-6 bg-ink text-on-paper">
-                <Icon name="check" size={12} strokeWidth={3} />
-              </span>
-              <span className="min-w-0 flex-1 truncate text-[15px]">{e.name}</span>
-              {best && <span className="badge">Best</span>}
-              <span className="max-w-[55%] text-right text-[13px] tabular-nums text-muted">
-                {describeSets({ ...e, sets: e.sets.filter((s) => s.status === 'done') }, session.unit)}
+            <div
+              key={e.key}
+              className={`flex min-h-[56px] items-center gap-3 py-3 ${i ? 'border-t border-line' : ''}`}
+            >
+              <span className="min-w-0 flex-1 text-[17px] font-bold leading-tight">{e.name}</span>
+              <span className={`shrink-0 font-semibold ${best ? 'text-accent' : 'text-muted'}`}>
+                {best
+                  ? 'New best'
+                  : describeBest({ ...e, sets: e.sets.filter((s) => s.status === 'done') }, session.unit)}
               </span>
             </div>
           )
         })}
       </div>
 
-      <h2 className="section-title mt-7">How did it feel?</h2>
+      <h2 className="big mt-7 text-[24px]">How did it feel?</h2>
       <div className="mt-2.5 grid grid-cols-4 gap-2">
         {EFFORT.filter((o) => !o.hidden).map((o) => {
           const on = effort === o.value
@@ -210,22 +179,12 @@ export default function WorkoutSummary({ session, now, onKeepGoing, onClose, onS
         }}
         rows={2}
         aria-label="Workout notes"
-        placeholder="Add a note"
+        placeholder="Note"
         className="input mt-3 resize-none"
       />
-      <details className="mt-3 border-t border-line">
-        <summary className="min-h-12 cursor-pointer py-3 text-[14px] text-muted">Session time</summary>
-        <p className="text-[14px] text-ink2">
-          {fmtClock(elapsedMs(session, now))} active time. Paused time is excluded.
-        </p>
-        <label className="flex min-h-12 items-center gap-3 text-[14px]">
-          <input type="checkbox" checked={includeTime} onChange={(e) => setIncludeTime(e.target.checked)} />
-          Include time when sharing
-        </label>
-      </details>
       {session.kind === 'manual' && (
         <label className="mt-4 block text-[14px]">
-          Workout date
+          Date
           <input
             aria-label="Workout date"
             type="date"
@@ -242,25 +201,19 @@ export default function WorkoutSummary({ session, now, onKeepGoing, onClose, onS
       {session.kind !== 'manual' &&
         session.exercises.some((e) => e.sets.some((s) => s.status !== 'done')) && (
           <div className="mt-4 text-[14px]">
-            <div className="flex min-h-11 items-center justify-between">
-              <h2 className="font-semibold">Finished early</h2>
-              <WorkoutInfo title="Finishing early">
-                You can leave this blank. Your reason helps the next plan distinguish a time limit from
-                discomfort. Stopping for pain or soreness does not create catch-up work.
-              </WorkoutInfo>
-            </div>
+            <h2 className="big text-[24px]">Why did you stop?</h2>
             <span
               className="mt-2 flex flex-wrap gap-2"
               role="radiogroup"
               aria-label="Reason for finishing early"
             >
               {[
-                ['other', 'No reason needed'],
-                ['time', 'Time was short'],
-                ['unwell', 'Not feeling well'],
-                ['soreness', 'Soreness / too much today'],
-                ['pain', 'Pain or discomfort'],
-                ['dislike', 'Prefer different exercises'],
+                ['other', 'Just done'],
+                ['time', 'No time'],
+                ['unwell', 'Unwell'],
+                ['soreness', 'Too sore'],
+                ['pain', 'Pain'],
+                ['dislike', 'Didn’t like it'],
               ].map(([value, text]) => (
                 <button
                   key={value}
@@ -291,7 +244,7 @@ export default function WorkoutSummary({ session, now, onKeepGoing, onClose, onS
             }}
             className="h-5 w-5 accent-[rgb(var(--accent))]"
           />
-          <span className="text-[15px]">Save as one of my routines</span>
+          <span className="text-[15px]">Save as a routine</span>
         </label>
       )}
 
@@ -308,10 +261,10 @@ export default function WorkoutSummary({ session, now, onKeepGoing, onClose, onS
           disabled={!logDate || logDate > today}
           className="btn-primary min-h-[54px] flex-1 text-[16px]"
         >
-          Save workout
+          Save
         </button>
       </div>
-      <div className="mt-2 flex justify-center gap-2">
+      <div className="mt-2 flex justify-center gap-1 [&>*]:whitespace-nowrap [&>*]:px-3">
         {remaining > 0 && (
           <button onClick={onKeepGoing} className="btn-ghost">
             Keep going
@@ -335,7 +288,7 @@ function DiscardConfirm({ open, onClose }) {
     <ConfirmDialog
       open={open}
       title="Discard workout?"
-      message="Nothing from this session will be saved."
+      message="Nothing will be saved."
       confirmLabel="Discard"
       onConfirm={() => {
         dispatch({ type: 'SET_ACTIVE_WORKOUT', session: null })

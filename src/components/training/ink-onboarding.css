@@ -647,18 +647,6 @@
   line-height: 0.9;
   letter-spacing: -0.04em;
 }
-.ink-page-marks {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 14px;
-  margin-top: 36px;
-}
-.ink-page-marks > div {
-  display: flex;
-  align-items: center;
-  gap: 26px;
-}
 .ink-sheet {
   margin-top: 26px;
   padding: 20px 22px 16px;
@@ -666,28 +654,172 @@
   border-radius: 24px;
   background: rgb(var(--surface));
 }
-.ink-sheet p {
-  margin: 0;
-  background-image: repeating-linear-gradient(
-    to bottom,
-    transparent 0,
-    transparent 45px,
-    rgb(var(--line) / 0.7) 45px,
-    rgb(var(--line) / 0.7) 46px
-  );
+/* The end of a chapter: three answers, evenly down the page. */
+.ink-recap {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+.ink-recap-marks {
+  display: flex;
+  gap: 26px;
+  margin: 26px 0 22px;
+  padding: 0 6px;
+}
+.ink-recap-rows {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  margin: 20px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.ink-recap-rows li {
+  display: flex;
+  flex: 1 1 0;
+  max-height: 156px;
+  border-top: 1.5px solid rgb(var(--line));
+  animation: ink-rise 0.45s ease-out both;
+}
+.ink-recap-rows button {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  gap: 5px;
+  min-height: 72px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.ink-recap-rows small {
+  color: rgb(var(--muted));
+  font-size: 15px;
+  font-weight: 600;
+}
+.ink-recap-rows span {
   font-family: 'Fraunces Variable', Georgia, serif;
   font-size: 28px;
-  font-weight: 460;
-  line-height: 46px;
-  letter-spacing: -0.01em;
+  font-weight: 520;
+  line-height: 1.08;
+  letter-spacing: -0.02em;
 }
-.ink-word {
-  color: inherit;
-  text-decoration: underline;
-  text-decoration-color: rgb(var(--accent));
-  text-decoration-thickness: 3px;
-  text-underline-offset: 7px;
+
+/* Home equipment and its weights */
+.ink-kit {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 22px;
+}
+.ink-kit button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  height: min(112px, 14dvh);
+  padding: 0 4px;
+  border: 1.5px solid rgb(var(--line));
+  border-radius: 20px;
+  background: rgb(var(--surface));
+  color: rgb(var(--ink));
+  font: 700 15px 'Hanken Grotesk Variable', ui-sans-serif, system-ui, sans-serif;
   cursor: pointer;
+}
+.ink-kit button.is-on,
+.ink-sizes button.is-on {
+  border-color: rgb(var(--ink));
+  background: rgb(var(--ink));
+  color: rgb(var(--bg));
+}
+.ink-pills--sm {
+  gap: 6px 8px;
+  margin-top: 14px;
+}
+.ink-pills--sm .ink-pill {
+  min-height: 44px;
+  padding: 0 14px;
+  font-size: 15px;
+}
+.ink-hint--flush {
+  margin-left: 0;
+}
+.ink-sizes {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 20px;
+}
+.ink-sizes button {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 3px;
+  height: 56px;
+  padding: 0;
+  border: 1.5px solid rgb(var(--line));
+  border-radius: 16px;
+  background: rgb(var(--surface));
+  color: rgb(var(--ink));
+  font: 700 19px/53px 'Hanken Grotesk Variable', ui-sans-serif, system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.ink-sizes small {
+  font-size: 12px;
+  font-weight: 600;
+  opacity: 0.6;
+}
+.ink-sizes .is-wide {
+  grid-column: 1 / -1;
+  font-size: 16px;
+}
+.ink-size-row {
+  display: flex;
+  gap: 8px;
+  margin-top: 14px;
+}
+.ink-size-row .ink-pill {
+  flex: none;
+}
+.ink-size-add {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  border: 1.5px solid rgb(var(--line));
+  border-radius: 25px;
+  background: rgb(var(--surface));
+}
+.ink-size-add:focus-within {
+  border-color: rgb(var(--ink));
+}
+.ink-size-add input {
+  flex: 1;
+  min-width: 0;
+  padding: 0 0 0 18px;
+  border: 0;
+  outline: none;
+  background: none;
+  color: inherit;
+  font: 600 16px 'Hanken Grotesk Variable', ui-sans-serif, system-ui, sans-serif;
+}
+.ink-size-add button {
+  min-width: 60px;
+  padding: 0 16px;
+  border: 0;
+  background: none;
+  color: rgb(var(--accent-ink));
+  font: 700 16px 'Hanken Grotesk Variable', ui-sans-serif, system-ui, sans-serif;
+  cursor: pointer;
+}
+.ink-size-add button:disabled {
+  color: rgb(var(--muted));
 }
 
 /* Moments */
@@ -939,146 +1071,51 @@
   font-weight: 800;
   text-align: center;
 }
-.ink-sign-card {
-  margin-top: 22px;
-  padding: 24px 22px 18px;
-  border: 1.5px solid rgb(var(--line));
-  border-radius: 26px;
-  background: rgb(var(--surface));
+.ink-sign-words {
+  margin: 14px 0 0;
+  color: rgb(var(--ink-2));
+  font-size: 20px;
+  line-height: 1.4;
 }
-.ink-sign-card > p:not(.ink-kicker) {
-  margin: 10px 0 0;
-  font-family: 'Fraunces Variable', Georgia, serif;
-  font-size: 25px;
-  font-weight: 460;
-  line-height: 1.3;
-}
-@font-face {
-  font-family: 'Allura';
-  src: url('../../assets/fonts/Allura-Regular.ttf') format('truetype');
-  font-display: swap;
-}
-.ink-sign-line {
-  display: flex;
-  align-items: end;
-  justify-content: space-between;
-  gap: 12px;
-  min-height: 90px;
-  margin-top: 16px;
+.ink-sign {
+  position: relative;
+  margin-top: 18px;
   border-bottom: 2px solid rgb(var(--ink));
 }
-.ink-signature-box {
-  position: relative;
+.ink-sign canvas {
   display: block;
-  min-width: 0;
-  padding: 6px 0;
+  width: 100%;
+  height: min(190px, 24dvh);
+  color: rgb(var(--ink));
+  cursor: crosshair;
+  touch-action: none;
 }
-.ink-signature {
-  display: block;
-  padding-inline: .09em;
-  color: rgb(var(--accent-ink));
-  font: 400 clamp(34px, 11vw, 58px)/.94 'Allura', 'Snell Roundhand', 'Segoe Script', cursive;
-  overflow-wrap: anywhere;
-  clip-path: inset(-13% 100% -10% 0);
-  visibility: hidden;
-}
-.ink-signature-box.is-writing .ink-signature {
-  visibility: visible;
-  animation: ink-handwrite var(--sign-time) linear both;
-}
-.ink-signature-nib {
+.ink-sign > span {
   position: absolute;
-  inset-inline-start: 0;
-  bottom: .86em;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: rgb(var(--accent-ink));
-  opacity: 0;
+  left: 2px;
+  bottom: 10px;
+  color: rgb(var(--muted));
+  font-size: 20px;
   pointer-events: none;
 }
-.ink-signature-box.is-writing .ink-signature-nib {
-  animation: ink-nib var(--sign-time) linear both, ink-nib-bob .22s ease-in-out infinite alternate;
-}
-.ink-signature-box.is-sealed .ink-signature {
-  visibility: visible;
-  clip-path: none;
-}
-.ink-signature-box.is-sealed::after {
-  content: '';
+.ink-sign > button {
   position: absolute;
-  inset-inline: 5% 4%;
-  bottom: 6px;
-  height: 6px;
-  border-bottom: 1.5px solid rgb(var(--accent-ink) / .72);
-  border-radius: 50%;
-  transform-origin: left;
-  animation: ink-sign-flourish .3s .02s ease-out both;
-}
-.ink-signature-box:dir(rtl).is-writing .ink-signature { animation-name: ink-handwrite-rtl; }
-.ink-signature-box:dir(rtl).is-sealed::after { transform-origin: right; }
-@keyframes ink-handwrite {
-  0% { clip-path: inset(-13% 100% -10% 0); }
-  26% { clip-path: inset(-13% 72% -10% 0); }
-  64% { clip-path: inset(-13% 30% -10% 0); }
-  100% { clip-path: inset(-13% -9% -10% 0); }
-}
-@keyframes ink-handwrite-rtl {
-  0% { clip-path: inset(-13% 0 -10% 100%); }
-  26% { clip-path: inset(-13% 0 -10% 72%); }
-  64% { clip-path: inset(-13% 0 -10% 30%); }
-  100% { clip-path: inset(-13% 0 -10% -9%); }
-}
-@keyframes ink-nib {
-  0% { inset-inline-start: 0; opacity: 0; }
-  9% { opacity: 1; }
-  26% { inset-inline-start: 28%; }
-  64% { inset-inline-start: 70%; }
-  86% { opacity: 1; }
-  100% { inset-inline-start: 98%; opacity: 0; }
-}
-@keyframes ink-nib-bob { from { transform: translateY(-5px); } to { transform: translateY(2px); } }
-@keyframes ink-sign-flourish { from { transform: rotate(-3deg) scaleX(0); } to { transform: rotate(-3deg) scaleX(1); } }
-@media (prefers-reduced-motion: reduce) {
-  .ink-signature-box.is-writing .ink-signature,
-  .ink-signature-box.is-writing .ink-signature-nib,
-  .ink-signature-box.is-sealed::after { display: none; }
-  .ink-signature-box.is-writing .ink-signature { display: block; visibility: hidden; animation: none; }
-}
-.ink-sign-line small {
-  flex: none;
-  margin-bottom: 8px;
-  color: rgb(var(--muted));
-  font-size: 13px;
-  font-weight: 700;
-}
-.ink-hold {
-  position: relative;
-  height: 64px;
+  top: -8px;
+  right: -8px;
+  height: 44px;
+  padding: 0 10px;
   border: 0;
-  border-radius: 999px;
-  background: rgb(var(--surface-2));
-  color: rgb(var(--ink));
-  font: 700 17px 'Hanken Grotesk Variable', ui-sans-serif, system-ui, sans-serif;
+  background: none;
+  color: rgb(var(--muted));
+  font: 700 14px 'Hanken Grotesk Variable', ui-sans-serif, system-ui, sans-serif;
   cursor: pointer;
-  touch-action: none;
-  user-select: none;
-  -webkit-user-select: none;
-  -webkit-touch-callout: none;
 }
-.ink-hold.is-holding {
-  background: rgb(var(--lit));
-  color: rgb(var(--accent-ink));
-  box-shadow: inset 0 0 0 2px rgb(var(--accent));
-}
-.ink-hold.is-sealed {
-  background: rgb(var(--ink));
-  color: rgb(var(--bg));
-}
-.ink-hold > span {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
+.ink-sign-foot {
+  display: flex;
+  justify-content: space-between;
+  margin: 8px 0 0;
+  color: rgb(var(--muted));
+  font-size: 14px;
 }
 .ink-signed {
   display: grid;
@@ -1088,34 +1125,32 @@
 }
 
 /* Paywall */
-.ink-plan-card {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  margin-top: 6px;
-  padding: 18px 20px;
-  border-radius: 24px;
-  background: #1b1c1f;
-  color: #f4f1ea;
+/* Follows the film: the same ink ground, with every control on it. */
+.ink--night {
+  --bg: 27 28 31;
+  --surface: 36 37 42;
+  --surface-2: 42 43 48;
+  --line: 58 59 64;
+  --ink: 244 241 234;
+  --muted: 178 174 165;
+  --accent: 122 162 255;
+  --accent-ink: 169 193 255;
 }
-.ink-plan-card small {
-  color: #a9c1ff;
-  font-size: 12px;
-  font-weight: 800;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+.ink--night .ink-perks li > span,
+.ink--night .ink-badge {
+  color: #1b1c1f;
 }
-.ink-plan-card p {
-  margin: 6px 0 0;
-  font-family: 'Fraunces Variable', Georgia, serif;
-  font-size: 20px;
-  line-height: 1.25;
+.ink-today {
+  margin: 16px 0 10px;
+  font-size: 15px;
+  font-weight: 700;
+  text-align: center;
 }
 .ink-perks {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  margin: 14px 0 0;
+  gap: 12px;
+  margin: 22px 0 0;
   padding: 0;
   list-style: none;
 }
@@ -1161,55 +1196,6 @@
   font-size: 12px;
   font-weight: 800;
 }
-.ink-timeline {
-  position: relative;
-  margin-top: 36px;
-  padding-left: 64px;
-}
-.ink-timeline > i {
-  position: absolute;
-  top: 24px;
-  bottom: 40px;
-  left: 23px;
-  width: 6px;
-  border-radius: 3px;
-  background: linear-gradient(rgb(var(--ink)), rgb(var(--ink)) 60%, rgb(var(--line)) 60%);
-}
-.ink-stop {
-  position: relative;
-  min-height: 100px;
-  animation: ink-rise 0.4s ease-out both;
-}
-.ink-stop > span {
-  position: absolute;
-  top: 0;
-  left: -64px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 52px;
-  height: 52px;
-  border-radius: 26px;
-  background: rgb(var(--ink));
-  color: rgb(var(--bg));
-}
-.ink-stop.is-last > span {
-  background: rgb(var(--surface-2));
-  color: rgb(var(--ink));
-}
-.ink-stop small {
-  color: rgb(var(--muted));
-  font-size: 13px;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-.ink-stop p {
-  margin: 4px 0 0;
-  font-size: 18px;
-  font-weight: 700;
-  line-height: 1.3;
-}
 .ink-waiting {
   display: flex;
   align-items: center;
@@ -1231,6 +1217,10 @@
 }
 
 /* Reused fields inside the Ink frame */
+/* Tapping an area again clears it; the extra button would make this scroll. */
+.ink .body-picker > button {
+  display: none;
+}
 .ink .body-picker {
   margin-top: 10px;
 }
@@ -1293,25 +1283,31 @@
   .ink-sun button {
     height: 124px;
   }
-  .ink-timeline {
-    margin-top: 22px;
+  .ink-recap-marks {
+    margin: 12px 0 14px;
   }
-  .ink-stop {
-    min-height: 86px;
+  .ink-recap-rows {
+    margin-top: 14px;
   }
-  .ink-sheet p {
+  .ink-recap-rows span {
     font-size: 25px;
-    line-height: 42px;
-    background-image: repeating-linear-gradient(
-      to bottom,
-      transparent 0,
-      transparent 41px,
-      rgb(var(--line) / 0.7) 41px,
-      rgb(var(--line) / 0.7) 42px
-    );
   }
-  .ink-page-marks {
-    margin-top: 20px;
+  .ink-opt.ink-plan {
+    min-height: 64px;
+  }
+  .ink-kit {
+    margin-top: 14px;
+  }
+  .ink-kit button {
+    gap: 7px;
+    height: 76px;
+  }
+  .ink-sizes {
+    margin-top: 14px;
+  }
+  .ink-sizes button {
+    height: 48px;
+    line-height: 45px;
   }
   .ink-numeral {
     font-size: 140px;
@@ -1410,4 +1406,57 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+/* Age ranges sit two across; the exact age is a wheel. */
+.ink-opts--two {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.ink-wheel {
+  position: relative;
+  margin-top: 28px;
+}
+.ink-wheel::before {
+  content: '';
+  position: absolute;
+  inset: 120px 0 auto;
+  height: 60px;
+  border-radius: 20px;
+  background: rgb(var(--surface-2));
+}
+.ink-wheel > div {
+  position: relative;
+  height: 300px;
+  padding: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-snap-type: y mandatory;
+  scrollbar-width: none;
+  mask-image: linear-gradient(transparent, #000 35%, #000 65%, transparent);
+}
+.ink-wheel > div::-webkit-scrollbar {
+  display: none;
+}
+.ink-wheel > div::before,
+.ink-wheel > div::after {
+  content: '';
+  display: block;
+  height: 120px;
+}
+.ink-wheel button {
+  display: block;
+  width: 100%;
+  height: 60px;
+  border: 0;
+  background: none;
+  color: rgb(var(--muted));
+  font: 560 34px / 60px 'Fraunces Variable', Georgia, serif;
+  scroll-snap-align: center;
+  cursor: pointer;
+  transition: font-size 0.15s;
+}
+.ink-wheel button.is-on {
+  color: rgb(var(--ink));
+  font-size: 46px;
 }

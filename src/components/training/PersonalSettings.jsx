@@ -3,30 +3,29 @@ import ConfirmDialog from '../ConfirmDialog.jsx'
 import Modal from '../Modal.jsx'
 import Icon from '../Icon.jsx'
 import { useApp } from '../../store/AppContext.jsx'
-import { displayOf } from '../../lib/preferences.js'
 import { Toggle } from '../Ink.jsx'
 import { profileOf } from '../../lib/planner.js'
 import PlaceEditor from './PlaceEditor.jsx'
-import { MAX_PLACES, placeSummary, placesOf } from '../../lib/places.js'
+import { MAX_PLACES, placesOf } from '../../lib/places.js'
 import { Choice, Field } from './Fields.jsx'
 import { MUSCLES, findExercise } from '../../lib/exercises.js'
-import { count } from '../../lib/presentation.js'
 import { exerciseSignals, learnedSummary, resetEvent } from '../../lib/engine/learning.js'
-import { AGE_OPTIONS, ageProfile, checkAgeChoice } from '../../lib/ai-privacy.js'
+import { SETTINGS_AGE_OPTIONS, ageProfile, checkAgeChoice } from '../../lib/ai-privacy.js'
 
 const VARIETY = [
-  ['familiar', 'Mostly familiar', 'Keeps to exercises you know'],
-  ['balanced', 'Balanced', 'Now and then, one new option'],
-  ['more', 'More variety', 'Tries new options more often'],
+  ['familiar', 'Keep it the same'],
+  ['balanced', 'Change it a little'],
+  ['more', 'Change it a lot'],
 ]
 
-export default function PersonalSettings({ onClose, onEvents, onSetup }) {
+export default function PersonalSettings({ onClose, onEvents, onSetup, showPlaces = false }) {
   const { state, dispatch, toast, today } = useApp()
-  const [display, setDisplay] = useState(() => displayOf(state))
   const learned = [...exerciseSignals(state, { now: Date.now(), today }).values()]
     .map((signal) => ({ signal, lines: learnedSummary(signal) }))
     .filter((l) => l.lines.length)
-    .sort((a, b) => (findExercise(a.signal.exId)?.name || '').localeCompare(findExercise(b.signal.exId)?.name || ''))
+    .sort((a, b) =>
+      (findExercise(a.signal.exId)?.name || '').localeCompare(findExercise(b.signal.exId)?.name || ''),
+    )
   const [training, setTraining] = useState(() => profileOf(state))
   const [editingPlace, setEditingPlace] = useState(null)
   const places = placesOf(training)
@@ -36,8 +35,16 @@ export default function PersonalSettings({ onClose, onEvents, onSetup }) {
     setCheckingAge(true)
     try {
       const { ageGroup, limited } = await checkAgeChoice(selected)
+      // Apple's age range can still say under 13: that closes the app at once.
+      if (ageGroup === 'under-13') {
+        dispatch({
+          type: 'UPDATE_SETTINGS',
+          patch: { training: { ...state.settings.training, ageGroup, onboardingAgeConfirmed: true, ageBlocked: true } },
+        })
+        return
+      }
       setTraining((profile) => ageProfile(profile, ageGroup))
-      if (limited) toast('The age check couldn’t finish. You can keep training and try again.', 'info')
+      if (limited) toast('The age check didn’t finish. Try again later.', 'info')
     } finally {
       setCheckingAge(false)
     }
@@ -45,24 +52,22 @@ export default function PersonalSettings({ onClose, onEvents, onSetup }) {
   const save = (after = onClose) => {
     dispatch({
       type: 'UPDATE_SETTINGS',
-      patch: { display, training },
+      patch: { training },
     })
-    toast('Preferences saved')
+    toast('Saved')
     after()
   }
-  const dirty =
-    JSON.stringify(display) !== JSON.stringify(displayOf(state)) ||
-    JSON.stringify(training) !== JSON.stringify(profileOf(state))
+  const dirty = JSON.stringify(training) !== JSON.stringify(profileOf(state))
   const close = () => (dirty ? setDiscarding(true) : onClose())
   return (
     <>
       <Modal
         open
         onClose={close}
-        title="Training preferences"
+        title="Training"
         footer={
           <button className="btn-primary w-full" disabled={checkingAge} onClick={() => save()}>
-            Save changes
+            Save
           </button>
         }
       >
@@ -72,8 +77,7 @@ export default function PersonalSettings({ onClose, onEvents, onSetup }) {
               <Icon name="target" size={20} />
             </span>
             <span className="flex-1">
-              <span className="block text-[15px] font-semibold">Your setup</span>
-              <span className="mt-1 block text-[12px] text-muted">Goal, sport, usual time</span>
+              <span className="block text-[17px] font-bold">Your plan</span>
             </span>
             <Icon name="chevronRight" size={16} />
           </button>
@@ -82,17 +86,11 @@ export default function PersonalSettings({ onClose, onEvents, onSetup }) {
               <Icon name="sport" size={20} />
             </span>
             <span className="flex-1">
-              <span className="block text-[15px] font-semibold">Your events</span>
-              <span className="mt-1 block text-[12px] text-muted">Games, trips and busy days</span>
+              <span className="block text-[17px] font-bold">Events</span>
             </span>
             <Icon name="chevronRight" size={16} />
           </button>
-          <Panel
-            icon="home"
-            title="Places"
-            detail={`${places.length} places · usual: ${places.find((x) => x.id === training.location)?.name || 'Gym'}`}
-          >
-            <p className="text-[13px] leading-relaxed text-muted">Plans only use what each place has.</p>
+          <Panel icon="home" title="Places" open={showPlaces}>
             <div className="mt-3 divide-y divide-line rounded-2xl bg-surface2 px-3">
               {places.map((place) => (
                 <button
@@ -104,9 +102,6 @@ export default function PersonalSettings({ onClose, onEvents, onSetup }) {
                     <span className="flex items-center gap-2 text-[15px] font-semibold">
                       {place.name}
                       {place.id === training.location && <span className="badge">Usual</span>}
-                    </span>
-                    <span className="mt-0.5 block truncate text-[13px] text-muted">
-                      {placeSummary(place)}
                     </span>
                   </span>
                   <Icon name="chevronRight" size={16} className="shrink-0 text-faint" />
@@ -120,16 +115,8 @@ export default function PersonalSettings({ onClose, onEvents, onSetup }) {
               </button>
             )}
           </Panel>
-          <Panel
-            icon="settings"
-            title="Movement comfort"
-            detail={
-              training.avoidMuscles.length
-                ? `${count(training.avoidMuscles.length, 'area')} to avoid`
-                : 'Nothing flagged'
-            }
-          >
-            <Field label="Areas to avoid loading">
+          <Panel icon="settings" title="Injuries">
+            <Field label="Leave these alone">
               <div className="grid grid-cols-2 gap-2">
                 {MUSCLES.filter((m) => !['Cardio', 'Mobility'].includes(m)).map((m) => (
                   <Choice
@@ -148,41 +135,31 @@ export default function PersonalSettings({ onClose, onEvents, onSetup }) {
                 ))}
               </div>
             </Field>
-            <p className="mt-3 text-[12px] text-muted">These areas stay out of every plan.</p>
             <Option
-              label="Quiet training everywhere"
-              detail="No jumping anywhere. Or set it per place."
+              label="No jumping"
               checked={Boolean(training.quiet)}
               onChange={(quiet) => setTraining((p) => ({ ...p, quiet }))}
             />
           </Panel>
-          <Panel
-            icon="repeat"
-            title="Variety & what Tally has learned"
-            detail={`${VARIETY.find((v) => v[0] === (training.variety || 'balanced'))[1]}${learned.length ? ` · ${count(learned.length, 'exercise')} learned` : ''}`}
-          >
-            <Field label="How often to try new exercises">
+          <Panel icon="repeat" title="Variety">
+            <Field label="Your exercises">
               <div className="space-y-2">
-                {VARIETY.map(([value, label, hint]) => (
+                {VARIETY.map(([value, label]) => (
                   <div key={value}>
                     <Choice
                       value={value}
                       selected={(training.variety || 'balanced') === value}
                       onClick={() => setTraining((p) => ({ ...p, variety: value }))}
                     >
-                      <span className="block font-semibold">{label}</span>
-                      <span className="block text-[12px] font-normal text-muted">{hint}</span>
+                      {label}
                     </Choice>
                   </div>
                 ))}
               </div>
             </Field>
-            {learned.length > 0 ? (
+            {learned.length > 0 && (
               <>
-                <p className="mt-4 text-[13px] text-muted">
-                  From your answers and the swaps and skips you made. Reset any of it.
-                </p>
-                <div className="mt-2 divide-y divide-line rounded-2xl bg-surface2 px-3">
+                <div className="mt-4 divide-y divide-line rounded-2xl bg-surface2 px-3">
                   {learned.map(({ signal, lines }) => (
                     <div key={signal.exId} className="flex min-h-14 items-start gap-3 py-3">
                       <span className="min-w-0 flex-1">
@@ -194,7 +171,10 @@ export default function PersonalSettings({ onClose, onEvents, onSetup }) {
                       <button
                         className="text-link shrink-0"
                         onClick={() => {
-                          dispatch({ type: 'LEARNING_EVENT', event: resetEvent({ exId: signal.exId, at: Date.now() }) })
+                          dispatch({
+                            type: 'LEARNING_EVENT',
+                            event: resetEvent({ exId: signal.exId, at: Date.now() }),
+                          })
                           toast('Reset', 'info')
                         }}
                       >
@@ -207,63 +187,40 @@ export default function PersonalSettings({ onClose, onEvents, onSetup }) {
                   className="btn-ghost mt-2 w-full"
                   onClick={() => {
                     dispatch({ type: 'LEARNING_EVENT', event: resetEvent({ exId: '*', at: Date.now() }) })
-                    toast('Learned exercise preferences reset', 'info')
+                    toast('Reset', 'info')
                   }}
                 >
-                  Reset everything learned
+                  Reset all
                 </button>
               </>
-            ) : (
-              <p className="mt-4 text-[13px] text-muted">Nothing learned yet. Answers and swaps show up here.</p>
             )}
           </Panel>
-          <Panel icon="user" title="Age group" detail="Optional AI features require an adult age selection">
+          <Panel icon="user" title="Age">
             <fieldset disabled={checkingAge}>
-              <div className="grid grid-cols-3 gap-2">
-                {AGE_OPTIONS.map(([id, label]) => (
-                  <Choice key={id} value={id} selected={training.onboardingAgeConfirmed && training.ageGroup === id}
-                    onClick={() => pickAge(id)}>{label}</Choice>
+              <div className="grid grid-cols-2 gap-2">
+                {SETTINGS_AGE_OPTIONS.map(([id, label]) => (
+                  <Choice
+                    key={id}
+                    value={id}
+                    selected={training.onboardingAgeConfirmed && training.ageGroup === id}
+                    onClick={() => pickAge(id)}
+                  >
+                    {label}
+                  </Choice>
                 ))}
               </div>
-              {checkingAge && <p role="status" className="mt-2 text-[13px] text-muted">Checking age range…</p>}
+              {checkingAge && (
+                <p role="status" className="mt-2 text-[13px] text-muted">
+                  Checking age range…
+                </p>
+              )}
             </fieldset>
-          </Panel>
-          <Panel icon="monitor" title="Display" detail="Text, motion & metrics">
-            <Option
-              label="Hide body metrics"
-              detail="Hides score, bodyweight and photo prompts."
-              checked={display.metricLight}
-              onChange={(metricLight) => setDisplay({ ...display, metricLight })}
-            />
-            <Option
-              label="Larger text"
-              detail="Larger text and touch controls."
-              checked={display.largeText}
-              onChange={(largeText) => setDisplay({ ...display, largeText })}
-            />
-            <Option
-              label="Reduce motion"
-              detail="Also follows your device’s motion setting."
-              checked={display.reducedMotion}
-              onChange={(reducedMotion) => setDisplay({ ...display, reducedMotion })}
-            />
           </Panel>
           {(Object.keys(training.replacements || {}).length > 0 ||
             training.excludedExercises?.length > 0) && (
-            <Panel
-              icon="repeat"
-              title="Exercise choices"
-              detail={[
-                training.excludedExercises?.length &&
-                  count(training.excludedExercises.length, 'exercise') + ' not suggested',
-                Object.keys(training.replacements || {}).length &&
-                  count(Object.keys(training.replacements).length, 'swap') + ' remembered',
-              ]
-                .filter(Boolean)
-                .join(' · ')}
-            >
+            <Panel icon="repeat" title="Exercises I don’t want">
               {training.excludedExercises?.length > 0 && (
-                <Field label="Not suggested">
+                <Field label="Never">
                   <div className="divide-y divide-line rounded-2xl bg-surface2 px-3">
                     {training.excludedExercises.map((id) => (
                       <div key={id} className="flex min-h-12 items-center gap-3">
@@ -277,7 +234,7 @@ export default function PersonalSettings({ onClose, onEvents, onSetup }) {
                             }))
                           }
                         >
-                          Allow again
+                          Allow
                         </button>
                       </div>
                     ))}
@@ -286,12 +243,11 @@ export default function PersonalSettings({ onClose, onEvents, onSetup }) {
               )}
               {Object.keys(training.replacements || {}).length > 0 && (
                 <>
-                  <p className="mt-4 text-[13px] text-muted">Swaps you chose to keep for future plans.</p>
                   <button
                     className="btn-secondary mt-3 w-full"
                     onClick={() => setTraining({ ...training, replacements: {} })}
                   >
-                    Clear swaps
+                    Forget my swaps
                   </button>
                 </>
               )}
@@ -313,39 +269,33 @@ export default function PersonalSettings({ onClose, onEvents, onSetup }) {
       )}
       <ConfirmDialog
         open={discarding}
-        title="Discard preference changes?"
-        message="Your saved preferences will stay as they are."
-        confirmLabel="Discard changes"
+        title="Leave without saving?"
+        message="Your changes will be lost."
+        confirmLabel="Leave"
         onConfirm={onClose}
         onClose={() => setDiscarding(false)}
       />
     </>
   )
 }
-function Panel({ icon, title, detail, children }) {
+function Panel({ icon, title, open = false, children }) {
   return (
-    <details className="preference-panel">
+    <details className="preference-panel" open={open || undefined}>
       <summary className="list-row cursor-pointer list-none">
         <span className="icon-tile">
           <Icon name={icon} size={20} />
         </span>
-        <span className="min-w-0 flex-1">
-          <span className="block text-[15px] font-semibold">{title}</span>
-          <span className="mt-1 block text-[12px] text-muted">{detail}</span>
-        </span>
+        <span className="min-w-0 flex-1 text-[17px] font-bold">{title}</span>
         <Icon name="chevronDown" size={16} className="text-faint" />
       </summary>
       <div className="pb-5">{children}</div>
     </details>
   )
 }
-function Option({ label, detail, checked, onChange }) {
+function Option({ label, checked, onChange }) {
   return (
-    <div className="flex min-h-16 items-start gap-3 py-3">
-      <span className="min-w-0 flex-1 text-[14px] font-semibold">
-        {label}
-        <span className="mt-1 block text-[12px] font-normal leading-relaxed text-muted">{detail}</span>
-      </span>
+    <div className="mt-3 flex min-h-14 items-center gap-3">
+      <span className="min-w-0 flex-1 text-[17px] font-bold">{label}</span>
       <Toggle checked={checked} onChange={onChange} label={label} />
     </div>
   )

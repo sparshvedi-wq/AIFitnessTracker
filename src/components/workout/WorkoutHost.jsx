@@ -16,7 +16,7 @@ const IDLE_PAUSE_MS = 30 * 60_000
 // Credit a few minutes after the last tap: the set or rest was likely still going.
 const IDLE_GRACE_MS = 5 * 60_000
 
-export default function WorkoutHost({ open, setOpen, showMiniBar = true, onPreviewShort }) {
+export default function WorkoutHost({ open, setOpen, showMiniBar = true }) {
   const { state, dispatch } = useApp()
   const session = state.activeWorkout
   const prefs = state.settings.workout
@@ -55,7 +55,9 @@ export default function WorkoutHost({ open, setOpen, showMiniBar = true, onPrevi
         s.phase === 'ready'
           ? { title: 'Time to start', body: cur.ex.name }
           : { title: 'Time’s up', body: `${cur.ex.name} is done. Log it when you’re back.` }
-      cue = nativeRequest('timer.schedule', { seconds, ...text, sound: prefs.sound !== false }).catch(() => null)
+      cue = nativeRequest('timer.schedule', { seconds, ...text, sound: prefs.sound !== false }).catch(
+        () => null,
+      )
     }
     const check = () => {
       if (document.visibilityState === 'hidden') scheduleCue()
@@ -67,7 +69,7 @@ export default function WorkoutHost({ open, setOpen, showMiniBar = true, onPrevi
         type: 'SET_ACTIVE_WORKOUT',
         session: {
           ...pause(s, lastActivity + IDLE_GRACE_MS),
-          pauseReason: 'Paused after a long quiet spell. The time away isn’t counted.',
+          pauseReason: 'Paused while you were away',
         },
       })
     }
@@ -165,18 +167,7 @@ export default function WorkoutHost({ open, setOpen, showMiniBar = true, onPrevi
     if (!session && open) setOpen(false)
   }, [session, open, setOpen])
 
-  if (savedWorkout)
-    return (
-      <SessionSaved
-        workout={savedWorkout}
-        onClose={() => setSavedWorkout(null)}
-        onPreview={() => {
-          setSavedWorkout(null)
-          setOpen(false)
-          onPreviewShort()
-        }}
-      />
-    )
+  if (savedWorkout) return <SessionSaved workout={savedWorkout} onClose={() => setSavedWorkout(null)} />
   if (!session) return null
   if (open && session.kind === 'baseline')
     return <BaselinePlayer session={session} onMinimize={() => setOpen(false)} onSaved={setSavedWorkout} />

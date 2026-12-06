@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import Modal from '../Modal.jsx'
 import Icon from '../Icon.jsx'
-import { nextVisitInvitation } from '../../lib/flexible-training.js'
 import { nextTimeNotes } from '../../lib/next-time.js'
 import { profileOf } from '../../lib/planner.js'
 import { count } from '../../lib/presentation.js'
@@ -11,12 +10,12 @@ import { metaOf } from '../../lib/catalog/index.js'
 import { chooseQuestion } from '../../lib/engine/feedback.js'
 import { answerEvent, dismissEvent } from '../../lib/engine/learning.js'
 import { useApp } from '../../store/AppContext.jsx'
-import { firstSessionAchievement, warmupSetCount, workingSetCount } from '../../lib/milestones.js'
+import { firstSessionAchievement } from '../../lib/milestones.js'
 import { feel } from '../../lib/coach.js'
 import FirstWorkoutCelebration from './FirstWorkoutCelebration.jsx'
 import useFreshTapGuard from '../useFreshTapGuard.js'
 
-export default function SessionSaved({ workout, onClose, onPreview }) {
+export default function SessionSaved({ workout, onClose }) {
   const { state, dispatch, today } = useApp()
   const [achievement] = useState(() => firstSessionAchievement(state, workout, today))
   const [celebrating, setCelebrating] = useState(Boolean(achievement))
@@ -37,12 +36,6 @@ export default function SessionSaved({ workout, onClose, onPreview }) {
       patch: { milestones: { ...state.settings.milestones, firstSession: achievement.workoutId } },
     })
   }, [achievement, state.settings.milestones, dispatch])
-  const invitation = nextVisitInvitation(workout)
-  const firstCutForTime = workout.unfinished?.some((u) => u.reason === 'time') &&
-    !state.workouts.some((w) => w.id !== workout.id && !w.sample && w.unfinished?.some((u) => u.reason === 'time'))
-  // Same counting as the tally and the milestone: working sets, warm-ups apart.
-  const sets = workingSetCount(workout)
-  const warmups = warmupSetCount(workout)
   // Pain or soreness means no push for more next time.
   // Worked out once when the sheet opens, from the same model as the next plan.
   const [next] = useState(() =>
@@ -64,7 +57,8 @@ export default function SessionSaved({ workout, onClose, onPreview }) {
     return choice && metaOf(choice.exId)?.load !== 'assist' ? choice : null
   })
   const [loadChoiceDone, setLoadChoiceDone] = useState(false)
-  const useLoadChoice = loadChoice && (!question || question.question === 'again' || question.question === 'effort')
+  const useLoadChoice =
+    loadChoice && (!question || question.question === 'again' || question.question === 'effort')
   const [answer, setAnswer] = useState(null)
   const [detail, setDetail] = useState('')
   const [hidden, setHidden] = useState(false)
@@ -88,7 +82,15 @@ export default function SessionSaved({ workout, onClose, onPreview }) {
     // A dismissal is never an answer; it only spaces out future questions.
     if (useLoadChoice && !loadChoiceDone && !settled.current) {
       settled.current = true
-      dispatch({ type: 'LEARNING_EVENT', event: dismissEvent({ exId: loadChoice.exId, question: 'load', workoutId: workout.id, at: Date.now() }) })
+      dispatch({
+        type: 'LEARNING_EVENT',
+        event: dismissEvent({
+          exId: loadChoice.exId,
+          question: 'load',
+          workoutId: workout.id,
+          at: Date.now(),
+        }),
+      })
     } else if (!useLoadChoice && question && !settled.current) {
       settled.current = true
       dispatch({
@@ -131,30 +133,28 @@ export default function SessionSaved({ workout, onClose, onPreview }) {
       }
     >
       <div className="pb-3 pt-1">
-        <p className="flex items-center gap-2 text-[15px] text-ink2">
-          <Icon name="check" size={18} className="text-accent" />
-          {count(sets, 'set')}
-          {warmups > 0 && ` + ${count(warmups, 'warm-up')}`} in History
-          {workout.newBests > 0 && (
-            <span className="font-semibold text-accent">· {count(workout.newBests, 'new best')}</span>
-          )}
+        <p className="text-[17px] font-semibold text-ink2">
+          {workout.newBests > 0 ? count(workout.newBests, 'new best') : 'Nice work.'}
         </p>
-        {firstCutForTime && (
-          <p className="mt-4 rounded-tuck bg-surface2 p-4 text-[15px]">
-            Your completed sets count. Tally can bring unfinished moves back when they fit your time and recovery.
-          </p>
-        )}
         {useLoadChoice && !loadChoiceDone && (
-          <button className="btn-secondary mt-4 min-h-12 w-full" onClick={() => {
-            setLoadChoiceDone(true)
-            dispatch({ type: 'LEARNING_EVENT', event: { ...loadChoice, kind: 'load-limit', question: 'load', at: Date.now() } })
-          }}>Keep {loadChoice.name} at {Number(loadChoice.weight.toFixed(1))} {loadChoice.unit} next time</button>
+          <button
+            className="btn-secondary mt-4 min-h-12 w-full"
+            onClick={() => {
+              setLoadChoiceDone(true)
+              dispatch({
+                type: 'LEARNING_EVENT',
+                event: { ...loadChoice, kind: 'load-limit', question: 'load', at: Date.now() },
+              })
+            }}
+          >
+            Keep {loadChoice.name} at {Number(loadChoice.weight.toFixed(1))} {loadChoice.unit} next time
+          </button>
         )}
         {!useLoadChoice && question && !hidden && (
           <section className="mt-5 rounded-tuck bg-surface2 p-4" aria-labelledby="feedback-question">
             <div className="flex items-start justify-between gap-3">
               <h4 id="feedback-question" className="text-[15px] font-semibold leading-snug">
-                <span className="mb-1 block text-[12px] font-normal text-muted">{name} · optional</span>
+                <span className="mb-1 block text-[14px] text-muted">{name}</span>
                 {question.prompt}
               </h4>
               {!answer && (
@@ -187,7 +187,6 @@ export default function SessionSaved({ workout, onClose, onPreview }) {
               </div>
             ) : (
               <div className="mt-3" role="status">
-                <p className="text-[13px] text-muted">Thanks.</p>
                 {answer !== 'unsure' && (
                   <form
                     className="mt-3 flex gap-2"
@@ -199,8 +198,8 @@ export default function SessionSaved({ workout, onClose, onPreview }) {
                   >
                     <input
                       className="input"
-                      aria-label="Add a detail (optional)"
-                      placeholder="Add a detail (optional)"
+                      aria-label="Why?"
+                      placeholder="Why?"
                       maxLength={140}
                       value={detail}
                       onChange={(e) => setDetail(e.target.value)}
@@ -224,19 +223,11 @@ export default function SessionSaved({ workout, onClose, onPreview }) {
                     <span className="min-w-0 truncate">{n.name}</span>
                     <span className="num shrink-0 text-[17px]">{n.change}</span>
                   </span>
-                  <span className="mt-0.5 block text-[13px] text-muted">{n.why}</span>
                 </li>
               ))}
             </ul>
           </section>
         )}
-        <div className="mt-6 border-t border-line pt-5">
-          <p className="text-[15px] leading-relaxed text-ink2">{invitation.text}</p>
-          <button className="btn-secondary mt-4 min-h-12 w-full" onClick={onPreview}>
-            <Icon name="clock" size={17} />
-            {invitation.action}
-          </button>
-        </div>
       </div>
     </Modal>
   )

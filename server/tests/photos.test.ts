@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises'
 import sharp from 'sharp'
 import { buildApp } from '../src/app.js'
 import { preparePhotos } from '../src/photo/images.js'
-import { type ModelAssessment } from '../src/photo/schema.js'
+import { modelAssessment, priorityAreas, reviewAssessment, type ModelAssessment } from '../src/photo/schema.js'
 const quality = { usable: true, feedback: 'Usable view' }
 const result: ModelAssessment = {
   views: { front: quality, side: quality, back: quality },
@@ -12,6 +12,10 @@ const result: ModelAssessment = {
   observations: [],
   suggestedFocus: [],
   limitations: ['Images do not measure strength.'],
+  areaPriorities: {
+    shoulders: 'most', chest: 'steady', upperBack: 'most', biceps: 'more', triceps: 'steady', core: 'more',
+    lowerBack: 'steady', glutes: 'steady', quads: 'more', hamstrings: 'steady', calves: 'steady',
+  },
 }
 const photo = async (color: string, angle: 'front' | 'side' | 'back') => ({
   angle,
@@ -132,6 +136,7 @@ test('flagged views withhold observations and provider errors do not expose secr
   })
   assert.equal(review.json().status, 'retake_required')
   assert.deepEqual(review.json().suggestedFocus, [])
+  assert.equal(review.json().areaPriorities, null)
   const failed = await app.inject({
     method: 'POST',
     url: '/api/photo-quality',
@@ -158,4 +163,14 @@ test('synthetic adult fixtures use the actual validation pipeline only when expl
   const denied=await disabled.inject({method:'POST',url:'/api/photo-assessments',payload:{...common,goal:'General fitness',photos}})
   assert.equal(denied.statusCode,400)
   await disabled.close()
+})
+
+test('a usable review rates every area, and a missing or unknown rating is rejected', () => {
+  const ready = reviewAssessment(result)
+  assert.equal(ready.status, 'ready')
+  assert.deepEqual(Object.keys(ready.areaPriorities || {}).sort(), [...priorityAreas].sort())
+  const { calves: _dropped, ...missing } = result.areaPriorities
+  assert.throws(() => modelAssessment.parse({ ...result, areaPriorities: missing }))
+  assert.throws(() => modelAssessment.parse({ ...result, areaPriorities: { ...result.areaPriorities, calves: 'weak' } }))
+  assert.throws(() => modelAssessment.parse({ ...result, areaPriorities: { ...result.areaPriorities, neck: 'most' } }))
 })

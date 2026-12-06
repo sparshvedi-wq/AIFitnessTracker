@@ -1,9 +1,10 @@
-// Equipment for one place (see lib/places.js): what's there, which dumbbell
-// sizes, and whether training there should be quiet.
+// Equipment for one place (see lib/places.js): what's there, how heavy it
+// goes, and whether training there should be quiet.
+import './onboarding.css'
 import { useEffect, useId, useState } from 'react'
 import { HOME_EQUIPMENT } from '../../lib/planner.js'
 import { GYM_EXTRAS, MORE_EQUIPMENT } from '../../lib/catalog/vocabulary.js'
-import { parseLoads } from '../../lib/preferences.js'
+import { BARBELL_MAX, DUMBBELL_SIZES, KETTLEBELL_SIZES, parseLoads } from '../../lib/preferences.js'
 import { Choice, Field } from './Fields.jsx'
 import { Toggle } from '../Ink.jsx'
 import { EQUIPMENT_ICON } from './SetupVisuals.jsx'
@@ -19,36 +20,21 @@ export default function EnvironmentFields({
   section = 'all',
   variant = 'list',
 }) {
-  const [error, setError] = useState('')
-  const [text, setText] = useState('')
+  const [pendingDumbbells, setPendingDumbbells] = useState(false)
+  const [pendingKettlebells, setPendingKettlebells] = useState(false)
   const [quietHelp, setQuietHelp] = useState(false)
-  const errorId = useId()
   const equipped = place.type === 'equipment'
-  const showLoads = place.type === 'gym' || place.equipment.includes('Dumbbells')
+  const showDumbbells = place.type === 'gym' || place.equipment.includes('Dumbbells')
+  const showKettlebells = equipped && place.equipment.includes('Kettlebell')
+  const showBarbell = equipped && place.equipment.includes('Barbell & rack')
+  // A typed size that hasn't been added yet holds up saving.
+  const pending = (showDumbbells && pendingDumbbells) || (showKettlebells && pendingKettlebells)
   useEffect(() => {
-    onValidityChange?.(section === 'equipment' || !showLoads || (!error && !text.trim()))
-  }, [error, text, showLoads, onValidityChange, section])
-  const presets = unit === 'kg' ? [2.5, 5, 7.5, 10, 12.5, 15] : [5, 10, 15, 20, 25, 30]
-  const sizes = [...new Set([...presets, ...place.dumbbells])].sort((a, b) => a - b)
-  const toggleSize = (size) =>
-    onChange({
-      dumbbells: place.dumbbells.includes(size)
-        ? place.dumbbells.filter((v) => v !== size)
-        : [...place.dumbbells, size].sort((a, b) => a - b),
-    })
-  const addSizes = () => {
-    if (!text.trim()) return
-    try {
-      onChange({ dumbbells: [...new Set([...place.dumbbells, ...parseLoads(text)])].sort((a, b) => a - b) })
-      setText('')
-      setError('')
-    } catch (err) {
-      setError(err.message)
-    }
-  }
+    onValidityChange?.(section === 'equipment' || !pending)
+  }, [pending, onValidityChange, section])
   return (
     <>
-      {equipped && section !== 'loads' && (
+      {equipped && ['all', 'equipment'].includes(section) && (
         <Field
           hideLabel={compact}
           label={
@@ -124,7 +110,7 @@ export default function EnvironmentFields({
           />
         </Field>
       )}
-      {place.type === 'gym' && section !== 'loads' && (
+      {place.type === 'gym' && ['all', 'equipment'].includes(section) && (
         <ExtraEquipment
           label="Also at this gym"
           hint="A full gym is assumed. Add anything more specialised."
@@ -133,71 +119,58 @@ export default function EnvironmentFields({
           onChange={(equipment) => onChange({ equipment })}
         />
       )}
-      {showLoads && section !== 'equipment' && (
-        <Field
-          hideLabel={compact && section === 'loads'}
-          label={compact && section === 'loads' ? 'Available sizes' : 'Which dumbbells can you use?'}
-          hint={
-            compact && section === 'loads'
-              ? null
-              : place.dumbbells.length
-                ? `${place.dumbbells.length} sizes saved · weight per hand`
-                : 'Optional. Leave empty if you’re not sure.'
-          }
-        >
-          <div
-            className="mb-3 grid grid-cols-3 gap-2"
-            role="group"
-            aria-label={`Available dumbbells in ${unit}, per hand`}
-          >
-            {sizes.map((size) => (
-              <Choice key={size} value={size} selected={place.dumbbells.includes(size)} onClick={toggleSize}>
-                <span className="font-semibold">{Math.round(size * 10) / 10}</span>
-                <span className="ml-1 text-[12px]">{unit}</span>
-              </Choice>
-            ))}
+      {showDumbbells && ['all', 'loads'].includes(section) && (
+        <SizeField
+          kit="dumbbells"
+          label="Which dumbbells can you use?"
+          each=" · weight per hand"
+          presets={DUMBBELL_SIZES[unit]}
+          sizes={place.dumbbells}
+          bare={compact && section === 'loads'}
+          placeName={place.name}
+          unit={unit}
+          onChange={(dumbbells) => onChange({ dumbbells })}
+          onPending={setPendingDumbbells}
+        />
+      )}
+      {showKettlebells && ['all', 'kettlebells'].includes(section) && (
+        <SizeField
+          kit="kettlebells"
+          label="Which kettlebells can you use?"
+          presets={KETTLEBELL_SIZES[unit]}
+          sizes={place.kettlebells}
+          bare={compact && section === 'kettlebells'}
+          placeName={place.name}
+          unit={unit}
+          onChange={(kettlebells) => onChange({ kettlebells })}
+          onPending={setPendingKettlebells}
+        />
+      )}
+      {showBarbell && ['all', 'barbell'].includes(section) && (
+        <Field label="Heaviest your barbell can go" hint="The bar plus every plate you own.">
+          <div className="grid grid-cols-3 gap-2" role="group" aria-label={`Heaviest barbell in ${unit}`}>
+            {[...new Set([...BARBELL_MAX[unit], ...(place.barbellMax ? [Math.round(place.barbellMax * 10) / 10] : [])])]
+              .sort((a, b) => a - b)
+              .map((size) => (
+                <Choice
+                  key={size}
+                  value={size}
+                  selected={Boolean(place.barbellMax) && Math.abs(place.barbellMax - size) < 0.06}
+                  onClick={() => onChange({ barbellMax: size })}
+                >
+                  <span className="font-semibold">{size}</span>
+                  <span className="ml-1 text-[12px]">{unit}</span>
+                </Choice>
+              ))}
           </div>
-          <div className="flex gap-2">
-            <input
-              aria-label={`Dumbbell sizes at ${place.name} in ${unit}`}
-              className="input"
-              inputMode="decimal"
-              value={text}
-              placeholder={`Other size in ${unit}`}
-              onChange={(e) => {
-                setText(e.target.value)
-                setError('')
-              }}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  e.preventDefault()
-                  addSizes()
-                }
-              }}
-              aria-describedby={error || text.trim() ? errorId : undefined}
-              aria-invalid={Boolean(error)}
-            />
-            <button
-              type="button"
-              className="btn-secondary shrink-0 !px-4"
-              disabled={!text.trim()}
-              onClick={addSizes}
-            >
-              Add
-            </button>
+          <div className="mt-2">
+            <Choice value="any" selected={!place.barbellMax} onClick={() => onChange({ barbellMax: null })}>
+              More than I’ll need
+            </Choice>
           </div>
-          {(error || text.trim()) && (
-            <p
-              id={errorId}
-              role={error ? 'alert' : 'status'}
-              className={`mt-2 text-[13px] ${error ? 'text-danger' : 'text-muted'}`}
-            >
-              {error || 'Tap Add to save this size. You can also paste a list.'}
-            </p>
-          )}
         </Field>
       )}
-      {place.type !== 'gym' && section !== 'loads' && (
+      {place.type !== 'gym' && ['all', 'equipment'].includes(section) && (
         <div className="mt-5 flex min-h-12 items-center justify-between gap-4">
           <button
             type="button"
@@ -225,6 +198,79 @@ export default function EnvironmentFields({
         <p className="py-3 text-[16px] text-ink2">No jumping or noisy movements.</p>
       </Modal>
     </>
+  )
+}
+
+// The sizes of one kind of weight: common ones to tap, or typed.
+function SizeField({ kit, label, each = '', presets, sizes: owned, bare, placeName, unit, onChange, onPending }) {
+  const [text, setText] = useState('')
+  const [error, setError] = useState('')
+  const errorId = useId()
+  const pending = Boolean(error || text.trim())
+  useEffect(() => {
+    onPending(pending)
+    return () => onPending(false)
+  }, [pending, onPending])
+  const sizes = [...new Set([...presets, ...owned])].sort((a, b) => a - b)
+  const addSizes = () => {
+    if (!text.trim()) return
+    try {
+      onChange([...new Set([...owned, ...parseLoads(text)])].sort((a, b) => a - b))
+      setText('')
+      setError('')
+    } catch (err) {
+      setError(err.message)
+    }
+  }
+  return (
+    <Field
+      hideLabel={bare}
+      label={bare ? 'Available sizes' : label}
+      hint={bare ? null : owned.length ? `${owned.length} sizes saved${each}` : 'Optional. Leave empty if you’re not sure.'}
+    >
+      <div className="mb-3 grid grid-cols-3 gap-2" role="group" aria-label={`Available ${kit} in ${unit}`}>
+        {sizes.map((size) => (
+          <Choice
+            key={size}
+            value={size}
+            selected={owned.includes(size)}
+            onClick={() => onChange(owned.includes(size) ? owned.filter((v) => v !== size) : [...owned, size].sort((a, b) => a - b))}
+          >
+            <span className="font-semibold">{Math.round(size * 10) / 10}</span>
+            <span className="ml-1 text-[12px]">{unit}</span>
+          </Choice>
+        ))}
+      </div>
+      <div className="flex gap-2">
+        <input
+          aria-label={`Other ${kit} at ${placeName} in ${unit}`}
+          className="input"
+          inputMode="decimal"
+          value={text}
+          placeholder={`Other size in ${unit}`}
+          onChange={(e) => {
+            setText(e.target.value)
+            setError('')
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault()
+              addSizes()
+            }
+          }}
+          aria-describedby={pending ? errorId : undefined}
+          aria-invalid={Boolean(error)}
+        />
+        <button type="button" className="btn-secondary shrink-0 !px-4" disabled={!text.trim()} onClick={addSizes}>
+          Add
+        </button>
+      </div>
+      {pending && (
+        <p id={errorId} role={error ? 'alert' : 'status'} className={`mt-2 text-[13px] ${error ? 'text-danger' : 'text-muted'}`}>
+          {error || 'Tap Add to save this size. You can also paste a list.'}
+        </p>
+      )}
+    </Field>
   )
 }
 

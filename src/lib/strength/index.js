@@ -22,7 +22,7 @@ import { realHistory } from '../engine/ledger.js'
 import { BASELINE, CEILING_MAX_REPS, EXTRA_REPS_BEFORE_JUMP, JUMP, STEADY_SESSIONS_BEFORE_STEP, STRENGTH_VERSION, TEST } from './config.js'
 import { GRAPH, areaBalance, buildGraph, extendGraph, graphAt, graphRecords, liveRecord, muscleStrengths, predictExercise } from './graph.js'
 import { REF_BODYWEIGHT_KG, effectiveLoad, exerciseProfile, loggedFor, relatedExercises } from './library.js'
-import { loadGrid } from './loads.js'
+import { loadGrid, loadLimits } from './loads.js'
 import { fractionAt, isNum, repsAtFraction } from './math.js'
 import { beliefAt, exerciseBelief, strengthMode } from './model.js'
 import { mappedGrid, prescribeAtLoad, prescribeLoad, prescribeReps, repRange, targetRir } from './prescribe.js'
@@ -140,6 +140,12 @@ export function trainsAny(exId, muscles, def = null) {
  * lightest one). Used where a simple rule scales a load, so the result is
  * always something you can set up: plates, a stack step or a listed dumbbell.
  */
+// Turns "everything at this place" into what this one exercise can use.
+function withLimits(args, meta) {
+  const { sizes, max } = loadLimits(args.sizes, meta)
+  return { ...args, sizes, maxLoad: args.maxLoad ?? max }
+}
+
 export function snapLoad({ exId, weight, unit = 'lb', sizes = [], used = [] }) {
   if (!isNum(weight) || weight <= 0) return weight ?? null
   const meta = metaOf(exId)
@@ -147,7 +153,7 @@ export function snapLoad({ exId, weight, unit = 'lb', sizes = [], used = [] }) {
     const step = unit === 'kg' ? 2.5 : 5
     return Math.max(0, Math.round(weight / step) * step)
   }
-  const grid = loadGrid({ load: meta?.load, unit, sizes: ['hand', 'one'].includes(meta?.load) ? sizes : [], used })
+  const grid = loadGrid({ load: meta?.load, unit, ...loadLimits(sizes, meta), used })
   return grid.atMost(weight)
 }
 
@@ -211,7 +217,7 @@ function singleTarget(args, def, meta, mode, cache) {
   }
   const p =
     mode === 'load'
-      ? prescribeLoad(est, { ...common, grid: loadGrid({ load: meta?.load, unit: args.unit, sizes: args.sizes || [], used: belief.used }) })
+      ? prescribeLoad(est, { ...common, grid: loadGrid({ load: meta?.load, unit: args.unit, sizes: args.sizes || [], max: args.maxLoad, used: belief.used }) })
       : prescribeReps(est, common)
   return {
     ...base,
@@ -377,7 +383,7 @@ function graphTarget(args, def, profile) {
     ? fixedGrid(args.fixedWeight)
     : mode === 'assist'
       ? assistGrid(args.unit, profile.bw * bw)
-      : loadGrid({ load: meta?.load, unit: args.unit, sizes: args.sizes || [], used: [...(info?.used || []), ...(isNum(args.current) && args.current > 0 ? [args.current] : [])] })
+      : loadGrid({ load: meta?.load, unit: args.unit, sizes: args.sizes || [], max: args.maxLoad, used: [...(info?.used || []), ...(isNum(args.current) && args.current > 0 ? [args.current] : [])] })
   const toEff = (w) => effectiveLoad(profile, w, bw)
   const toLogged = (e) => loggedFor(profile, e, bw)
   const grid = mappedGrid(loggedGrid, toEff, toLogged, mode === 'assist')
@@ -511,7 +517,7 @@ function graphTarget(args, def, profile) {
  * @param {object} args
  *   exId, def?, meta?, workouts, learning, metrics, unit, today, now,
  *   goal, experience, easy, highEffort, returning, place,
- *   sizes (listed dumbbells here), sets (planned), fixedReps (a routine's reps),
+ *   sizes (what can be loaded here: see loads.js loadLimits), sets (planned), fixedReps (a routine's reps),
  *   noIncrease (hold: discomfort or "felt hard"), live (the workout in
  *   progress), cache (Map, optional), customExercises
  * @returns null when the model does not apply, otherwise
@@ -522,6 +528,7 @@ export function strengthTarget(args) {
     const cache = args.cache || new Map()
     const def = args.def || findExercise(args.exId, args.customExercises)
     const meta = args.meta || metaOf(args.exId)
+    args = withLimits(args, meta)
     const profile = meta ? exerciseProfile(args.exId, def) : null
     if (profile?.tie && TIED.includes(profile.mode)) {
       let fromGraph = graphTarget(args, def, profile)
@@ -667,6 +674,7 @@ export function startingWeights(args, session = null) {
   try {
     const def = args.def || findExercise(args.exId, args.customExercises)
     const meta = metaOf(args.exId)
+    args = withLimits(args, meta)
     const profile = meta ? exerciseProfile(args.exId, def) : null
     if (!profile?.tie || !['load', 'assist'].includes(profile.mode)) return null
     const G = session ? liveStrengthGraph(args, session) : graphNow(args)
@@ -690,7 +698,7 @@ export function startingWeights(args, session = null) {
     const loggedGrid =
       profile.mode === 'assist'
         ? assistGrid(args.unit, profile.bw * bw)
-        : loadGrid({ load: meta?.load, unit: args.unit, sizes: args.sizes || [], used: info?.used || [] })
+        : loadGrid({ load: meta?.load, unit: args.unit, sizes: args.sizes || [], max: args.maxLoad, used: info?.used || [] })
     const toEff = (w) => effectiveLoad(profile, w, bw)
     const toLogged = (e) => loggedFor(profile, e, bw)
     const grid = mappedGrid(loggedGrid, toEff, toLogged, profile.mode === 'assist')

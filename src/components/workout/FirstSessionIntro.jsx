@@ -15,17 +15,12 @@ export default function FirstSessionIntro({ weighted, onStart, onMinimize }) {
         <span className="floor-glow first-intro-floor" />
         <img src={weighted ? ONBOARDING_ART.strength : ONBOARDING_ART.movement} alt="" />
       </div>
-      <p className="first-intro-eyebrow">First session</p>
       <h2 id="first-intro-title" className="first-intro-title">
-        {weighted ? 'Find your starting weights.' : 'Find your level.'}
+        {weighted ? 'Start light.' : 'Start easy.'}
       </h2>
-      <p className="first-intro-copy">
-        {weighted ? 'Pick loads you can move with control.' : 'Move with control.'} Tally builds from what you
-        log.
-      </p>
+      <p className="first-intro-copy">You’ll build from here.</p>
       <button className="btn-primary first-intro-start min-h-12 w-full" onClick={onStart}>
         Let’s go
-        <Icon name="arrowRight" size={16} />
       </button>
     </section>
   )

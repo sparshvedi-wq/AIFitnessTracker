@@ -1,0 +1,107 @@
+/* The 13–17 photo moment: one empty frame, then the photo they took.
+   Theme tokens, serif title, hairline caption, like the rest of Ink. */
+
+.tp-screen {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+.tp-frame {
+  display: grid;
+  flex: none;
+  place-items: center;
+  height: min(300px, 34dvh);
+  margin-top: 10px;
+  padding: 16px;
+  border-radius: 28px;
+  background: rgb(var(--surface-2));
+}
+.tp-frame span {
+  display: grid;
+  place-items: center;
+  width: min(190px, 46%);
+  height: 100%;
+  border: 2px dashed rgb(var(--outline));
+  border-radius: 18px;
+  color: rgb(var(--muted));
+}
+.tp-sub {
+  margin: 12px 0 0;
+  color: rgb(var(--ink-2));
+  font-size: 19px;
+  font-weight: 500;
+  line-height: 1.35;
+  text-wrap: balance;
+}
+.tp-error {
+  margin: 12px 0 0;
+  color: rgb(var(--danger));
+  font-size: 15px;
+  font-weight: 600;
+}
+.tp-foot {
+  margin-top: auto;
+  padding-top: 18px;
+}
+
+/* The photo and its tag */
+.tp-card {
+  margin: 0;
+}
+.tp-card img,
+.tp-card-empty {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  border-radius: 24px;
+  background: rgb(var(--surface-2));
+  object-fit: cover;
+}
+.tp-card figcaption {
+  padding: 12px 2px 0;
+  color: rgb(var(--muted));
+  font-size: 15px;
+  font-weight: 600;
+}
+.tp-card figcaption b {
+  color: rgb(var(--ink));
+  font-weight: 800;
+}
+.tp-saved {
+  flex: 0 1 auto;
+  min-height: 0;
+  margin-top: 22px;
+}
+.tp-saved img,
+.tp-saved .tp-card-empty {
+  max-height: calc(100dvh - 330px);
+}
+
+/* Progress → Workouts: the same photo, small, beside its tag */
+.tp-progress {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 14px;
+}
+.tp-progress img {
+  width: 92px;
+  flex: none;
+  border-radius: 18px;
+}
+.tp-progress figcaption {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 0;
+}
+.tp-progress figcaption b {
+  font-family: 'Fraunces Variable', Georgia, serif;
+  font-size: 22px;
+  font-weight: 560;
+  letter-spacing: -0.02em;
+}
+.tp-progress figcaption span {
+  display: none;
+}

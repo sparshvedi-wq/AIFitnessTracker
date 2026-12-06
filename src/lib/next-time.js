@@ -5,7 +5,7 @@
 // strength model (timed holds, bands, custom moves) keep the simple
 // progression rules the planner also uses for them (engine/progression.js).
 import { findExercise } from './exercises.js'
-import { availableLoads, DUMBBELL_MOVES } from './preferences.js'
+import { availableLoads, loadsAt } from './preferences.js'
 import { fmtNum } from './workout.js'
 import { metaOf } from './catalog/index.js'
 import { planTarget } from './engine/progression.js'
@@ -62,7 +62,7 @@ export function nextTimeNotes(workout, profile, unit, customExercises = [], cont
     if (!def || !done.length) continue
     const meta = metaOf(def.id) || { load: def.weighted ? 'hand' : 'bw', role: 'accessory' }
     const place = placeFor(metaOf(def.id), profile, done.at(-1)?.location ?? e.location ?? record.location)
-    const sizes = DUMBBELL_MOVES.includes(def.id) ? availableLoads(profile, place) : []
+    const sizes = availableLoads(profile, place, def.id)
     const signal = signals.get(def.id)
     const target = strengthTarget({
       exId: def.id,
@@ -77,7 +77,7 @@ export function nextTimeNotes(workout, profile, unit, customExercises = [], cont
       goal: profile.goal,
       experience: profile.experience,
       place,
-      sizes,
+      sizes: loadsAt(profile, place),
       // The planner sizes loads for its usual set count (engine/recommend.js setCap).
       sets: profile.experience === 'Starting out' || !profile.experience ? 2 : 3,
       // A saved routine keeps its own reps; daily plans use the goal's range.
@@ -135,7 +135,7 @@ function fromModel(def, meta, done, target, unit, sizes) {
   else if (harder) why = assist ? 'A little less help: you’re getting stronger.' : 'You’re ready for the next weight.'
   else if (lighter) why = assist ? 'A little more help, from how those sets went.' : 'A little lighter, from how those sets went.'
   else if (flags.includes('outgrown'))
-    why = sizes.length ? 'You’ve outgrown the dumbbells listed here.' : 'You’ve outgrown this weight. Add weight if you can.'
+    why = sizes.length ? 'You’ve outgrown the weights listed here.' : 'You’ve outgrown this weight. Add weight if you can.'
   else if (flags.includes('at-ceiling')) why = 'Same weight, more reps: these are the heaviest weights here.'
   else if (flags.includes('more-reps-before-jump') || target.reps > lastReps)
     why = sizes.length && flags.includes('more-reps-before-jump')

@@ -2,57 +2,48 @@
 // most answers, and a page closing each chapter that says the answers back.
 // Nothing here shows numbers or how the planner works; the screens show what
 // training will feel like. TrainingProfile owns the answers and the step.
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import './ink-onboarding.css'
 import { ONBOARDING_ART } from '../../lib/onboarding-art.js'
-import { REASON_OPTIONS, REASON_BARRIERS, PAYWALL_STEPS, TRIAL_INTRO_STEPS } from '../../lib/onboarding.js'
+import { PHOTO_AI_STEPS, REASON_OPTIONS, REASON_BARRIERS } from '../../lib/onboarding.js'
 import { EXPERIENCE_OPTIONS, TIME_OPTIONS, VARIETY_OPTIONS } from '../../lib/onboarding-questions.js'
-import { FIRST_SESSION_OPTIONS, OFFER_PRICES, TRIAL_DAYS, offerPricing } from '../../lib/onboarding-demo.js'
-import { AGE_OPTIONS } from '../../lib/ai-privacy.js'
+import { FIRST_SESSION_OPTIONS } from '../../lib/onboarding-demo.js'
 import { physiqueOptions, physiqueChoice } from '../../lib/physique-preferences.js'
-import { placesOf, resolvePlace, updatePlace } from '../../lib/places.js'
+import { placesOf, resolvePlace } from '../../lib/places.js'
 import { SPORTS } from '../../lib/sports.js'
 import { BASELINE_MINUTES, preferShortFirstSession } from '../../lib/baseline.js'
 import {
   INK_DARK_STEPS,
   INK_CHAPTER_LABELS,
+  INK_PAGES,
   areasPhrase,
   inkProgress,
-  numberWord,
-  pageOneParts,
-  pageThreeParts,
-  pageTwoParts,
-  planSummary,
+  pageRows,
   sportLabel,
+  sportPhrase,
   weekDays,
   weekLine,
   writingLines,
 } from '../../lib/onboarding-ink.js'
 import { HEALTH_NOTICE, InfoButton } from '../AppInformation.jsx'
 import BodyAreaPicker from './BodyAreaPicker.jsx'
-import EnvironmentFields from './EnvironmentFields.jsx'
+import { InkBarbell, InkEquipment, InkWeights } from './InkEquipment.jsx'
 import MovementFields from './MovementFields.jsx'
 import ManualBaselineFields from './ManualBaselineFields.jsx'
-import InkTrialIntro from './InkTrialIntro.jsx'
+import InkEnding, { isEndingScreen } from './InkEnding.jsx'
+import Sign from './InkSignature.jsx'
+import { Age, ExactAge, Target, TargetEvent } from './InkTarget.jsx'
+import { PhotoAllow, PhotoAsk, PhotoNext, PhotoOffer, PhotoRead, PhotoRest, PhotoTop } from './InkPhotoAI.jsx'
+import { TeenPhoto, TeenSaved } from './InkTeenPhoto.jsx'
+import { eventOf } from '../../lib/ending.js'
 import { reducedMotion } from './story-kit.jsx'
+import { CHECK, Kicker, Option, Svg, Text, Title, delay, firstName } from './ink-kit.jsx'
 
 const ART = ONBOARDING_ART
 const DAY_NAMES = ['M', 'T', 'W', 'T', 'F', 'S', 'S']
-const delay = (s) => ({ animationDelay: `${s}s` })
-const firstName = (name) => name.trim().split(' ')[0]
 
 /* ── Small pieces ─────────────────────────────────────────────────── */
 
-function Svg({ d, size = 20, width = 2, ...rest }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={width} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" {...rest}>
-      {[].concat(d).map((path) => (
-        <path key={path} d={path} />
-      ))}
-    </svg>
-  )
-}
-const CHECK = 'M5 12.5l4.5 4.5L19 7.5'
 const ICONS = {
   help: ['M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z', 'M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6', 'M12 17h.01'],
   clock: ['M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z', 'M12 7v5l3 2'],
@@ -86,39 +77,12 @@ function BigGroup({ faint = false }) {
     </div>
   )
 }
-function Title({ headingRef, children, big = false, className = '', style }) {
-  return (
-    <h1 ref={headingRef} tabIndex={-1} className={`ink-title ${big ? 'ink-title--big' : ''} ${className}`} style={style}>
-      {children}
-    </h1>
-  )
-}
-function Kicker({ children, accent = false }) {
-  return <p className={`ink-kicker ${accent ? 'ink-kicker--accent' : ''}`}>{children}</p>
-}
 function Stage({ src, height, cover = false, children, className = '', style }) {
   return (
     <div className={`ink-stage ${className}`} style={{ height, ...style }}>
       {src && <img src={src} alt="" className={cover ? 'is-cover' : ''} />}
       {children}
     </div>
-  )
-}
-function Option({ on, onClick, children, icon = null, ring = false, className = '' }) {
-  return (
-    <button type="button" role="radio" aria-checked={on} className={`ink-opt ${on ? 'is-on' : ''} ${className}`} onClick={onClick}>
-      {icon}
-      {children}
-      {ring && <span className="ink-ring" aria-hidden="true" />}
-    </button>
-  )
-}
-function Text({ title, sub }) {
-  return (
-    <span className="ink-opt-text">
-      {title}
-      {sub && <small>{sub}</small>}
-    </span>
   )
 }
 function Week({ days, height = 120, missed = -1 }) {
@@ -135,48 +99,6 @@ function Week({ days, height = 120, missed = -1 }) {
     </div>
   )
 }
-/** A chapter's answers as one sentence; tapping an answer opens that question. */
-function Page({ parts, onEdit }) {
-  return (
-    <div className="ink-sheet">
-      <p>
-        {parts.map((part, i) =>
-          typeof part === 'string' ? (
-            part
-          ) : (
-            <a
-              key={i}
-              href={`#${part.step}`}
-              role="button"
-              className="ink-word"
-              onClick={(e) => {
-                e.preventDefault()
-                onEdit(part.step)
-              }}
-            >
-              {part.answer}
-            </a>
-          ),
-        )}
-      </p>
-    </div>
-  )
-}
-function PageMarks({ done, label }) {
-  return (
-    <div className="ink-page-marks">
-      <div>
-        {Array.from({ length: done }, (_, i) => (
-          <BigGroup key={i} faint={i < done - 1} />
-        ))}
-      </div>
-      <p className="ink-kicker" style={{ margin: 0 }}>
-        {label}
-      </p>
-    </div>
-  )
-}
-
 /* ── I · You ──────────────────────────────────────────────────────── */
 
 function Hook({ headingRef }) {
@@ -190,7 +112,7 @@ function Hook({ headingRef }) {
         Walk in knowing exactly what to do.
       </Title>
       <p className="ink-hint" style={{ margin: '12px 0 0', fontSize: 17 }}>
-        A few easy questions, then a plan written for you.
+        Answer a few easy questions. Leave with a plan that’s yours.
       </p>
       <div className="ink-chapters" aria-label="Four short chapters">
         {INK_CHAPTER_LABELS.map((label) => (
@@ -210,10 +132,10 @@ function Hook({ headingRef }) {
 }
 
 const REASON_REPLY = {
-  lift: 'Every workout comes ready. You just show up.',
-  time: 'Then every plan fits the time you actually have.',
-  places: 'Gym or living room, it works in both.',
-  consistency: 'Missed days never undo your progress here.',
+  lift: 'Good. That’s the part we take off your hands.',
+  time: 'You have more than you think.',
+  places: 'Then your plan comes with you.',
+  consistency: 'That was the plan’s fault, not yours.',
 }
 function Reason({ headingRef, profile, set }) {
   return (
@@ -246,9 +168,9 @@ function Reason({ headingRef, profile, set }) {
 }
 
 const REASON_MOMENT = {
-  lift: { art: 'goal', cover: true, title: 'Never guess what’s next.', line: 'Every session comes ready.' },
-  time: { art: 'time', title: 'Short days still count.', line: 'Every plan fits the time you have.', clock: true },
-  places: { art: 'location', title: 'Gym or living room.', line: 'It works in both.' },
+  lift: { art: 'goal', cover: true, title: 'Never guess again.', line: 'Walk in. It’s already decided.' },
+  time: { art: 'time', title: 'Short days still count.', line: 'Fifteen minutes? There’s a workout for that.', clock: true },
+  places: { art: 'location', title: 'Gym or living room.', line: 'You never lose your place.' },
   consistency: { art: 'rhythm', cover: true, title: 'Missed days don’t undo anything.', line: 'You just pick up again.' },
 }
 function ReasonMoment({ headingRef, profile }) {
@@ -300,30 +222,6 @@ function About({ headingRef, name, setName, onPrimary }) {
   )
 }
 
-function Age({ headingRef, profile, pickAge, checkingAge }) {
-  return (
-    <>
-      <Kicker>You</Kicker>
-      <Title headingRef={headingRef}>How old are you?</Title>
-      <fieldset disabled={checkingAge} style={{ border: 0, margin: 0, padding: 0 }}>
-        <div className="ink-opts" role="radiogroup" aria-label="Age group">
-          {AGE_OPTIONS.map(([id, label]) => (
-            <Option key={id} ring on={Boolean(profile.onboardingAgeConfirmed) && profile.ageGroup === id} onClick={() => pickAge(id)}>
-              <Text title={label} />
-            </Option>
-          ))}
-        </div>
-      </fieldset>
-      {checkingAge && (
-        <p role="status" className="ink-hint">
-          Checking age range…
-        </p>
-      )}
-      <p className="ink-hint">So your first week starts at the right pace. AI features are for adults only.</p>
-    </>
-  )
-}
-
 function Hello({ headingRef, name }) {
   const first = firstName(name)
   return (
@@ -332,7 +230,7 @@ function Hello({ headingRef, name }) {
         {first ? `Hi, ${first}.` : 'Nice to meet you.'}
       </Title>
       <p className="ink-line ink-rise" style={{ ...delay(0.3), fontSize: 26, color: 'rgb(var(--ink-2))' }}>
-        So, what are you after?
+        Let’s build this around you.
       </p>
       <Stage src={ART.rhythm} cover style={{ flex: 1, minHeight: 200, marginTop: 22 }} />
     </>
@@ -352,9 +250,9 @@ function Goal({ headingRef, profile, set }) {
       <Title headingRef={headingRef}>What do you want most?</Title>
       <div className="ink-grid" role="radiogroup" aria-label="Main goal">
         {options.map(([id, label, art]) => {
-          const on = profile.goal === id
+          const on = Boolean(profile.picked?.goal) && profile.goal === id
           return (
-            <button key={id} type="button" role="radio" aria-checked={on} className={`ink-card ${on ? 'is-on' : ''}`} style={{ height: options.length > 3 ? 'min(200px, 24dvh)' : 'min(210px, 25dvh)' }} onClick={() => set({ goal: id })}>
+            <button key={id} type="button" role="radio" aria-checked={on} className={`ink-card ${on ? 'is-on' : ''}`} style={{ height: options.length > 3 ? 'min(200px, 24dvh)' : 'min(210px, 25dvh)' }} onClick={() => set({ goal: id, picked: { ...profile.picked, goal: true } })}>
               <img src={ART[art]} alt="" className={art === 'goal' ? 'is-cover' : ''} />
               <span>{label}</span>
               {on && (
@@ -388,9 +286,6 @@ function GoalMoment({ headingRef, profile }) {
       <Title headingRef={headingRef} big className="ink-rise" style={{ marginTop: 24 }}>
         {m.title}
       </Title>
-      <p className="ink-line ink-rise" style={delay(0.3)}>
-        But there’s more than one way to get there…
-      </p>
     </>
   )
 }
@@ -479,54 +374,40 @@ function ExperienceMoment({ headingRef, profile }) {
         </div>
       </div>
       <Title headingRef={headingRef} big className="ink-rise" style={{ marginTop: 14 }}>
-        {fresh ? 'Everyone starts somewhere.' : 'You know the basics. Good.'}
+        {fresh ? 'Everyone starts somewhere.' : 'The hard part’s behind you.'}
       </Title>
       <p className="ink-line ink-rise" style={delay(0.3)}>
-        {fresh ? 'You’ll never feel lost in there.' : 'Now it gets interesting.'}
+        {fresh ? 'You’ll never feel lost in there.' : 'You know more than you think.'}
       </p>
     </>
   )
 }
 
-/* ── Openers and pages ────────────────────────────────────────────── */
+/* ── Pages ────────────────────────────────────────────── */
 
-const OPENERS = {
-  'chapter-two': ['II', 'Chapter two', 'Your week', 'When, how long, and where.'],
-  'chapter-three': ['III', 'Chapter three', 'Your body', 'So every move feels right.'],
-  'chapter-four': ['IV', 'The last chapter', 'Your plan', 'Written from everything you told us.'],
-}
-function Opener({ headingRef, step }) {
-  const [numeral, kicker, title, line] = OPENERS[step]
-  return (
-    <div className="ink-opener">
-      <span className="ink-numeral ink-rise" aria-hidden="true">
-        {numeral}
-      </span>
-      <p className="ink-kicker ink-rise" style={{ marginTop: 24, ...delay(0.15) }}>
-        {kicker}
-      </p>
-      <Title headingRef={headingRef} className="ink-rise" style={{ fontSize: 50, ...delay(0.25) }}>
-        {title}
-      </Title>
-      <p className="ink-line ink-rise" style={{ color: 'rgb(var(--ink-2))', fontSize: 22, ...delay(0.4) }}>
-        {line}
-      </p>
-    </div>
-  )
-}
+const PAGE_TITLE = { 'page-one': 'That’s you.', 'page-two': 'That’s your week.', 'page-three': 'That’s your style.' }
+/** The end of a chapter. Each answer opens its question again. */
 function PageScreen({ headingRef, step, profile, goalMode, weeklyGoal, goTo }) {
-  const done = { 'page-one': 1, 'page-two': 2, 'page-three': 3 }[step]
-  const label = ['Chapter one, done', 'Chapter two, done', 'Chapter three, done'][done - 1]
-  const parts =
-    step === 'page-one' ? pageOneParts(profile) : step === 'page-two' ? pageTwoParts(profile, { goalMode, weeklyGoal }) : pageThreeParts(profile)
+  const done = INK_PAGES.indexOf(step) + 1
   return (
-    <>
-      <h1 ref={headingRef} tabIndex={-1} className="sr-only">
-        {label}
-      </h1>
-      <PageMarks done={done} label={label} />
-      <Page parts={parts} onEdit={goTo} />
-    </>
+    <div className="ink-recap">
+      <div className="ink-recap-marks" role="img" aria-label={`${done} of 4 chapters done`}>
+        {Array.from({ length: done }, (_, i) => (
+          <BigGroup key={i} faint={i < done - 1} />
+        ))}
+      </div>
+      <Title headingRef={headingRef}>{PAGE_TITLE[step]}</Title>
+      <ul className="ink-recap-rows">
+        {pageRows(step, profile, { goalMode, weeklyGoal }).map((row, i) => (
+          <li key={row.step} style={delay(0.25 + i * 0.12)}>
+            <button type="button" aria-label={`${row.lead} ${row.answer}. Change`} onClick={() => goTo(row.step)}>
+              <small>{row.lead}</small>
+              <span>{row.answer}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
   )
 }
 
@@ -598,9 +479,6 @@ function RhythmMoment({ headingRef, goalMode, weeklyGoal }) {
       <Title headingRef={headingRef} className="ink-rise" style={{ marginTop: 26 }}>
         {!target ? 'Any day you train counts.' : weeklyGoal >= 7 ? 'Every day, done well.' : weeklyGoal === 1 ? 'One good day beats seven tired ones.' : `${OFTEN_WORDS[weeklyGoal] === 'Twice' ? 'Two' : OFTEN_WORDS[weeklyGoal]} good days beat seven tired ones.`}
       </Title>
-      <p className="ink-line ink-rise" style={delay(0.3)}>
-        But how long is a good day?
-      </p>
     </>
   )
 }
@@ -664,14 +542,11 @@ function TimeMoment({ headingRef, profile }) {
       <Title headingRef={headingRef} big className="ink-rise" style={{ marginTop: 40 }}>
         {profile.flexibleTime ? 'Any amount of time works.' : TIME_TITLE[profile.minutes] || 'Every minute counts.'}
       </Title>
-      <p className="ink-line ink-rise" style={delay(0.3)}>
-        Now, where will you spend it?
-      </p>
     </>
   )
 }
 
-const PLACE_DETAIL = { gym: 'Machines, bars, the lot', home: 'Whatever you have, even nothing', 'on-the-go': 'No kit needed' }
+const PLACE_DETAIL = { gym: 'Machines, weights, everything', home: 'Works with whatever you have', 'on-the-go': 'No equipment needed' }
 function Location({ headingRef, profile, set }) {
   return (
     <>
@@ -702,27 +577,6 @@ function Home({ headingRef, profile, set }) {
         <Option ring on={!profile.hasHomeSetup} onClick={() => set({ hasHomeSetup: false })}>
           <Text title="Not for now" />
         </Option>
-      </div>
-    </>
-  )
-}
-
-function Environment({ headingRef, step, profile, setP, state, setEnvironmentValid }) {
-  return (
-    <>
-      <Kicker>Your week</Kicker>
-      <Title headingRef={headingRef}>{step === 'equipment' ? 'What’s at home?' : 'Which dumbbells?'}</Title>
-      {step === 'home-loads' && <p className="ink-hint">Weight of one dumbbell. Leave it empty if you’re not sure.</p>}
-      <div style={{ marginTop: 18 }}>
-        <EnvironmentFields
-          place={resolvePlace(profile, 'home')}
-          compact
-          variant="icons"
-          section={step === 'equipment' ? 'equipment' : 'loads'}
-          onChange={(patch) => setP((prev) => updatePlace(prev, 'home', patch))}
-          unit={state.settings.weightUnit}
-          onValidityChange={setEnvironmentValid}
-        />
       </div>
     </>
   )
@@ -769,7 +623,7 @@ function PlaceMoment({ headingRef, profile }) {
         )}
       </div>
       <Title headingRef={headingRef} big className="ink-rise" style={{ marginTop: 14, ...delay(0.4) }}>
-        {both ? 'Wherever you are, it fits.' : home ? 'Your living room is enough.' : 'Walk in, know what to do.'}
+        {both ? 'Two places. One plan.' : home ? 'Your living room is enough.' : 'Walk in like you own it.'}
       </Title>
     </>
   )
@@ -801,7 +655,7 @@ function When({ headingRef, profile, set }) {
           )
         })}
       </div>
-      <p className="ink-hint">So your plan fits your day.</p>
+      <p className="ink-hint">We’ll plan around it.</p>
     </>
   )
 }
@@ -824,7 +678,7 @@ function BusyMoment({ headingRef, goalMode, weeklyGoal }) {
         Your plan doesn’t.
       </p>
       <p className="ink-hint ink-rise" style={{ marginLeft: 0, fontSize: 17, ...delay(0.4) }}>
-        Miss a day and just pick up again. Nothing to catch up on.
+        Miss a day. Nothing piles up.
       </p>
     </>
   )
@@ -836,7 +690,7 @@ function Comfort({ headingRef, profile, set }) {
   return (
     <>
       <Kicker>Your body</Kicker>
-      <Title headingRef={headingRef}>Anything that needs a little care?</Title>
+      <Title headingRef={headingRef}>Any sore spots?</Title>
       <BodyAreaPicker value={profile.avoidMuscles} onChange={(avoidMuscles) => set({ avoidMuscles })} label="Areas to go easy on" />
     </>
   )
@@ -851,10 +705,10 @@ function ComfortMoment({ headingRef, profile }) {
         </span>
       </Stage>
       <Title headingRef={headingRef} big className="ink-rise" style={{ marginTop: 26 }}>
-        Kind to your {areasPhrase(profile.avoidMuscles)}.
+        Noted. We’ll look after that.
       </Title>
       <p className="ink-line ink-rise" style={delay(0.3)}>
-        Every session, from the first one.
+        From your very first workout.
       </p>
     </>
   )
@@ -943,15 +797,15 @@ function Priority({ headingRef, profile, set }) {
 }
 
 function SportMoment({ headingRef, profile }) {
-  const sport = sportLabel(profile)
+  const sport = sportPhrase(profile)
   return (
     <>
       <Stage src={ART.priority} height="min(440px, 50dvh)" style={{ marginTop: 18 }} />
       <Title headingRef={headingRef} big className="ink-rise" style={{ marginTop: 24 }}>
-        {sport ? `Stronger for ${sport.toLowerCase()}, too.` : 'Stronger for your sport, too.'}
+        Stronger where it counts.
       </Title>
       <p className="ink-line ink-rise" style={delay(0.3)}>
-        Fresh legs on game day.
+        And still fresh for {sport || 'your sport'}.
       </p>
     </>
   )
@@ -1017,10 +871,10 @@ function VarietyMoment({ headingRef, profile }) {
         </div>
       </div>
       <Title headingRef={headingRef} big className="ink-rise" style={{ marginTop: 36, ...delay(0.4) }}>
-        {familiar ? 'Familiar moves, done well.' : 'Never bored. Never lost.'}
+        {familiar ? 'Moves you’ll own.' : 'Never bored. Never lost.'}
       </Title>
       <p className="ink-line ink-rise" style={delay(0.6)}>
-        {familiar ? 'Getting better at them is the fun part.' : 'A fresh twist now and then.'}
+        {familiar ? 'Getting good is the fun part.' : 'A fresh twist now and then.'}
       </p>
     </>
   )
@@ -1068,7 +922,7 @@ function PlanReady({ headingRef, profile, goalMode, weeklyGoal }) {
       <Stage src={ART.welcome} cover height="min(290px, 33dvh)" style={{ marginTop: 18 }} />
       <Kicker accent>Your plan is ready</Kicker>
       <Title headingRef={headingRef} big>
-        Your week, sorted.
+        Your week is taken care of.
       </Title>
       <div style={{ marginTop: 18 }}>
         <Week days={weekDays(goalMode === 'target' ? weeklyGoal : 0)} height={52} />
@@ -1137,9 +991,6 @@ function LearnsMoment({ headingRef, goalMode, weeklyGoal }) {
       <Title headingRef={headingRef} big className="ink-rise" style={{ marginTop: 24, ...delay(0.9) }}>
         It gets to know you.
       </Title>
-      <p className="ink-line ink-rise" style={delay(1.1)}>
-        Want to see where that leads?
-      </p>
     </>
   )
 }
@@ -1156,7 +1007,7 @@ function Projection({ headingRef, name }) {
           {[
             [ART.neutral, 'Starting point', 0, ''],
             [ART.goal, 'Moves feel natural', 0.12, ''],
-            [ART.strength, 'Noticeably stronger', 0.24, 'is-ink'],
+            [ART.strength, 'Stronger than today', 0.24, 'is-ink'],
           ].map(([src, label, lift, tone], i) => (
             <div key={label} style={{ paddingBottom: `${lift * 200}px` }}>
               <span className={`ink-projection-chip ${tone}`} style={delay(0.6 + i * 0.35)}>
@@ -1201,113 +1052,6 @@ function Pledge({ headingRef, profile, set }) {
   )
 }
 
-const SIGN_WHEN = { now: 'my first workout is right now', later: 'my first workout is later today', unsure: 'I’ll pick my first workout soon' }
-const SIGN_HOLD_MS = 1200
-function Sign({ headingRef, profile, name, goalMode, weeklyGoal, set, onNext }) {
-  const [holding, setHolding] = useState(false)
-  const [sealed, setSealed] = useState(false)
-  const holdTimer = useRef(null)
-  const nextTimer = useRef(null)
-  const didSign = useRef(false)
-  const advance = useRef(onNext)
-  useEffect(() => { advance.current = onNext }, [onNext])
-  const signature = name.trim().replace(/\s+/g, ' ') || 'Me'
-  const goal = { 'Build muscle': 'build muscle', 'Get stronger': 'get stronger', 'Lose weight': 'lose weight', 'General fitness': 'feel fitter' }[profile.goal] || 'feel fitter'
-  const often = goalMode === 'target' ? `${numberWord(weeklyGoal)} ${{ morning: 'mornings', midday: 'lunchtimes', evening: 'evenings' }[profile.trainingTime] || 'days'} a week` : 'whenever I’m free'
-  const seal = () => {
-    if (didSign.current) return
-    didSign.current = true
-    clearTimeout(holdTimer.current)
-    holdTimer.current = null
-    setHolding(false)
-    setSealed(true)
-    set({ commitment: 'very', firstSession: profile.firstSession || 'later' })
-    navigator.vibrate?.(30)
-    nextTimer.current = setTimeout(() => advance.current(), reducedMotion() ? 400 : 1500)
-  }
-  const start = () => {
-    if (didSign.current || holdTimer.current !== null) return
-    setHolding(true)
-    holdTimer.current = setTimeout(seal, SIGN_HOLD_MS)
-  }
-  const stop = () => {
-    if (didSign.current) return
-    clearTimeout(holdTimer.current)
-    holdTimer.current = null
-    setHolding(false)
-  }
-  useEffect(() => () => {
-    clearTimeout(holdTimer.current)
-    clearTimeout(nextTimer.current)
-  }, [])
-  return (
-    <>
-      <Title headingRef={headingRef} style={{ marginTop: 26 }}>
-        Sign your first page.
-      </Title>
-      <div className="ink-sign-card">
-        <p className="ink-kicker" style={{ margin: 0 }}>
-          My plan
-        </p>
-        <p>
-          I’ll train {often} to {goal}, and {SIGN_WHEN[profile.firstSession] || SIGN_WHEN.later}.
-        </p>
-        <div className="ink-sign-line">
-          <span
-            className={`ink-signature-box ${sealed ? 'is-sealed' : holding ? 'is-writing' : ''}`}
-            dir="auto"
-            style={{ '--sign-time': `${SIGN_HOLD_MS}ms` }}
-          >
-            <span className="ink-signature" aria-hidden={!sealed}>{signature}</span>
-            <span className="ink-signature-nib" aria-hidden="true" />
-          </span>
-          <small>Today</small>
-        </div>
-      </div>
-      <div style={{ flex: 1 }} />
-      <button
-        type="button"
-        className={`ink-hold ${holding ? 'is-holding' : ''} ${sealed ? 'is-sealed' : ''}`}
-        onPointerDown={(e) => {
-          if (e.button !== 0 || !e.isPrimary) return
-          e.currentTarget.setPointerCapture?.(e.pointerId)
-          start()
-        }}
-        onPointerUp={stop}
-        onPointerCancel={stop}
-        onLostPointerCapture={stop}
-        onBlur={stop}
-        onContextMenu={(e) => e.preventDefault()}
-        onKeyDown={(e) => {
-          if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) {
-            e.preventDefault()
-            start()
-          }
-        }}
-        onKeyUp={(e) => {
-          if (e.key === ' ' || e.key === 'Enter') {
-            e.preventDefault()
-            stop()
-          }
-        }}
-        onClick={(e) => {
-          // Assistive technology activates without a press: sign at once.
-          if (e.detail === 0 && holdTimer.current === null) seal()
-        }}
-        aria-label={sealed ? 'Signed' : 'Press and hold to sign'}
-      >
-        <span>
-          <Svg d={sealed ? CHECK : ['M3 21c3-1 5-4 7-7l7-7 3 3-7 7c-3 2-6 4-7 7', 'M14 6l4 4']} />
-          {sealed ? 'Signed' : holding ? 'Keep holding…' : 'Hold to sign'}
-        </span>
-      </button>
-      <p className="ink-hint" style={{ textAlign: 'center', marginTop: 10 }}>
-        {sealed ? 'Nice. That’s a promise to yourself.' : 'It’s you vs. you.'}
-      </p>
-    </>
-  )
-}
-
 function Signed({ headingRef, name }) {
   const first = firstName(name)
   return (
@@ -1326,97 +1070,7 @@ function Signed({ headingRef, name }) {
       <Title headingRef={headingRef} className="ink-rise" style={{ marginTop: 52, fontSize: 52, ...delay(1.4) }}>
         {first ? `It’s yours, ${first}.` : 'It’s yours.'}
       </Title>
-      <p className="ink-line ink-rise" style={{ fontSize: 23, ...delay(1.6) }}>
-        One last thing before day one…
-      </p>
     </div>
-  )
-}
-
-/* ── Unlock (development preview until a store is connected) ──────── */
-
-function Trial({ headingRef }) {
-  const stops = [
-    ['Today', 'Your whole plan unlocks. Nothing to pay.', 'M5 11V8a7 7 0 0 1 13-3M5 11h14v10H5z'],
-    [`Day ${TRIAL_DAYS - 2}`, 'A heads-up that the free week is ending.', 'M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4'],
-    [`Day ${TRIAL_DAYS}`, 'Your membership starts, unless you cancel first.', CHECK],
-  ]
-  return (
-    <>
-      <Title headingRef={headingRef} big style={{ marginTop: 40 }}>
-        Try it free for a week.
-      </Title>
-      <p className="ink-line">No surprises. Here’s how it works.</p>
-      <div className="ink-timeline">
-        <i aria-hidden="true" />
-        {stops.map(([when, what, icon], i) => (
-          <div key={when} className={`ink-stop ${i === 2 ? 'is-last' : ''}`} style={delay(0.2 + i * 0.25)}>
-            <span>
-              <Svg d={icon} size={22} width={2.2} />
-            </span>
-            <small>{when}</small>
-            <p>{what}</p>
-          </div>
-        ))}
-      </div>
-    </>
-  )
-}
-
-function Plans({ headingRef, profile, name, goalMode, weeklyGoal, onSubscribe }) {
-  const [plan, setPlan] = useState('year')
-  const pricing = offerPricing()
-  const first = firstName(name)
-  const year = plan === 'year'
-  return (
-    <>
-      <div className="ink-plan-card">
-        <div style={{ flex: 1 }}>
-          <small>{first ? `${first}’s plan · ready` : 'Your plan · ready'}</small>
-          <p>{planSummary(profile, { goalMode, weeklyGoal })}</p>
-        </div>
-        <div className="ink-group" style={{ width: 36, height: 30, color: '#F4F1EA' }} aria-hidden="true">
-          <i className="is-on" style={{ width: 4, background: '#F4F1EA' }} />
-          <i className="is-on" style={{ width: 4, background: '#F4F1EA' }} />
-          <i className="is-on" style={{ width: 4, background: '#F4F1EA' }} />
-          <i className="is-on" style={{ width: 4, background: '#F4F1EA' }} />
-          <b style={{ width: 50, height: 4, background: '#7AA2FF' }} />
-        </div>
-      </div>
-      <Title headingRef={headingRef} style={{ marginTop: 20 }}>
-        Unlock your plan.
-      </Title>
-      <ul className="ink-perks">
-        {['Every workout written for you', 'Bends around busy weeks', 'See yourself getting stronger'].map((t) => (
-          <li key={t}>
-            <span>
-              <Svg d={CHECK} size={12} width={3.6} />
-            </span>
-            {t}
-          </li>
-        ))}
-      </ul>
-      <div className="ink-opts" role="radiogroup" aria-label="Plan" style={{ marginTop: 20 }}>
-        {[
-          ['year', 'Yearly', `${pricing.year.price} a year`, pricing.year.perWeek, `${TRIAL_DAYS} days free · save ${pricing.saving}%`],
-          ['month', 'Monthly', `${pricing.month.price} a month`, pricing.month.perWeek, null],
-        ].map(([id, label, price, week, badge]) => (
-          <Option key={id} on={plan === id} ring onClick={() => setPlan(id)} className="ink-plan">
-            <Text title={label} sub={price} />
-            <b style={{ fontSize: 15 }}>{week}/wk</b>
-            {badge && <span className="ink-badge">{badge}</span>}
-          </Option>
-        ))}
-      </div>
-      <div style={{ flex: 1 }} />
-      <button type="button" className="ink-cta" onClick={() => onSubscribe({ plan, trial: year, price: year ? OFFER_PRICES.year : OFFER_PRICES.month })}>
-        {year ? 'Start my free week' : 'Subscribe monthly'}
-      </button>
-      <p className="ink-legal" style={{ marginTop: 8 }}>
-        Preview · nothing is charged.{' '}
-        {year ? `Free for ${TRIAL_DAYS} days, then ${pricing.year.price} a year.` : `${pricing.month.price} a month.`} Cancel any time.
-      </p>
-    </>
   )
 }
 
@@ -1455,45 +1109,16 @@ function StartingWeights({ headingRef, profile, set, startingPreview }) {
 function Gender({ headingRef, profile, set }) {
   return (
     <>
-      <Kicker accent>Quick setup</Kicker>
+      <Kicker>You</Kicker>
       <Title headingRef={headingRef}>How do you describe yourself?</Title>
       <div className="ink-opts" role="radiogroup" aria-label="Gender">
         {['Woman', 'Man', 'Non-binary', 'Prefer not to say'].map((v) => (
-          <Option key={v} ring on={profile.gender === v} onClick={() => set({ gender: v })}>
+          <Option key={v} ring on={Boolean(profile.picked?.gender) && profile.gender === v} onClick={() => set({ gender: v, picked: { ...profile.picked, gender: true } })}>
             <Text title={v} />
           </Option>
         ))}
       </div>
-      <p className="ink-hint">Only used to pick sensible first weights.</p>
-    </>
-  )
-}
-
-function PhotoChoice({ headingRef, profile, set }) {
-  const young = profile.ageGroup === 'under-13'
-  const value = young && profile.baselineMode !== 'manual' ? 'none' : profile.baselineMode
-  return (
-    <>
-      <Kicker accent>Quick setup</Kicker>
-      <Title headingRef={headingRef}>Want to see the change?</Title>
-      <Stage src={ART.photos} height="min(220px, 26dvh)" style={{ marginTop: 18 }}>
-        <span className="ink-chip" style={{ left: 14, bottom: 14, fontSize: 13 }}>
-          Stays private
-        </span>
-      </Stage>
-      <div className="ink-opts" role="radiogroup" aria-label="Starting point" style={{ marginTop: 14 }}>
-        {!young && (
-          <Option on={value === 'photos'} onClick={() => set({ baselineMode: 'photos' })}>
-            <Text title="Take starting photos" sub="Side by side later, so you can see it" />
-          </Option>
-        )}
-        <Option on={value === 'manual'} onClick={() => set({ baselineMode: 'manual' })}>
-          <Text title="Height and weight" sub="Just the numbers" />
-        </Option>
-        <Option on={value === 'none'} onClick={() => set({ baselineMode: 'none' })}>
-          <Text title="Not for now" sub="You can start any time" />
-        </Option>
-      </div>
+      <p className="ink-hint">So your first weights, and what we say, fit you.</p>
     </>
   )
 }
@@ -1550,28 +1175,31 @@ const SCREENS = {
   'reason-moment': ReasonMoment,
   about: About,
   age: Age,
+  'exact-age': ExactAge,
   hello: Hello,
   goal: Goal,
   'goal-moment': GoalMoment,
   physique: Physique,
+  target: Target,
+  'target-event': TargetEvent,
   experience: Experience,
   'experience-moment': ExperienceMoment,
   'page-one': PageScreen,
-  'chapter-two': Opener,
   rhythm: Rhythm,
   'rhythm-moment': RhythmMoment,
   time: Time,
   'time-moment': TimeMoment,
   location: Location,
   home: Home,
-  equipment: Environment,
-  'home-loads': Environment,
+  equipment: InkEquipment,
+  'home-loads': InkWeights,
+  'home-kettlebells': InkWeights,
+  'home-barbell': InkBarbell,
   movement: Movement,
   'place-moment': PlaceMoment,
   when: When,
   'busy-moment': BusyMoment,
   'page-two': PageScreen,
-  'chapter-three': Opener,
   comfort: Comfort,
   'comfort-moment': ComfortMoment,
   sports: Sports,
@@ -1581,7 +1209,6 @@ const SCREENS = {
   variety: Variety,
   'variety-moment': VarietyMoment,
   'page-three': PageScreen,
-  'chapter-four': Opener,
   'building-demo': Writing,
   'plan-ready': PlanReady,
   handled: Handled,
@@ -1590,42 +1217,39 @@ const SCREENS = {
   pledge: Pledge,
   sign: Sign,
   signed: Signed,
-  'paywall-reminder': Trial,
-  'paywall-plans': Plans,
   'starting-weights': StartingWeights,
   gender: Gender,
-  'photo-choice': PhotoChoice,
+  'photo-choice': PhotoAsk,
+  'photo-ai': PhotoOffer,
+  'photo-allow': PhotoAllow,
+  'photo-read': PhotoRead,
+  'photo-top': PhotoTop,
+  'photo-next': PhotoNext,
+  'photo-rest': PhotoRest,
+  'photo-teen': TeenPhoto,
+  'photo-teen-saved': TeenSaved,
   manual: Manual,
   'ready-demo': DayOne,
 }
 /** Screens with their own main button, or none at all. */
-const OWN_CTA = ['building-demo', 'sign', 'paywall-plans']
-const CTA = {
-  welcome: 'Write my plan',
-  hello: 'Let’s go',
-  'chapter-two': 'Start',
-  'chapter-three': 'Start',
-  'chapter-four': 'Write it',
-  'page-one': 'On to your week',
-  'page-two': 'On to your body',
-  'page-three': 'Write my plan',
-  'busy-moment': 'Good to know',
-  'plan-ready': 'Love it',
-  projection: 'I want that',
-}
-/** Steps that show no tally in the header (the hook, pages, the unlock). */
-const NO_TALLY = ['welcome', 'page-one', 'page-two', 'page-three', 'signed', ...PAYWALL_STEPS]
+const OWN_CTA = ['building-demo', 'sign', 'photo-choice', 'photo-teen', ...PHOTO_AI_STEPS]
+const CTA = { welcome: 'Write my plan' }
+/** Steps that show no tally in the header (the hook, the pages). */
+const NO_TALLY = ['welcome', 'page-one', 'page-two', 'page-three', 'signed']
 
 export default function InkOnboarding(props) {
   const { step, steps, profile, onPrimary, onBack, onExit, checkingAge, environmentValid, manualValid, startsNow } = props
-  if (TRIAL_INTRO_STEPS.includes(step)) return <InkTrialIntro {...props} />
+  if (isEndingScreen(step)) return <InkEnding {...props} />
   const Screen = SCREENS[step]
   const dark = INK_DARK_STEPS.includes(step)
   const { chapter, marks } = inkProgress(step, steps)
   const disabled =
     (step === 'reason' && !profile.onboardingReason) ||
     (step === 'age' && (checkingAge || !profile.onboardingAgeConfirmed)) ||
-    (['equipment', 'home-loads'].includes(step) && !environmentValid) ||
+    (['home-loads', 'home-kettlebells'].includes(step) && !environmentValid) ||
+    (['gender', 'goal'].includes(step) && !profile.picked?.[step]) ||
+    (step === 'target' && !profile.targetBy) ||
+    (step === 'target-event' && !eventOf(profile)) ||
     (step === 'sport-choice' && !profile.sports.length) ||
     (step === 'pledge' && !FIRST_SESSION_OPTIONS.some(([id]) => id === profile.firstSession)) ||
     (step === 'manual' && !manualValid)

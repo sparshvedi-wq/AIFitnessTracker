@@ -8,7 +8,6 @@ import { BODY_AREAS, toggleBodyArea } from '../src/lib/body-areas.js'
 import {
   SHORT_DURATIONS,
   shortSessionRequest,
-  nextVisitInvitation,
   returnMessage,
 } from '../src/lib/flexible-training.js'
 import { onboardingResponse } from '../src/lib/onboarding.js'
@@ -86,9 +85,6 @@ test('a short preview is an undated request that re-evaluates the next visit rat
   assert.equal(request.date, undefined)
   assert.equal(request.minutes, 10)
   assert.deepEqual(request.items, [])
-  assert.match(nextVisitInvitation({}).text, /If you feel like/)
-  assert.ok(!nextVisitInvitation({ finishReason: 'pain' }).text.includes('tomorrow'))
-  assert.ok(!nextVisitInvitation({ effort: 4 }).text.includes('tomorrow'))
   const todayPlan = buildDailyPlan(s, { ...request, today, now })
   const nextPlan = buildDailyPlan(s, {
     ...request,
@@ -117,7 +113,7 @@ test('a week away gets a lighter return while samples, future records and unlogg
   assert.equal(returnMessage([{ ...record, date: '2026-10-29' }], today), null)
 })
 
-test('saving an early finish keeps the actual reason so the invitation never pushes through pain', () => {
+test('saving an early finish keeps the actual reason', () => {
   const s = defaultState()
   const session = buildSession(buildDailyPlan(s, { today, now }), { now })
   session.exercises[0].sets[0].status = 'done'
@@ -125,5 +121,4 @@ test('saving an early finish keeps the actual reason so the invitation never pus
   const record = toWorkoutRecord(session, [], { now: now + 60000, effort: 2 })
   assert.equal(record.finishReason, 'pain')
   assert.ok(record.unfinished.every((item) => item.reason === 'pain'))
-  assert.ok(!nextVisitInvitation(record).text.includes('tomorrow'))
 })

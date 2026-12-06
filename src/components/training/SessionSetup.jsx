@@ -4,7 +4,7 @@ import Icon from '../Icon.jsx'
 import Select from '../Select.jsx'
 import { Toggle } from '../Ink.jsx'
 import PlaceEditor from './PlaceEditor.jsx'
-import { placeSummary, placesOf, quietAt, resolvePlace, updatePlace } from '../../lib/places.js'
+import { placesOf, quietAt, resolvePlace, updatePlace } from '../../lib/places.js'
 import { useApp } from '../../store/AppContext.jsx'
 import {
   buildDailyPlan,
@@ -20,13 +20,13 @@ import { findExercise, MUSCLES } from '../../lib/exercises.js'
 import { buildSession, prepareSession, beginPrepared, fmtClock, fmtNum } from '../../lib/workout.js'
 import { metaOf } from '../../lib/catalog/index.js'
 import { Choice, Field } from './Fields.jsx'
-import { availableLoads } from '../../lib/preferences.js'
+import { loadsAt } from '../../lib/preferences.js'
 import { adaptRoutineItems } from '../../lib/workout-adjustments.js'
 import MovementFields from './MovementFields.jsx'
-import { movementPreferences, movementSummary } from '../../lib/movement-preferences.js'
+import { movementPreferences } from '../../lib/movement-preferences.js'
 import { sportScheduleContext } from '../../lib/sport-schedule.js'
 import usePlanningTime from './usePlanningTime.js'
-import { planSummary, count } from '../../lib/presentation.js'
+import { dayNote } from '../../lib/presentation.js'
 import EnvironmentFields from './EnvironmentFields.jsx'
 import BodyAreaPicker from './BodyAreaPicker.jsx'
 import {
@@ -35,7 +35,6 @@ import {
   durationChoices,
   fitDuration,
 } from '../../lib/flexible-training.js'
-import { PlanRibbon } from './SetupVisuals.jsx'
 import { exerciseThumb } from '../../lib/exercise-thumbs.js'
 import WorkoutSwitchDialog from '../workout/WorkoutSwitchDialog.jsx'
 import { endForSwitch } from '../../lib/workout-switch.js'
@@ -96,7 +95,6 @@ export default function SessionSetup({ routine, onClose, onStart }) {
   const [returnToPlan, setReturnToPlan] = useState(false)
   const [replace, setReplace] = useState(false)
   const [exerciseIndex, setExerciseIndex] = useState(0)
-  const [exerciseReturn, setExerciseReturn] = useState(null)
   // Exercises taken out of this session before starting ("Not today").
   const [skipToday, setSkipToday] = useState([])
   const movement = useMemo(() => movementPreferences(p, location, onTheGo), [p, location, onTheGo])
@@ -121,7 +119,7 @@ export default function SessionSetup({ routine, onClose, onStart }) {
       customExercises: state.customExercises,
       unit: state.settings.weightUnit,
       now,
-      dumbbellWeights: availableLoads(profile, at),
+      loads: loadsAt(profile, at),
       strength: {
         learning: state.learning,
         metrics: state.metrics,
@@ -131,11 +129,27 @@ export default function SessionSetup({ routine, onClose, onStart }) {
         place: at,
       },
     }),
-    [state.workouts, state.customExercises, state.settings.weightUnit, state.learning, state.metrics, now, today],
+    [
+      state.workouts,
+      state.customExercises,
+      state.settings.weightUnit,
+      state.learning,
+      state.metrics,
+      now,
+      today,
+    ],
   )
   const plan = useMemo(() => {
     if (readiness.unwell || readiness.rest)
-      return buildDailyPlan(planningState, { today, now, minutes, location, readiness, movement: onTheGo || undefined, mode: 'movement' })
+      return buildDailyPlan(planningState, {
+        today,
+        now,
+        minutes,
+        location,
+        readiness,
+        movement: onTheGo || undefined,
+        mode: 'movement',
+      })
     if (kind === 'pump')
       return buildEventPump(
         planningState,
@@ -160,16 +174,24 @@ export default function SessionSetup({ routine, onClose, onStart }) {
         minutes,
         location,
         // The plan picks something else for anything taken out today.
-        readiness: skipToday.length ? { ...readiness, avoidToday: [...(readiness.avoidToday || []), ...skipToday] } : readiness,
+        readiness: skipToday.length
+          ? { ...readiness, avoidToday: [...(readiness.avoidToday || []), ...skipToday] }
+          : readiness,
         movement: onTheGo || undefined,
         shortSession,
       })
-    const adapted = adaptRoutineItems(planningState, routine.items.filter((it) => !skipToday.includes(it.exId)), location, readiness, {
-      today,
-      now,
-      minutes,
-      movement: onTheGo || undefined,
-    })
+    const adapted = adaptRoutineItems(
+      planningState,
+      routine.items.filter((it) => !skipToday.includes(it.exId)),
+      location,
+      readiness,
+      {
+        today,
+        now,
+        minutes,
+        movement: onTheGo || undefined,
+      },
+    )
     const items = adapted.items
     // Fitted with this person's own pace, like daily plans.
     while (items.length && planSeconds(items) > (minutes * 60) / (adapted.context.pace || 1)) {
@@ -211,16 +233,13 @@ export default function SessionSetup({ routine, onClose, onStart }) {
       // Lighter days are planned by the strength model on real equipment steps.
       lockedTargets: false,
       requestedMinutes: minutes,
+      adjusted: adapted.changes.length > 0,
       focus: adapted.changes.length
         ? 'Your routine, adjusted for this place.'
         : routine.kind === 'recovery'
           ? routine.focus
           : routine.blurb || 'Your routine, adjusted to the time you have.',
-      reasons: [
-        ...adapted.changes,
-        'Your saved routine isn’t changed.',
-        'You can pause or finish whenever you need to.',
-      ],
+      reasons: [...adapted.changes, 'Your saved routine stays the same.'],
     }
   }, [
     kind,
@@ -293,26 +312,24 @@ export default function SessionSetup({ routine, onClose, onStart }) {
     onStart()
   }
   const panelTitles = {
-    options: 'Session options',
-    soreness: 'Anything feeling sore?',
-    pain: 'Anything to avoid?',
-    exercises: 'Your exercises',
-    exercise: 'Exercise details',
-    reasons: 'Why this session?',
-    movement: 'Space and movement',
-    equipment: 'Equipment for today',
+    options: 'Options',
+    soreness: 'Sore anywhere?',
+    pain: 'Any pain?',
+    exercise: 'How to do it',
+    reasons: 'Why this workout?',
+    movement: 'Your space',
+    equipment: 'Equipment',
   }
   const title = panel
     ? panelTitles[panel]
     : step === 0
-      ? 'How much time do you have?'
+      ? 'How long?'
       : lastStep
-        ? kind === 'adaptive'
-          ? 'Your training'
-          : plan.name
+        ? plan.name
         : step === 1
-          ? 'Where are you training?'
-          : 'How are you feeling?'
+          ? 'Where?'
+          : 'How do you feel?'
+  const note = kind === 'adaptive' ? dayNote(plan) : plan.adjusted ? 'Changed to fit this place.' : ''
   const selectedExercise = plan.items[exerciseIndex]
   const exerciseDef = selectedExercise && findExercise(selectedExercise.exId, state.customExercises)
   // Sets × reps, plus the planned weight so the equipment can be set up first.
@@ -327,7 +344,7 @@ export default function SessionSetup({ routine, onClose, onStart }) {
   const dose = (it) =>
     `${it.sets} × ${it.sec ? (it.sec >= 60 ? fmtClock(it.sec * 1000) : `${it.sec}s`) : `${it.previewReps ?? it.reps}${it.unilateral ? ' / side' : ' reps'}`}${loadText(it)}`
   const back = () => {
-    if (panel) setPanel(panel === 'exercise' ? exerciseReturn : null)
+    if (panel) setPanel(null)
     else if (returnToPlan) {
       setStep(3)
       setReturnToPlan(false)
@@ -384,7 +401,7 @@ export default function SessionSetup({ routine, onClose, onStart }) {
                 }
                 className="btn-primary h-12 flex-1"
               >
-                {lastStep ? 'Start workout' : returnToPlan ? 'Update workout' : 'Continue'}
+                {lastStep ? 'Start' : returnToPlan ? 'Done' : 'Next'}
               </button>
             </div>
           </div>
@@ -443,7 +460,7 @@ export default function SessionSetup({ routine, onClose, onStart }) {
               </div>
               {customDurationAllowed(kind, shortSession) && (
                 <div className="custom-duration">
-                  <span>Custom time</span>
+                  <span>Another length</span>
                   <Select
                     label="Workout duration"
                     value={quickDurations.includes(minutes) ? '' : minutes}
@@ -471,9 +488,6 @@ export default function SessionSetup({ routine, onClose, onStart }) {
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-[20px] font-semibold">{option.name}</span>
-                      <span className="mt-1 block truncate text-[14px] text-muted">
-                        {placeSummary(option)}
-                      </span>
                     </span>
                     {location === option.id && <Icon name="check" size={19} strokeWidth={3} />}
                   </button>
@@ -487,19 +501,11 @@ export default function SessionSetup({ routine, onClose, onStart }) {
                 </button>
               </div>
               {place.type !== 'space' && (
-                <OptionRow
-                  label="Equipment for today"
-                  detail="Adjust without changing your usual setup"
-                  onClick={() => setPanel('equipment')}
-                />
+                <OptionRow label="Change equipment" onClick={() => setPanel('equipment')} />
               )}
               {movement && (
                 <div className="mt-4 border-t border-line">
-                  <OptionRow
-                    label="Space and movement"
-                    detail={movementSummary(movement)}
-                    onClick={() => setPanel('movement')}
-                  />
+                  <OptionRow label="Your space" onClick={() => setPanel('movement')} />
                 </div>
               )}
             </>
@@ -550,13 +556,13 @@ export default function SessionSetup({ routine, onClose, onStart }) {
               </div>
               <div className="mt-7 divide-y divide-line rounded-tuck bg-bg/60 px-4">
                 <OptionRow
-                  label="Sore or tired muscles"
-                  detail={readiness.sore.join(', ') || 'Nothing selected'}
+                  label="Sore anywhere?"
+                  detail={readiness.sore.join(', ')}
                   onClick={() => setPanel('soreness')}
                 />
                 <OptionRow
-                  label="Pain or movements to avoid"
-                  detail={readiness.pain.join(', ') || 'Nothing selected'}
+                  label="Any pain?"
+                  detail={readiness.pain.join(', ')}
                   onClick={() => setPanel('pain')}
                 />
               </div>
@@ -564,7 +570,7 @@ export default function SessionSetup({ routine, onClose, onStart }) {
           )}
           {lastStep && (
             <>
-              <div className="mt-5 grid grid-cols-3 gap-2">
+              <div className="setup-choices">
                 {[
                   [0, 'Time', `${minutes} min`],
                   [1, 'Place', place.name],
@@ -572,49 +578,37 @@ export default function SessionSetup({ routine, onClose, onStart }) {
                     2,
                     'Feel',
                     readiness.unwell
-                      ? 'Not feeling well'
+                      ? 'Unwell'
                       : readiness.energy === 'low'
-                        ? 'Low energy'
-                        : readiness.sore.length || readiness.pain.length
-                          ? 'Areas avoided'
-                          : readiness.energy === 'high'
-                            ? 'High energy'
-                            : 'Usual',
+                        ? 'Low'
+                        : readiness.pain.length
+                          ? 'Hurting'
+                          : readiness.sore.length
+                            ? 'Sore'
+                            : readiness.energy === 'high'
+                              ? 'High'
+                              : 'Usual',
                   ],
                 ].map(([value, label, detail]) => (
                   <button
                     key={value}
-                    className="tile min-h-[76px] px-2.5 py-3 text-left"
+                    aria-label={`${label}: ${detail}`}
                     onClick={() => {
                       setReturnToPlan(true)
                       setStep(value)
                     }}
                   >
-                    <span className="block text-[13px] font-semibold text-muted">{label}</span>
-                    <span className="mt-1 flex items-center justify-between gap-1 text-[15px] font-bold">
-                      <span>{detail}</span>
-                      <Icon name="edit" size={12} className="shrink-0 text-muted" />
-                    </span>
+                    {detail}
                   </button>
                 ))}
               </div>
-              <p className="mt-6 text-[18px] leading-relaxed text-ink2" aria-live="polite">
-                {kind === 'adaptive' ? planSummary(plan) : plan.focus}
-              </p>
-              <PlanRibbon
-                items={plan.items}
-                customExercises={state.customExercises}
-                findExercise={findExercise}
-              />
-              <p className="mt-4 text-[14px] text-muted">
-                {plan.items.length} {kind === 'sport' ? 'drills' : 'exercises'} ·{' '}
-                {count(
-                  plan.items.reduce((n, it) => n + it.sets, 0),
-                  'set',
-                )}
-              </p>
-              <div className="mt-4 divide-y divide-line">
-                {plan.items.slice(0, 3).map((it, i) => (
+              {note && (
+                <p className="mt-5 text-[17px] font-semibold text-ink2" aria-live="polite">
+                  {note}
+                </p>
+              )}
+              <div className="mt-3 divide-y divide-line">
+                {plan.items.map((it, i) => (
                   <OptionRow
                     key={`${it.exId}-${i}`}
                     label={findExercise(it.exId, state.customExercises)?.name}
@@ -623,25 +617,19 @@ export default function SessionSetup({ routine, onClose, onStart }) {
                     thumbSlot
                     onClick={() => {
                       setExerciseIndex(i)
-                      setExerciseReturn(null)
                       setPanel('exercise')
                     }}
                   />
                 ))}
               </div>
-              {plan.items.length > 3 && (
-                <button className="btn-ghost mt-2 min-h-11 w-full" onClick={() => setPanel('exercises')}>
-                  View all {plan.items.length} {kind === 'sport' ? 'drills' : 'exercises'}
-                </button>
-              )}
               {plan.schedule?.overlap && (
                 <p role="status" className="mt-4 rounded-2xl border border-accent/40 p-3 text-[14px]">
-                  Overlaps {schedule.next?.name || 'an event you added'}. Adjust the time if needed.
+                  Same time as {schedule.next?.name || 'your event'}.
                 </p>
               )}
               {!plan.items.length && !(kind === 'routine' && !routine.items.length) && (
                 <p className="mt-4 text-[14px] leading-relaxed text-muted">
-                  Nothing fits those areas and this equipment. Change one, or rest today.
+                  Nothing fits today. Rest, or change your answers.
                 </p>
               )}
               {kind === 'routine' && !routine.items.length && (
@@ -649,7 +637,7 @@ export default function SessionSetup({ routine, onClose, onStart }) {
               )}
               {kind === 'pump' && !plan.items.length && (
                 <button className="btn-secondary mt-4 w-full" onClick={() => setPanel('options')}>
-                  Change focus areas
+                  Pick muscles
                 </button>
               )}
             </>
@@ -658,14 +646,14 @@ export default function SessionSetup({ routine, onClose, onStart }) {
       )}
       {panel === 'options' && (
         <>
-          <Field label="Session type">
+          <Field label="Workout">
             <div className="space-y-2">
               {[
-                ['adaptive', 'Recommended for today'],
+                ['adaptive', 'Today’s workout'],
                 ['sport', 'Warm up for sport'],
-                ...(routine.kind === 'pump' ? [['pump', 'Short focused session']] : []),
+                ...(routine.kind === 'pump' ? [['pump', 'Quick pump']] : []),
                 ...(!['adaptive', 'sport', 'pump'].includes(routine.kind)
-                  ? [['routine', 'Your saved routine']]
+                  ? [['routine', 'Your routine']]
                   : []),
               ].map(([value, label]) => (
                 <div key={value}>
@@ -677,7 +665,7 @@ export default function SessionSetup({ routine, onClose, onStart }) {
             </div>
           </Field>
           {kind === 'pump' && (
-            <Field label="Areas for this short session">
+            <Field label="Muscles">
               <div className="grid grid-cols-2 gap-2">
                 {AREAS.map((m) => (
                   <Choice
@@ -690,12 +678,11 @@ export default function SessionSetup({ routine, onClose, onStart }) {
                   />
                 ))}
               </div>
-              <p className="mt-3 text-[12px] text-muted">Just for this session.</p>
             </Field>
           )}
           {kind === 'adaptive' && (
             <>
-              <Field label="Where are you training?">
+              <Field label="Where">
                 <div className="flex flex-wrap gap-2">
                   {places.map((option) => (
                     <Choice
@@ -709,12 +696,12 @@ export default function SessionSetup({ routine, onClose, onStart }) {
                   ))}
                 </div>
               </Field>
-              <Field label="Preferred effort">
+              <Field label="How hard">
                 <div className="flex flex-wrap gap-2">
                   {[
                     ['easy', 'Easy'],
-                    ['moderate', 'Moderate'],
-                    ['challenging', 'Challenging'],
+                    ['moderate', 'Normal'],
+                    ['challenging', 'Hard'],
                   ].map(([value, label]) => (
                     <Choice
                       key={value}
@@ -737,7 +724,7 @@ export default function SessionSetup({ routine, onClose, onStart }) {
           {kind === 'sport' && (
             <SwitchRow label="No jumps or quick turns" checked={lowImpact} onChange={setLowImpact} />
           )}
-          <OptionRow label="Why this session?" onClick={() => setPanel('reasons')} />
+          <OptionRow label="Why this workout?" onClick={() => setPanel('reasons')} />
           {kind !== 'sport' && (
             <SwitchRow label="Save as my usual setup" checked={rememberSetup} onChange={setRememberSetup} />
           )}
@@ -745,7 +732,6 @@ export default function SessionSetup({ routine, onClose, onStart }) {
       )}
       {panel === 'equipment' && (
         <>
-          <p className="mt-3 text-[14px] text-muted">Just for this workout.</p>
           <EnvironmentFields
             key={location}
             place={place}
@@ -757,9 +743,6 @@ export default function SessionSetup({ routine, onClose, onStart }) {
       )}
       {panel === 'movement' && (
         <>
-          <p className="mt-3 text-[13px] text-muted">
-            {kind === 'sport' ? 'Just for this warm-up.' : 'Just for today.'}
-          </p>
           <MovementFields value={onTheGo || place.movement} onChange={setOnTheGo} />
         </>
       )}
@@ -779,27 +762,10 @@ export default function SessionSetup({ routine, onClose, onStart }) {
           />
         </>
       )}
-      {panel === 'exercises' && (
-        <div className="mt-3 divide-y divide-line">
-          {plan.items.map((it, i) => (
-            <OptionRow
-              key={`${it.exId}-${i}`}
-              label={findExercise(it.exId, state.customExercises)?.name}
-              detail={`${it.phaseLabel ? it.phaseLabel + ' · ' : ''}${dose(it)}`}
-              onClick={() => {
-                setExerciseIndex(i)
-                setExerciseReturn('exercises')
-                setPanel('exercise')
-              }}
-            />
-          ))}
-        </div>
-      )}
       {panel === 'exercise' && exerciseDef && (
         <>
           <h3 className="mt-4 font-display text-[26px]">{exerciseDef.name}</h3>
           <p className="mt-2 text-[14px] text-accent">{dose(selectedExercise)}</p>
-          <p className="mt-3 text-[14px] leading-relaxed text-muted">{selectedExercise.note}</p>
           <ol className="mt-4 list-decimal space-y-3 pl-5 text-[15px]">
             {exerciseDef.cues.map((cue) => (
               <li key={cue}>{cue}</li>
@@ -813,10 +779,10 @@ export default function SessionSetup({ routine, onClose, onStart }) {
                 // Today only: the plan swaps in something else (a routine just drops it).
                 setSkipToday((list) => [...new Set([...list, selectedExercise.exId])])
                 setExerciseIndex(0)
-                setPanel(exerciseReturn)
+                setPanel(null)
               }}
             >
-              {kind === 'adaptive' ? 'Not today: swap it' : 'Skip it today'}
+              {kind === 'adaptive' ? 'Swap it' : 'Skip it today'}
             </button>
           )}
         </>

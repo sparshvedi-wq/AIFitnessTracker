@@ -5,7 +5,7 @@ import { buildSession, prepareSession } from '../../lib/workout.js'
 import { unlockAudio } from '../../lib/coach.js'
 import { resolvePlace } from '../../lib/places.js'
 import { profileOf } from '../../lib/planner.js'
-import { availableLoads } from '../../lib/preferences.js'
+import { loadsAt } from '../../lib/preferences.js'
 import { todayKey } from '../../lib/date.js'
 
 export default function useStartWorkout(nav) {
@@ -19,7 +19,7 @@ export default function useStartWorkout(nav) {
       workouts: state.workouts,
       customExercises: state.customExercises,
       unit: state.settings.weightUnit,
-      dumbbellWeights: availableLoads(profile, location),
+      loads: loadsAt(profile, location),
       // Saved routines use the same adaptive weights as daily plans.
       strength: {
         learning: state.learning,

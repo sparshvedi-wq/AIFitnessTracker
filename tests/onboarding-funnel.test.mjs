@@ -1,4 +1,5 @@
 import test from 'node:test'
+import { ENDING_STEPS, endingSteps } from '../src/lib/ending.js'
 import assert from 'node:assert/strict'
 import { defaultState, normalizeState } from '../src/lib/storage.js'
 import { ageChoiceForRange, ageProfile, canUseAI } from '../src/lib/ai-privacy.js'
@@ -7,7 +8,6 @@ import {
   nextOnboardingStep,
   ONBOARDING_VERSION,
   PAYWALL_STEPS,
-  TRIAL_INTRO_STEPS,
   editableStep,
   REASON_BARRIERS,
   REASON_DEMO,
@@ -58,16 +58,16 @@ test('the release lets people start training and reserves the preview paywall fo
     assert.equal(nextOnboardingStep('ready-demo', profile), undefined)
     assert.ok(steps.indexOf('age') < steps.indexOf('goal'))
     assert.ok(steps.indexOf('age') < steps.indexOf('physique'))
-    assert.ok(!['value-demo', ...TRIAL_INTRO_STEPS, ...PAYWALL_STEPS].some((step) => steps.includes(step)))
+    assert.ok(!['value-demo', ...ENDING_STEPS, ...PAYWALL_STEPS].some((step) => steps.includes(step)))
     // The paywall comes once the plan is written and signed, before the short setup.
-    assert.deepEqual(previewSteps.slice(previewSteps.indexOf('signed'), previewSteps.indexOf('signed') + TRIAL_INTRO_STEPS.length + 4), [
+    assert.deepEqual(previewSteps.slice(previewSteps.indexOf('signed'), previewSteps.indexOf('starting-weights') + 1), [
       'signed',
-      ...TRIAL_INTRO_STEPS,
+      ...endingSteps(profile),
       ...PAYWALL_STEPS,
       'starting-weights',
     ])
-    assert.equal(nextOnboardingStep('signed', profile, null, preview), TRIAL_INTRO_STEPS[0])
-    assert.equal(nextOnboardingStep(TRIAL_INTRO_STEPS.at(-1), profile, null, preview), PAYWALL_STEPS[0])
+    assert.equal(nextOnboardingStep('signed', profile, null, preview), 'end-why')
+    assert.equal(nextOnboardingStep('end-regret', profile, null, preview), 'paywall-plans')
     assert.equal(nextOnboardingStep('signed', profile), 'starting-weights')
     // Most answers get a short moment straight after.
     for (const [question, moment] of [
@@ -82,10 +82,9 @@ test('the release lets people start training and reserves the preview paywall fo
     // First run has no plan review: the plan is written, shown, then signed.
     assert.ok(!steps.includes('review'))
     // Questions that only tune the first week come after the plan.
-    for (const late of ['starting-weights', 'gender', 'photo-choice'])
+    for (const late of ['starting-weights', 'photo-choice'])
       assert.ok(steps.indexOf(late) > steps.indexOf('signed'), late)
-    assert.deepEqual(steps.slice(steps.indexOf('chapter-four')), [
-      'chapter-four',
+    assert.deepEqual(steps.slice(steps.indexOf('building-demo')), [
       'building-demo',
       'plan-ready',
       'handled',
@@ -95,7 +94,6 @@ test('the release lets people start training and reserves the preview paywall fo
       'sign',
       'signed',
       'starting-weights',
-      'gender',
       'photo-choice',
       profile.baselineMode === 'manual' ? 'manual' : 'photos',
       'ready-demo',
@@ -115,9 +113,11 @@ test('ages 13 to 17 retain local onboarding and keep adult AI disabled', () => {
   const teen = ageProfile(initial, '13-17')
   assert.equal(teen.goal, 'General fitness')
   assert.equal(canUseAI(teen), false)
-  assert.equal(nextOnboardingStep('age', teen), 'hello')
+  assert.equal(nextOnboardingStep('age', teen), 'gender')
+  assert.equal(nextOnboardingStep('gender', teen), 'hello')
   assert.equal(nextOnboardingStep('hello', teen), 'goal')
-  assert.equal(nextOnboardingStep('photo-choice', teen), 'photos')
+  // First-run teens get the on-phone workout photo, never body photos or AI.
+  assert.equal(nextOnboardingStep('starting-weights', teen), 'photo-teen')
   assert.equal(onboardingSteps(teen).at(-1), 'ready-demo')
   assert.equal(canUseAI(ageProfile(initial, '18+')), true)
   assert.deepEqual(ageChoiceForRange('18+', 'unavailable'), { ageGroup: '13-17', limited: true })

@@ -1,0 +1,116 @@
+.demo {
+  display: grid;
+  grid-template-columns: minmax(320px, 520px) 390px;
+  gap: 56px;
+  justify-content: center;
+  align-items: start;
+  min-height: 100dvh;
+  padding: 32px;
+  box-sizing: border-box;
+  background: #ebe7de;
+  color: #1b1c1f;
+  font-family: 'Hanken Grotesk Variable', system-ui, sans-serif;
+}
+.demo-panel header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+.demo-panel h1 {
+  margin: 0;
+  font: 560 34px/1.05 'Fraunces Variable', Georgia, serif;
+  letter-spacing: -0.03em;
+}
+.demo-panel fieldset {
+  min-width: 0;
+  margin: 0 0 16px;
+  padding: 0;
+  border: 0;
+}
+.demo-panel legend {
+  padding: 0;
+  margin-bottom: 6px;
+  color: #5c5850;
+  font-size: 14px;
+  font-weight: 700;
+}
+.demo-panel fieldset > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.demo-panel button {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1.5px solid #d8d2c5;
+  border-radius: 14px;
+  background: #fcfaf5;
+  color: inherit;
+  font: 600 15px 'Hanken Grotesk Variable', system-ui, sans-serif;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.demo-panel button[aria-pressed='true'],
+.demo-play button {
+  border-color: #1b1c1f;
+  background: #1b1c1f;
+  color: #f4f1ea;
+}
+.demo-phone {
+  position: sticky;
+  top: 24px;
+  height: min(844px, calc(100dvh - 48px));
+  border-radius: 40px;
+  overflow: hidden;
+  /* Keeps the app's full-screen layer inside the phone. */
+  transform: translateZ(0);
+}
+.demo-phone .ink-frame {
+  height: 100%;
+}
+.demo-change {
+  display: none;
+}
+@media (max-width: 860px) {
+  .demo {
+    display: block;
+    padding: 20px 16px 96px;
+  }
+  .demo[data-open='true'] .demo-phone,
+  .demo[data-open='true'] .demo-change,
+  .demo[data-open='false'] .demo-panel {
+    display: none;
+  }
+  .demo[data-open='false'] {
+    padding: 0;
+  }
+  .demo-phone {
+    position: static;
+    height: calc(100dvh - 44px);
+    border-radius: 0;
+  }
+  .demo-change {
+    display: block;
+    width: 100%;
+    height: 44px;
+    border: 0;
+    background: #ebe7de;
+    color: #1b1c1f;
+    font: 700 14px 'Hanken Grotesk Variable', system-ui, sans-serif;
+    cursor: pointer;
+  }
+  .demo-play {
+    position: fixed;
+    inset: auto 0 0;
+    padding: 12px 16px max(env(safe-area-inset-bottom), 16px);
+    background: #ebe7de;
+  }
+  .demo-play button {
+    width: 100%;
+    min-height: 56px;
+    border-radius: 28px;
+    font-size: 17px;
+  }
+}

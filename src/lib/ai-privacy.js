@@ -6,6 +6,17 @@ export const AGE_OPTIONS = [
   ['18+', '18 or over'],
 ]
 
+/** Settings only offer the ages Tally is for. The first age question keeps all three. */
+export const SETTINGS_AGE_OPTIONS = AGE_OPTIONS.filter(([id]) => id !== 'under-13')
+
+/**
+ * Tally is for 13 and over. Once someone says they are under 13 the app stays
+ * closed on this device, so going back and picking another age doesn't open it.
+ * Nothing they saved is deleted.
+ */
+export const isAgeBlocked = (training) =>
+  training?.ageBlocked === true || (training?.onboardingAgeConfirmed === true && training.ageGroup === 'under-13')
+
 export const canUseAI = (profile) =>
   profile?.onboardingAgeConfirmed === true && profile.ageGroup === '18+'
 

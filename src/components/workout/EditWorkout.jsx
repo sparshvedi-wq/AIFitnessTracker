@@ -34,18 +34,25 @@ export default function EditWorkout({ workout, onClose, onSaved }) {
   const toggleWarmup = (i, j) =>
     setExercises((all) =>
       all.map((e, n) =>
-        n === i ? { ...e, sets: e.sets.map((s, m) => (m === j ? { ...s, kind: s.kind === 'warmup' ? 'work' : 'warmup' } : s)) } : e,
+        n === i
+          ? {
+              ...e,
+              sets: e.sets.map((s, m) =>
+                m === j ? { ...s, kind: s.kind === 'warmup' ? 'work' : 'warmup' } : s,
+              ),
+            }
+          : e,
       ),
     )
   const save = () => {
     if (!exercises.length) {
-      setError('Keep at least one exercise, or delete the whole workout instead.')
+      setError('Keep at least one exercise.')
       return
     }
     try {
       const updated = correctWorkout(workout, { date, note, exercises }, today)
       dispatch({ type: 'UPDATE_WORKOUT', workout: updated })
-      toast('Workout corrected · stats updated')
+      toast('Saved')
       onSaved(updated)
     } catch (e) {
       setError(e.message)
@@ -55,7 +62,7 @@ export default function EditWorkout({ workout, onClose, onSaved }) {
     <Modal
       open
       onClose={onClose}
-      title="Edit logged workout"
+      title="Edit workout"
       footer={
         <div>
           {error && (
@@ -64,13 +71,13 @@ export default function EditWorkout({ workout, onClose, onSaved }) {
             </p>
           )}
           <button className="btn-primary min-h-12 w-full" onClick={save}>
-            Save corrections
+            Save
           </button>
         </div>
       }
     >
       <label className="mt-4 block text-[14px]">
-        Workout date
+        Date
         <input
           aria-label="Workout date"
           type="date"
@@ -90,7 +97,7 @@ export default function EditWorkout({ workout, onClose, onSaved }) {
                 className="min-h-11 shrink-0 px-2 text-[13px] text-danger"
                 onClick={() => removeExercise(i)}
               >
-                Remove exercise
+                Remove
               </button>
             )}
           </div>
@@ -149,7 +156,7 @@ export default function EditWorkout({ workout, onClose, onSaved }) {
         </section>
       ))}
       <label className="mt-6 block text-[14px]">
-        Workout notes
+        Note
         <textarea
           aria-label="Workout notes"
           className="input mt-2"
@@ -159,7 +166,6 @@ export default function EditWorkout({ workout, onClose, onSaved }) {
           onChange={(e) => setNote(e.target.value)}
         />
       </label>
-      <p className="mt-4 text-[13px] text-muted">Your history and future plans update.</p>
     </Modal>
   )
 }

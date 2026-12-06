@@ -1,5 +1,8 @@
+import { endingSteps, ENDING_STEPS, isAdult, isTeen } from './ending.js'
+
 export const ONBOARDING_VERSION = 2
-export const TRIAL_INTRO_STEPS = ['trial-year', 'trial-inputs', 'trial-flex', 'trial-learn', 'trial-goal']
+/** The film the ending replaced. Saved drafts still name these. */
+export const TRIAL_INTRO_STEPS = ['trial-one', 'trial-week', 'trial-weeks', 'trial-year', 'trial-name']
 /** Why someone opened Tally. Each answer gets its own demo straight away. */
 export const REASON_OPTIONS = [
   ['lift', 'Not sure what to lift', 'help'],
@@ -8,21 +11,61 @@ export const REASON_OPTIONS = [
   ['consistency', 'I keep falling off', 'repeat'],
 ]
 /** The demo that answers each reason (shown once, so it is skipped later). */
-export const REASON_DEMO = { lift: 'feel-demo', time: 'midworkout-demo', places: 'equipment-demo', consistency: 'rollover-demo' }
+export const REASON_DEMO = {
+  lift: 'feel-demo',
+  time: 'midworkout-demo',
+  places: 'equipment-demo',
+  consistency: 'rollover-demo',
+}
 /**
  * The reason doubles as the obstacle Tally works around, so nobody is asked
  * the same thing twice. These ids are ONBOARDING_BARRIERS keys.
  */
-export const REASON_BARRIERS = { lift: ['unsure'], time: ['time'], places: ['schedule'], consistency: ['starting'] }
+export const REASON_BARRIERS = {
+  lift: ['unsure'],
+  time: ['time'],
+  places: ['schedule'],
+  consistency: ['starting'],
+}
 
 const homeSteps = (p) => [
   ...(p.location === 'home' ? [] : ['home']),
   ...(p.hasHomeSetup || p.location === 'home' ? ['equipment'] : []),
   ...((p.hasHomeSetup || p.location === 'home') && p.equipment?.includes('Dumbbells') ? ['home-loads'] : []),
+  ...((p.hasHomeSetup || p.location === 'home') && p.equipment?.includes('Kettlebell')
+    ? ['home-kettlebells']
+    : []),
+  ...((p.hasHomeSetup || p.location === 'home') && p.equipment?.includes('Barbell & rack')
+    ? ['home-barbell']
+    : []),
   ...(p.location === 'on-the-go' ? ['movement'] : []),
 ]
-const photoSteps = (p) => [
+/** After the photos, adults on first run are offered the AI look-over. */
+export const PHOTO_AI_STEPS = [
+  'photo-ai',
+  'photo-allow',
+  'photo-read',
+  'photo-top',
+  'photo-next',
+  'photo-rest',
+]
+/**
+ * First-run teens (13–17) get no body photos and no AI. In their place: an
+ * optional photo of their first workout that stays on the phone
+ * (lib/workout-photo.js). The saved screen is only there once there's a photo.
+ */
+export const TEEN_PHOTO_STEPS = ['photo-teen', 'photo-teen-saved']
+const teenPhotoSteps = (p) => (p.firstWorkoutPhoto?.id ? TEEN_PHOTO_STEPS : TEEN_PHOTO_STEPS.slice(0, 1))
+const photoSteps = (p, firstRun = false) => [
   ...(!['manual', 'none'].includes(p.baselineMode) && p.ageGroup !== 'under-13' ? ['photos'] : []),
+  // The look-over steps: while they decide, and after a look-over they chose.
+  // Photos kept private (or saved without AI) skip them, Back included.
+  ...(firstRun &&
+  ['photos', 'test'].includes(p.baselineMode) &&
+  isAdult(p) &&
+  (!p.baselinePhotoId || p.baselineReviewed)
+    ? PHOTO_AI_STEPS
+    : []),
   ...(p.baselineMode === 'manual' ? ['manual'] : []),
 ]
 
@@ -30,7 +73,7 @@ const photoSteps = (p) => [
  * First run, four chapters. One question a screen, a short moment after most
  * answers, and a page closing each chapter. The plan is written and signed
  * before the paywall; questions that only tune the first week (starting
- * weights, gender, body photos) come after it.
+ * weights, body photos) come after it.
  */
 function firstRunSteps(p, previewPaywall) {
   const sport = p.wantsSport || p.sports.length
@@ -41,15 +84,21 @@ function firstRunSteps(p, previewPaywall) {
     'reason-moment',
     'about',
     'age',
+    ...(isAdult(p) ? ['exact-age'] : []),
+    'gender',
     'hello',
     'goal',
     'goal-moment',
-    'physique',
+    // Under 18, nobody is asked what they want to look like.
+    ...(['13-17', 'under-13'].includes(p.ageGroup) ? [] : ['physique']),
+    // The day they’re doing this for. It comes back before the paywall.
+    ...(p.ageGroup === 'under-13'
+      ? []
+      : ['target', ...(p.targetBy === 'event' ? ['target-event'] : []), 'target-moment']),
     'experience',
     'experience-moment',
     'page-one',
     // II · Your week
-    'chapter-two',
     'rhythm',
     'rhythm-moment',
     'time',
@@ -61,7 +110,6 @@ function firstRunSteps(p, previewPaywall) {
     'busy-moment',
     'page-two',
     // III · Your body
-    'chapter-three',
     'comfort',
     ...(p.avoidMuscles?.length ? ['comfort-moment'] : []),
     'sports',
@@ -70,7 +118,6 @@ function firstRunSteps(p, previewPaywall) {
     'variety-moment',
     'page-three',
     // IV · Your plan
-    'chapter-four',
     'building-demo',
     'plan-ready',
     'handled',
@@ -80,11 +127,9 @@ function firstRunSteps(p, previewPaywall) {
     'sign',
     'signed',
     // Unlock, then a short setup.
-    ...(previewPaywall ? [...TRIAL_INTRO_STEPS, ...PAYWALL_STEPS] : []),
+    ...(previewPaywall ? [...endingSteps(p), ...PAYWALL_STEPS] : []),
     'starting-weights',
-    'gender',
-    'photo-choice',
-    ...photoSteps(p),
+    ...(isTeen(p) ? teenPhotoSteps(p) : ['photo-choice', ...photoSteps(p, true)]),
     'ready-demo',
   ]
 }
@@ -125,32 +170,115 @@ export function onboardingSteps(p, { previewPaywall = false } = {}) {
     'review',
   ]
 }
-/** The paywall: how the free week works, then the plans. Development builds only until a store is connected. */
-export const PAYWALL_STEPS = ['paywall-reminder', 'paywall-plans']
+/** The paywall. Development builds only until a store is connected. */
+export const PAYWALL_STEPS = ['paywall-plans']
 // Six internal chapters keep progress stable across conditional branches.
 // Steps no longer in the flow stay listed so older saved drafts still resume.
 const CHAPTERS = [
   [
-    'welcome', 'reason', 'reason-moment', 'about', 'age', 'hello', 'goal', 'goal-moment', 'physique', 'experience',
-    'experience-moment', 'page-one',
-    'reason-demo', 'problem', 'fallout', 'loop-demo', 'solution-demo', 'goal-demo', 'barriers',
+    'welcome',
+    'reason',
+    'reason-moment',
+    'about',
+    'age',
+    'exact-age',
+    'gender',
+    'hello',
+    'goal',
+    'goal-moment',
+    'physique',
+    'target',
+    'target-event',
+    'target-moment',
+    'experience',
+    'experience-moment',
+    'page-one',
+    'reason-demo',
+    'problem',
+    'fallout',
+    'loop-demo',
+    'solution-demo',
+    'goal-demo',
+    'barriers',
   ],
   [
-    'chapter-two', 'rhythm', 'rhythm-moment', 'time', 'time-moment', 'location', 'home', 'equipment', 'home-loads',
-    'movement', 'place-moment', 'when', 'busy-moment', 'page-two',
-    'year-demo', 'time-demo', 'compress-demo', 'equipment-demo', 'planning-demo', 'commit',
+    'chapter-two',
+    'rhythm',
+    'rhythm-moment',
+    'time',
+    'time-moment',
+    'location',
+    'home',
+    'equipment',
+    'home-loads',
+    'home-kettlebells',
+    'home-barbell',
+    'movement',
+    'place-moment',
+    'when',
+    'busy-moment',
+    'page-two',
+    'year-demo',
+    'time-demo',
+    'compress-demo',
+    'equipment-demo',
+    'planning-demo',
+    'commit',
   ],
   [
-    'chapter-three', 'comfort', 'comfort-moment', 'sports', 'sport-choice', 'priority', 'sport-moment', 'variety',
-    'variety-moment', 'page-three',
-    'recent-demo', 'recovery-demo', 'fix-demo', 'why-demo', 'barrier-demo', 'photo-demo',
+    'chapter-three',
+    'comfort',
+    'comfort-moment',
+    'sports',
+    'sport-choice',
+    'priority',
+    'sport-moment',
+    'variety',
+    'variety-moment',
+    'page-three',
+    'recent-demo',
+    'recovery-demo',
+    'fix-demo',
+    'why-demo',
+    'barrier-demo',
+    'photo-demo',
   ],
   [
-    'chapter-four', 'building-demo', 'plan-ready', 'handled', 'learns-moment', 'projection', 'pledge', 'sign', 'signed',
-    'review', 'sport-demo', 'squeeze-demo', 'feel-demo', 'midworkout-demo', 'rollover-demo', 'tally-demo', 'path-demo',
-    'proof-demo', 'value-demo',
+    'chapter-four',
+    'building-demo',
+    'plan-ready',
+    'handled',
+    'learns-moment',
+    'projection',
+    'pledge',
+    'sign',
+    'signed',
+    'review',
+    'sport-demo',
+    'squeeze-demo',
+    'feel-demo',
+    'midworkout-demo',
+    'rollover-demo',
+    'tally-demo',
+    'path-demo',
+    'proof-demo',
+    'value-demo',
   ],
-  [...TRIAL_INTRO_STEPS, ...PAYWALL_STEPS, 'paywall', 'offer', 'starting-weights', 'gender', 'photo-choice', 'photos', 'manual', 'ready-demo'],
+  [
+    ...TRIAL_INTRO_STEPS,
+    ...ENDING_STEPS,
+    'paywall-reminder',
+    ...PAYWALL_STEPS,
+    'paywall',
+    'offer',
+    'starting-weights',
+    'photo-choice',
+    'photos',
+    ...PHOTO_AI_STEPS,
+    ...TEEN_PHOTO_STEPS,
+    'manual',
+    'ready-demo',
+  ],
 ]
 const CHAPTER_LABELS = ['You', 'Your week', 'Your body', 'Your plan', 'Setup']
 export function onboardingStage(step) {
@@ -182,8 +310,22 @@ export function editableStep(step) {
   return (
     !/-demo$|-moment$|^page-|^chapter-/.test(step) &&
     ![
-      'reason', 'starting-weights', 'problem', 'fallout', 'pledge', 'hello', 'plan-ready', 'handled', 'projection',
-      'sign', 'signed', ...TRIAL_INTRO_STEPS, ...PAYWALL_STEPS,
+      'reason',
+      'starting-weights',
+      'problem',
+      'fallout',
+      'pledge',
+      'hello',
+      'plan-ready',
+      'handled',
+      'projection',
+      'sign',
+      'signed',
+      'exact-age',
+      'target',
+      'target-event',
+      ...ENDING_STEPS,
+      ...PAYWALL_STEPS,
     ].includes(step)
   )
 }
@@ -199,7 +341,8 @@ export function nextOnboardingStep(step, p, editingGroup = null, options) {
     (editingGroup === 'rhythm' && step === 'rhythm') ||
     (editingGroup === 'sports' &&
       ((step === 'sports' && !p.wantsSport && !p.sports.length) || step === 'priority')) ||
-    (editingGroup === 'location' && !['home', 'equipment', 'home-loads', 'movement'].includes(next))
+    (editingGroup === 'location' &&
+      !['home', 'equipment', 'home-loads', 'home-kettlebells', 'home-barbell', 'movement'].includes(next))
   return finished ? 'review' : next
 }
 /**

@@ -4,6 +4,10 @@ export const angles = ['front', 'side', 'back'] as const;
 export const MAX_IMAGE_BYTES = 3 * 1024 * 1024;
 export const ageGroups = ['13-17', '18+'] as const;
 export type AgeGroup = typeof ageGroups[number];
+/** The areas every photo review rates. Order is the order people see them. */
+export const priorityAreas = ['shoulders', 'chest', 'upperBack', 'biceps', 'triceps', 'core', 'lowerBack', 'glutes', 'quads', 'hamstrings', 'calves'] as const;
+export type PriorityArea = typeof priorityAreas[number];
+export const priorityLevel = z.enum(['steady', 'more', 'most']);
 
 const photo = z.object({
   angle: z.enum(angles),
@@ -57,6 +61,9 @@ export const modelAssessment = z.object({
     reason: z.string().max(500),
   })).max(3),
   limitations: z.array(z.string().max(400)).min(1).max(5),
+  // How much training attention each area gets toward the stated goal. A plan
+  // weighting, never a judgment of the body. Every area is always rated.
+  areaPriorities: z.object(Object.fromEntries(priorityAreas.map((area) => [area, priorityLevel])) as Record<PriorityArea, typeof priorityLevel>).strict(),
 });
 
 export type AssessmentInput = z.infer<typeof assessmentRequest>;
@@ -73,6 +80,7 @@ export function reviewAssessment(result: ModelAssessment) {
     summary: usable ? result.summary : 'Please replace the flagged photos before continuing.',
     observations: usable ? result.observations : [],
     suggestedFocus: usable ? result.suggestedFocus : [],
+    areaPriorities: usable ? result.areaPriorities : null,
     limitations: result.limitations,
   };
 }

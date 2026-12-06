@@ -51,7 +51,7 @@ function Information({ page }) {
         <p>Workout history, settings, training preferences, readiness, measurements and saved check-ins are stored on your device. You can use workout logging without a name, body measurements or photos. Unfinished photo drafts are discarded when opened after seven days. The latest 20 saved check-ins can keep photo previews. A backup you export can include those images.</p>
       </Section>
       <Section title="Age range">
-        <p>Tally uses your age band to show age-appropriate choices. Where the device requires age assurance, Tally asks Apple for an age range and uses it on the device. Tally does not send Apple’s age-range response or declaration method to OpenAI.</p>
+        <p>Tally is for people 13 and over. Anyone who says they are under 13 can’t use the app on that device. Tally uses your age band to show age-appropriate choices. Where the device requires age assurance, Tally asks Apple for an age range and uses it on the device. Tally does not send Apple’s age-range response or declaration method to OpenAI.</p>
       </Section>
       <Section title="Optional AI analysis">
         <p>AI is available only after you confirm you are 18 or older. Each request requires permission. A photo quality check sends the selected images, view labels and age band. A full review also sends your training goal. Activity interpretation sends the description you choose to share. Tally’s server checks the age band for every AI request. Where available, Ask can send the request, calendar date, time zone, place and exercise names to interpret it. An identifier sent to our server helps limit repeated requests. The assistant service can temporarily reuse recent results.</p>

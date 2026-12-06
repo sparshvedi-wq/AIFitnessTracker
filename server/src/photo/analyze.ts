@@ -86,7 +86,13 @@ Describe what is visible in these photos, never a proven anatomical defect or me
 Do not remove ambiguity by sounding certain: withhold an unclear finding instead. Do not manufacture issues.
 Do not convert appearance into a measured size or strength claim. Never guess a left/right side.
 Keep uncertainty in its separate field, and each suggestedFocus reason under 15 words.
-Summary is one short sentence. Use plain, supportive language.`,
+Summary is one short sentence. Use plain, supportive language.
+Rate EVERY area in areaPriorities as a training-emphasis level toward the stated goal, combining the goal
+with what is visible: "most" for the two areas where extra training would move this person toward their goal
+fastest, "more" for areas that would gain from some extra work, "steady" for areas to train the normal amount.
+Use "most" for exactly two areas and "more" for two to five. These are planning weights, not judgments that an
+area is small, weak, flawed or behind; never base one on a left/right difference or on appearance ideals.
+Keep areaPriorities consistent with suggestedFocus. If any view is unusable, still rate every area "steady".`,
       input: [{
         role: 'user',
         content: [

@@ -10,6 +10,7 @@ import {
   bestLifts,
   completeSet,
   currentSet,
+  describeBest,
   describeSets,
   elapsedMs,
   finish,
@@ -19,7 +20,6 @@ import {
   keepGoing,
   lastPerformance,
   makeSessionExercise,
-  nextStep,
   pause,
   removeExercise,
   resume,
@@ -47,18 +47,17 @@ import FormSheet from './FormSheet.jsx'
 import WorkoutSummary from './WorkoutSummary.jsx'
 import WorkoutAdjustments from './WorkoutAdjustments.jsx'
 import { metaOf } from '../../lib/catalog/index.js'
-import { DUMBBELL_MOVES, availableLoads, fitAvailableLoad } from '../../lib/preferences.js'
+import { availableLoads, fitAvailableLoad } from '../../lib/preferences.js'
 import useDialogAccessibility from '../useDialogAccessibility.js'
 import { movementAllowed } from '../../lib/movement-preferences.js'
 import { loadKind, plateBreakdown, startingLoadChoices, stepLoad } from '../../lib/starting-loads.js'
 import { exerciseNote } from '../../lib/exercise-notes.js'
-import { recordPlaceLabel } from '../../lib/places.js'
 import { tallySessions } from '../../lib/milestones.js'
 import FirstSessionIntro from './FirstSessionIntro.jsx'
 import QuickWorkoutActions from './QuickWorkoutActions.jsx'
 import { skipWithUndo, undoQuickSkip, SKIP_REASONS } from '../../lib/workout-quick-actions.js'
 import { SetNumberCard, SetNumberField, WorkoutInfo } from './SetControls.jsx'
-import { loggedSetStats, setEntryPatch } from '../../lib/set-entry.js'
+import { setEntryPatch } from '../../lib/set-entry.js'
 import { exerciseThumb } from '../../lib/exercise-thumbs.js'
 import useFreshTapGuard from '../useFreshTapGuard.js'
 import { profileOf } from '../../lib/planner.js'
@@ -151,7 +150,9 @@ export default function WorkoutPlayer({ session, now, onMinimize, onSaved }) {
       adaptive && (adaptive.weight !== null || adaptive.mode === 'reps')
         ? {
             target: { reps: adaptive.reps, sec: null, weight: adaptive.weight },
-            note: session.schedule?.lighter ? 'Lighter around your activity.' : strengthNote(adaptive, session.unit),
+            note: session.schedule?.lighter
+              ? 'Lighter around your activity.'
+              : strengthNote(adaptive, session.unit),
             up: adaptive.up,
           }
         : session.schedule?.lighter
@@ -160,20 +161,22 @@ export default function WorkoutPlayer({ session, now, onMinimize, onSaved }) {
                 reps: item.reps,
                 sec: item.sec,
                 weight:
-                  def.weighted && last ? Math.max(...last.sets.map((s) => s.weight || 0)) * 0.85 || null : null,
+                  def.weighted && last
+                    ? Math.max(...last.sets.map((s) => s.weight || 0)) * 0.85 || null
+                    : null,
               },
               note: 'Lighter around your activity.',
               up: false,
             }
           : suggestTarget(def, item, last, session.unit)
-    if (DUMBBELL_MOVES.includes(def.id))
-      target.weight = fitAvailableLoad(
-        target.weight,
-        availableLoads(
-          session.equipmentProfile || state.settings.training,
-          session.location || state.settings.training.location,
-        ),
-      )
+    target.weight = fitAvailableLoad(
+      target.weight,
+      availableLoads(
+        session.equipmentProfile || state.settings.training,
+        session.location || state.settings.training.location,
+        def.id,
+      ),
+    )
     update((s) => appendExercise(s, makeSessionExercise(def, item, target, { last, note, up })))
   }
 
@@ -188,7 +191,7 @@ export default function WorkoutPlayer({ session, now, onMinimize, onSaved }) {
       onClick: () => {
         const restored = undoQuickSkip(getActiveWorkout(), change)
         if (restored) dispatch({ type: 'SET_ACTIVE_WORKOUT', session: restored })
-        else toast('Your workout has changed. Nothing was undone.', 'info')
+        else toast('Can’t undo that now', 'info')
       },
     })
   }
@@ -243,13 +246,10 @@ export default function WorkoutPlayer({ session, now, onMinimize, onSaved }) {
           <Icon name="chevronDown" size={20} strokeWidth={2.2} />
         </button>
         <div className="min-w-0 flex-1 text-center">
-          <p className="truncate text-[17px] font-semibold">{session.name}</p>
-          <p className="mt-0.5 text-[13px] text-muted">
-            {cur
-              ? roundInfo(session)
-                ? `Round ${roundInfo(session).round} of ${roundInfo(session).rounds}`
-                : `Exercise ${session.cursor.ex + 1} of ${session.exercises.length}`
-              : 'Add your first exercise'}
+          <p className="truncate text-[17px] font-bold">
+            {cur && roundInfo(session)
+              ? `Round ${roundInfo(session).round} of ${roundInfo(session).rounds}`
+              : session.name}
           </p>
         </div>
         {session.startedAt && session.phase !== 'prepared' && !paused && (
@@ -293,21 +293,19 @@ export default function WorkoutPlayer({ session, now, onMinimize, onSaved }) {
           <span className="icon-tile mb-5 text-accent">
             <Icon name="check" size={24} />
           </span>
-          <p className="text-[14px] text-muted">{cur?.ex.name}</p>
-          <h2 className="mt-2 font-display text-[32px]">Exercise logged</h2>
-          <p className="mt-3 text-[15px] text-muted">Add another or finish up.</p>
+          <h2 className="big">{cur?.ex.name}</h2>
           <button className="btn-primary mt-7 min-h-14 w-full" onClick={() => setPicking(true)}>
             <Icon name="plus" size={18} />
-            Add next exercise
+            Next exercise
           </button>
           <button
             className="btn-secondary mt-3 min-h-12 w-full"
             onClick={() => update((s, n) => keepGoing(addSet(s), n))}
           >
-            Another set of this exercise
+            Another set
           </button>
           <button className="btn-ghost mt-3 min-h-12 w-full" onClick={() => update(finish)}>
-            Finish & review
+            Finish
           </button>
           {session.lastLogged && (
             <button className="btn-ghost min-h-11 w-full text-[14px]" onClick={() => update(undoLastSet)}>
@@ -320,15 +318,9 @@ export default function WorkoutPlayer({ session, now, onMinimize, onSaved }) {
           <span className="icon-tile mb-5 !h-14 !w-14 !rounded-2xl text-accent">
             <Icon name="train" size={28} />
           </span>
-          <h2 className="font-display text-[30px]">Ready to start</h2>
-          <p className="mt-2 text-[14px] leading-relaxed text-muted">
-            {session.exercises.length} {session.exercises.length === 1 ? 'exercise' : 'exercises'} ·{' '}
-            {session.exercises.reduce((n, e) => n + e.sets.filter((s) => s.status !== 'skipped').length, 0)}{' '}
-            sets
-          </p>
-          <p className="mt-3 text-[13px] text-muted">Start easy. Timers start when you tap.</p>
+          <h2 className="big">Ready?</h2>
           <button className="btn-primary mt-5 h-14 w-full" onClick={() => update(beginPrepared)}>
-            Start session
+            Start
           </button>
         </section>
       ) : !cur ? (
@@ -350,7 +342,6 @@ export default function WorkoutPlayer({ session, now, onMinimize, onSaved }) {
           update={update}
           strengthCtx={strengthCtx}
           onShort={(coord) => setCouldnt({ coord, step: 'reps' })}
-          onQuick={() => setQuickOpen(true)}
           onForm={() => setFormOpen(true)}
           onEdit={(field) => {
             setEditingField(field)
@@ -372,15 +363,15 @@ export default function WorkoutPlayer({ session, now, onMinimize, onSaved }) {
             const before = currentSet(live)?.set
             const after = currentSet(next)?.set
             if (!before || !after || after.weight === before.weight) {
-              toast('That’s the lightest weight here. Try fewer reps, or swap it.', 'info')
+              toast('That’s the lightest. Try fewer reps.', 'info')
               return
             }
             dispatch({ type: 'SET_ACTIVE_WORKOUT', session: next })
             const assist = isAssisted(currentSet(next).ex.exId)
             toast(
               assist
-                ? `More help: ${fmtNum(after.weight)} ${session.unit} assistance`
-                : `Lighter: ${fmtNum(after.weight)} ${session.unit} × ${after.reps}`,
+                ? `More help: ${fmtNum(after.weight)} ${session.unit}`
+                : `Now ${fmtNum(after.weight)} ${session.unit} × ${after.reps}`,
               'info',
               {
                 label: 'Undo',
@@ -392,7 +383,7 @@ export default function WorkoutPlayer({ session, now, onMinimize, onSaved }) {
                     now.cursor?.set === live.cursor.set &&
                     currentSet(now)?.set.status === 'todo'
                   if (same) dispatch({ type: 'SET_ACTIVE_WORKOUT', session: live })
-                  else toast('Your workout has moved on. Nothing was undone.', 'info')
+                  else toast('Too late to undo', 'info')
                 },
               },
             )
@@ -402,7 +393,6 @@ export default function WorkoutPlayer({ session, now, onMinimize, onSaved }) {
             setEditingField(field)
             setEditing(true)
           }}
-          onQuick={() => setQuickOpen(true)}
         />
       )}
       {couldnt && (
@@ -420,7 +410,7 @@ export default function WorkoutPlayer({ session, now, onMinimize, onSaved }) {
             const next = markTooHeavy(live, strengthCtx(at), at)
             dispatch({ type: 'SET_ACTIVE_WORKOUT', session: next })
             if (currentSet(next)?.set.weight === currentSet(live)?.set.weight)
-              toast('That’s the lightest weight here. Try fewer reps, or swap it.', 'info')
+              toast('That’s the lightest. Try fewer reps.', 'info')
           }}
           onReps={(reps) =>
             update((s, n) => {
@@ -447,11 +437,17 @@ export default function WorkoutPlayer({ session, now, onMinimize, onSaved }) {
           onClose={() => setWorkingWeightOpen(false)}
           onSave={(numbers) => {
             const now = Date.now()
-            const { session: next, event } = setWorkingWeight(getActiveWorkout() || session, session.cursor.ex, numbers, strengthCtx(now), now)
+            const { session: next, event } = setWorkingWeight(
+              getActiveWorkout() || session,
+              session.cursor.ex,
+              numbers,
+              strengthCtx(now),
+              now,
+            )
             if (event) dispatch({ type: 'LEARNING_EVENT', event })
             dispatch({ type: 'SET_ACTIVE_WORKOUT', session: next })
             setWorkingWeightOpen(false)
-            toast(numbers.reps ? 'Got it. Tally starts from your numbers.' : 'Tally will find your weight again from the next set.', 'info')
+            toast(numbers.reps ? 'Saved' : 'Starting fresh', 'info')
           }}
         />
       )}
@@ -555,6 +551,7 @@ export default function WorkoutPlayer({ session, now, onMinimize, onSaved }) {
           loads={availableLoads(
             session.equipmentProfile || state.settings.training,
             session.location || state.settings.training.location,
+            (editingAt ? session.exercises[editingAt.ex] : cur.ex).exId,
           )}
           onClose={() => {
             setEditing(false)
@@ -587,7 +584,6 @@ export default function WorkoutPlayer({ session, now, onMinimize, onSaved }) {
         onClose={() => setFormOpen(false)}
         exercise={cur?.ex}
         location={session.location}
-        placeName={session.placeName || recordPlaceLabel(session)}
       />
       <ExercisePicker
         open={picking}
@@ -598,11 +594,7 @@ export default function WorkoutPlayer({ session, now, onMinimize, onSaved }) {
       <ConfirmDialog
         open={confirm}
         title={done > 0 ? 'Discard workout?' : 'End this workout?'}
-        message={
-          done > 0
-            ? `You’ve logged ${done} set${done === 1 ? '' : 's'}. Discarding won’t save them.`
-            : 'Nothing has been logged yet, so there’s nothing to save.'
-        }
+        message={done > 0 ? 'Your sets won’t be saved.' : 'Nothing is logged yet.'}
         confirmLabel={done > 0 ? 'Discard' : 'End workout'}
         onConfirm={() => dispatch({ type: 'SET_ACTIVE_WORKOUT', session: null })}
         onClose={() => setConfirm(false)}
@@ -636,8 +628,7 @@ function Screen({ children, onClose, stepKey }) {
 function EmptyStart({ onAdd }) {
   return (
     <section className="workout-intermission mt-7 rounded-hero bg-surface p-6 text-center">
-      <h2 className="font-display text-[26px]">Log a workout</h2>
-      <p className="mx-auto mt-1 max-w-xs text-[14px] text-muted">Add an exercise to start logging sets.</p>
+      <h2 className="big">Log a workout</h2>
       <button onClick={onAdd} className="btn-primary mt-5 h-[52px] w-full">
         <Icon name="plus" size={18} strokeWidth={2.4} />
         Add exercise
@@ -650,14 +641,8 @@ function Paused({ session, onResume }) {
   const cur = currentSet(session)
   return (
     <section className="workout-intermission mt-7 rounded-hero bg-surface p-6 text-center">
-      <h2 className="font-display text-[30px]">Paused</h2>
-      {session.pauseReason && <p className="mt-2 text-[13px] text-muted">{session.pauseReason}</p>}
-      {cur && (
-        <p className="mt-1 text-[14px] text-muted">
-          {session.phase === 'rest' ? 'Resting before' : 'On'} {cur.ex.name}, set {session.cursor.set + 1} of{' '}
-          {cur.ex.sets.length}
-        </p>
-      )}
+      <h2 className="big">Paused</h2>
+      {cur && <p className="mt-2 font-semibold text-muted">{cur.ex.name}</p>}
       {session.phase !== 'rest' && session.phaseLeft != null && (
         <p className="num mt-3 text-[40px]">{fmtClock(session.phaseLeft)}</p>
       )}
@@ -697,140 +682,51 @@ function Countdown({ title, sub, ms, total, onSkip, skipLabel, children, calm = 
   )
 }
 
-function Rest({ session, update, strengthCtx, onShort, onQuick, onEdit, onForm }) {
+function Rest({ session, update, strengthCtx, onShort, onEdit, onForm }) {
   const cur = currentSet(session)
-  const stats = loggedSetStats(session)
-  const planned = session.exercises.reduce(
-    (n, e) => n + e.sets.filter((s) => s.kind !== 'warmup' && s.status !== 'skipped').length,
-    0,
-  )
-  const progress = planned ? stats.sets / planned : 0
-  const trained = session.exercises.filter((e) =>
-    e.sets.some((s) => s.status === 'done' && s.kind !== 'warmup'),
-  ).length
-  // Start next set appears where Log set was tapped.
+  // Start next set appears where Done was tapped.
   const guard = useFreshTapGuard(`${session.cursor?.ex}:${session.cursor?.set}`)
   const thumb = cur && exerciseThumb(cur.ex.exId)
-  const loadSuffix =
-    cur && metaOf(cur.ex.exId)?.load === 'hand'
-      ? ' / hand'
-      : cur && metaOf(cur.ex.exId)?.load === 'assist'
-        ? ' assistance'
-        : ''
   return (
     <section className="workout-stage mt-6 flex flex-1 flex-col">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-1">
-          <h2 className="font-display text-[36px]">Rest</h2>
-          <WorkoutInfo title="Rest">
-            Take the time you need. Tap Start next set when you’re ready. Stats count logged working sets
-            only. Logged load is reps × the recorded weight; dumbbell weights stay per hand, and assistance is
-            excluded. Warm-ups stay in your history.
-          </WorkoutInfo>
-        </div>
-        <button
-          onClick={onQuick}
-          className="inline-flex min-h-11 items-center gap-1.5 px-3 text-[14px] font-semibold text-ink2"
-          aria-label="Adjust workout"
-        >
-          <Icon name="sliders" size={16} />
-          Adjust
-        </button>
-      </div>
+      <h2 className="big text-[40px] leading-none">Rest</h2>
       <RestClock session={session} />
-      <div className="workout-rest-stats my-5 flex flex-1 flex-col items-center justify-center rounded-hero border border-line bg-surface px-5 py-6">
-        <div className="workout-rest-ring relative h-[164px] w-[164px]">
-          <svg viewBox="0 0 164 164" className="h-full w-full -rotate-90" aria-hidden="true">
-            <circle cx="82" cy="82" r="72" fill="none" stroke="rgb(var(--line))" strokeWidth="7" />
-            <circle
-              cx="82"
-              cy="82"
-              r="72"
-              fill="none"
-              stroke="rgb(var(--accent))"
-              strokeWidth="7"
-              strokeLinecap="round"
-              strokeDasharray={`${progress * 452.39} 452.39`}
-              className="transition-[stroke-dasharray] duration-500 motion-reduce:transition-none"
-            />
-          </svg>
-          <div className="absolute inset-0 flex flex-col items-center justify-center">
-            <p className="num text-[56px] leading-none">{stats.sets}</p>
-            <p className="mt-2 text-[14px] text-muted">{stats.sets === 1 ? 'set logged' : 'sets logged'}</p>
-          </div>
-        </div>
-        <div className="workout-rest-grid mt-4 grid w-full grid-cols-2 divide-x divide-line text-center">
-          <div>
-            <p className="num text-[28px]">
-              {stats.reps || (stats.seconds ? fmtClock(stats.seconds * 1000) : 0)}
-            </p>
-            <p className="flex min-h-7 items-center justify-center text-[13px] text-muted">
-              {stats.reps === 1 ? 'rep' : stats.reps || !stats.seconds ? 'reps' : 'movement'}
-            </p>
-          </div>
-          <div>
-            <p className="num text-[28px]">
-              {stats.volume ? fmtNum(stats.volume) : stats.warmupSets || trained}
-            </p>
-            <div className="flex min-h-7 items-center justify-center text-[13px] text-muted">
-              {stats.volume
-                ? `${session.unit} logged`
-                : stats.warmupSets
-                  ? stats.warmupSets === 1
-                    ? 'warm-up set'
-                    : 'warm-up sets'
-                  : trained === 1
-                    ? 'exercise trained'
-                    : 'exercises trained'}
-            </div>
-          </div>
-        </div>
-      </div>
       <TestResult session={session} />
       <FeelPrompt session={session} update={update} strengthCtx={strengthCtx} onShort={onShort} />
       {cur && (
-        <div className="flex items-center gap-3 rounded-[20px] bg-surface px-4 py-2">
+        <div className="flex items-center gap-4 rounded-[26px] bg-surface p-4">
           {thumb && (
-            <img
-              src={thumb}
-              alt=""
-              className="workout-rest-next-thumb h-[64px] w-[64px] shrink-0 rounded-xl object-cover"
-            />
+            <button
+              onClick={onForm}
+              className="exercise-thumb workout-rest-next-thumb !h-[72px] !flex-[0_0_72px]"
+              aria-label="How to do it"
+            >
+              <img src={thumb} alt="" />
+            </button>
           )}
           <button
-            className="min-h-[80px] min-w-0 flex-1 py-1 text-left"
+            className="min-h-[72px] min-w-0 flex-1 text-left"
             onClick={() => onEdit(cur.ex.type === 'time' ? 'sec' : cur.ex.weighted ? 'weight' : 'reps')}
             aria-label="Edit next set"
           >
-            <p className="text-[12px] text-muted">
-              Up next · set {session.cursor.set + 1} of {cur.ex.sets.length}
-            </p>
-            <p className="mt-1 text-[16px] font-semibold leading-tight">{cur.ex.name}</p>
-            <span className="mt-1 inline-flex items-center gap-2 text-[15px] text-accent">
-              <span className="num">
-                {cur.ex.type === 'time'
-                  ? `${cur.set.sec}s`
-                  : `${cur.set.reps}${cur.ex.weighted && loadReady(cur.ex, cur.set) ? ` × ${fmtNum(cur.set.weight)} ${session.unit}${loadSuffix}` : ' reps'}`}
-              </span>
-              <Icon name="edit" size={14} />
+            <span className="block text-[18px] font-bold leading-tight">{cur.ex.name}</span>
+            <span className="mt-1.5 block text-[17px] font-semibold text-accent">
+              {cur.ex.type === 'time'
+                ? `${cur.set.sec} sec`
+                : cur.ex.weighted && loadReady(cur.ex, cur.set)
+                  ? `${fmtNum(cur.set.weight)} ${session.unit} × ${cur.set.reps}`
+                  : `${cur.set.reps} reps`}
             </span>
-          </button>
-          <button
-            onClick={onForm}
-            className="icon-btn h-11 w-11 shrink-0 text-accent"
-            aria-label="Exercise guide"
-          >
-            <Icon name="list" size={20} />
           </button>
         </div>
       )}
       <div className="workout-action-dock mt-4">
         <button onClick={guard(() => update(skipRest))} className="btn-primary min-h-14 w-full text-[17px]">
-          Start next set <Icon name="arrowRight" size={18} />
+          Next set
         </button>
         {session.lastLogged && (
           <button className="btn-ghost mt-2 min-h-11 w-full text-[14px]" onClick={() => update(undoLastSet)}>
-            Undo last set
+            Undo
           </button>
         )}
       </div>
@@ -848,19 +744,25 @@ function RestClock({ session }) {
   }, [])
   const started = session.restStartedAt
   if (!Number.isFinite(started)) return null
-  const paused = (session.pausedMs || 0) - (session.restPausedMs || 0) + (session.pausedAt ? now - session.pausedAt : 0)
+  const paused =
+    (session.pausedMs || 0) - (session.restPausedMs || 0) + (session.pausedAt ? now - session.pausedAt : 0)
   const elapsed = Math.max(0, now - started - paused)
   const lastEx = session.exercises[session.lastLogged?.ex]
   const suggested = (lastEx?.restSec || 0) * 1000
+  const share = suggested ? Math.min(1, elapsed / suggested) : 1
   return (
-    <p className="mt-1 text-[14px] text-muted" aria-live="off">
-      <span className="num text-ink2">Rested {fmtClock(elapsed)}</span>
-      {suggested > 0 && (elapsed < suggested ? ` · about ${fmtClock(suggested)} suggested` : ' · ready when you are')}
-    </p>
+    <div className="rest-clock" aria-live="off">
+      <svg viewBox="0 0 220 220" aria-hidden="true">
+        <circle cx="110" cy="110" r="100" />
+        <circle cx="110" cy="110" r="100" pathLength="1" strokeDasharray={`${share} 1`} />
+      </svg>
+      <p className="big">{fmtClock(elapsed)}</p>
+      {suggested > 0 && elapsed >= suggested && <p>Ready</p>}
+    </div>
   )
 }
 
-function Work({ session, now, update, strengthCtx, onCouldnt, onTooHeavy, onForm, onEdit, onQuick }) {
+function Work({ session, now, update, strengthCtx, onCouldnt, onTooHeavy, onForm, onEdit }) {
   const { state } = useApp()
   // Simple (default): the app sets the numbers; tap one to change it.
   // Advanced: +/− buttons under each number too.
@@ -870,29 +772,19 @@ function Work({ session, now, update, strengthCtx, onCouldnt, onTooHeavy, onForm
   const timed = ex.type === 'time'
   const running = timed && session.phaseEndsAt
   const left = running ? session.phaseEndsAt - now : 0
-  const asDone = {
-    ...session,
-    exercises: session.exercises.map((e, i) =>
-      i !== session.cursor.ex
-        ? e
-        : {
-            ...e,
-            sets: e.sets.map((s, j) => (j === session.cursor.set ? { ...s, status: 'done' } : s)),
-          },
-    ),
-  }
-  const isLast = !nextStep(asDone, session.cursor)
+  const working = ex.sets.filter((s) => s.status !== 'skipped' && s.kind !== 'warmup')
+  const place = working.indexOf(set) + 1
+  // Both numbers share one size, as big as the longer one allows.
   const doseLength = Math.max(String(set.reps || 0).length, set.weight ? fmtNum(set.weight).length : 1)
-  const doseSize =
-    !timed && ex.weighted
-      ? `clamp(${doseLength > 5 ? 24 : 36}px, ${Math.min(20, 48 / doseLength)}vw, ${Math.min(88, 192 / doseLength)}px)`
-      : 'clamp(72px, 26vw, 112px)'
-  const ownLoads = DUMBBELL_MOVES.includes(ex.exId)
-    ? availableLoads(
-        session.equipmentProfile || state.settings.training,
-        session.location || state.settings.training.location,
-      )
-    : []
+  const pair = !timed && ex.weighted && steppers
+  const doseSize = pair
+    ? `clamp(36px, ${Math.min(20, 48 / doseLength)}vw, ${Math.min(88, 192 / doseLength)}px)`
+    : `clamp(56px, min(17dvh, ${Math.min(34, 84 / doseLength)}vw), 136px)`
+  const ownLoads = availableLoads(
+    session.equipmentProfile || state.settings.training,
+    session.location || state.settings.training.location,
+    ex.exId,
+  )
   const weightLabel = `${unit}${metaOf(ex.exId)?.load === 'assist' ? ' assistance' : metaOf(ex.exId)?.load === 'hand' ? ' / hand' : ''}`
   // Stepped numbers are the person's own, like typed ones.
   const editValue = (patch) => update((s) => applyManualEntry(s, s.cursor, patch))
@@ -914,34 +806,22 @@ function Work({ session, now, update, strengthCtx, onCouldnt, onTooHeavy, onForm
 
   return (
     <section className="workout-stage mt-7 flex flex-1 flex-col">
-      <div className="flex min-h-11 items-center justify-between gap-3">
-        <button
-          onClick={() => onEdit(null)}
-          className="badge min-h-11 gap-2 px-3 text-[14px]"
-          aria-label="Change set type or numbers"
-        >
-          {set.kind === 'warmup' ? 'Warmup · ' : ''}Set{' '}
-          {ex.sets.slice(0, session.cursor.set + 1).filter((s) => s.status !== 'skipped').length} of{' '}
-          {ex.sets.filter((s) => s.status !== 'skipped').length}
-          <Icon name="chevronDown" size={13} />
-        </button>
-        <button
-          onClick={onQuick}
-          className="inline-flex min-h-11 items-center gap-1.5 px-2 text-[14px] font-semibold text-ink2"
-          aria-label="Adjust workout"
-        >
-          <Icon name="sliders" size={16} />
-          Adjust
-        </button>
-      </div>
-      <div className="mt-2.5 flex items-end justify-between gap-3">
-        <h2 className="min-w-0 font-display text-[clamp(32px,11vw,48px)] leading-[1.08]">{ex.name}</h2>
-      </div>
-      {ex.phaseLabel && <p className="mt-2 text-[13px] text-accent">{ex.phaseLabel}</p>}
-      <AdjustedNote ex={ex} unit={unit} onEdit={() => onEdit(timed ? 'sec' : ex.weighted ? 'weight' : 'reps')} />
+      <button
+        onClick={() => onEdit(null)}
+        className="min-h-11 self-start pr-3 text-[17px] font-bold text-accent"
+        aria-label="Change set type or numbers"
+      >
+        {set.kind === 'warmup' ? 'Warm-up' : `Set ${place} of ${working.length}`}
+      </button>
+      <h2 className="big mt-1 text-[clamp(34px,11vw,48px)] leading-none">{ex.name}</h2>
+      <AdjustedNote
+        ex={ex}
+        unit={unit}
+        onEdit={() => onEdit(timed ? 'sec' : ex.weighted ? 'weight' : 'reps')}
+      />
       {ex.last && (
-        <p className="mt-2 text-[13px] leading-relaxed text-muted">
-          Last: {describeSets({ ...ex, sets: ex.last.sets }, unit)}
+        <p className="mt-3 font-semibold text-muted">
+          Last time {describeBest({ ...ex, sets: ex.last.sets }, unit)}
         </p>
       )}
       {exerciseNote(state.settings.exerciseNotes, ex.exId, session.location) && (
@@ -951,7 +831,7 @@ function Work({ session, now, update, strengthCtx, onCouldnt, onTooHeavy, onForm
       )}
       {set.test === 'pending' && ex.offer && (
         <p className="mt-2 text-[13px] text-accent" role="status">
-          Test set. {fmtNum(ex.offer.from)} {unit} stays your working weight unless this goes well.
+          Just trying it
         </p>
       )}
       {offer && (
@@ -966,23 +846,24 @@ function Work({ session, now, update, strengthCtx, onCouldnt, onTooHeavy, onForm
       )}
       {ex.sideExtra && session.cursor.set === ex.sets.length - 1 && (
         <p className="mt-2 text-[13px] text-accent">
-          Optional: one extra {ex.sideExtra.side}-side rep, only if comfortable.
+          One extra on your {ex.sideExtra.side} side, if it feels fine
         </p>
       )}
 
       {running ? (
-        <div className="workout-dose mt-6 flex flex-1 flex-col items-center justify-center rounded-hero bg-surface px-5 py-8 text-center">
+        <div className="workout-dose mt-6 flex flex-1 flex-col items-center justify-center rounded-hero px-5 py-8 text-center">
           <p className="num text-[clamp(76px,26vw,112px)] leading-none">{fmtClock(left)}</p>
-          <p className="mt-5 text-[16px] text-muted">Move at a comfortable pace.</p>
         </div>
       ) : (
         <div
-          className="workout-dose mt-6 flex w-full flex-1 flex-col justify-center rounded-hero bg-surface px-5 py-8 text-center"
+          className="workout-dose mt-6 flex w-full flex-1 flex-col justify-center rounded-hero px-3 py-6 text-center"
           style={{ '--workout-dose-size': doseSize }}
           role="group"
           aria-label="Current set targets"
         >
-          <div className="flex w-full items-stretch justify-center gap-3">
+          <div
+            className={`flex w-full justify-center ${steppers ? 'items-stretch gap-3' : 'flex-col-reverse'}`}
+          >
             <SetNumberCard
               label={timed ? 'seconds' : ex.unilateral ? 'reps / side' : 'reps'}
               value={timed ? set.sec : set.reps}
@@ -1016,20 +897,14 @@ function Work({ session, now, update, strengthCtx, onCouldnt, onTooHeavy, onForm
             className="btn-primary mt-5 h-16 w-full shrink-0 text-[18px]"
           >
             <Icon name="play" size={13} filled strokeWidth={0} />
-            Start exercise
+            Start
           </button>
         ) : (
           <button
             onClick={guard(!loadReady(ex, set) ? () => onEdit('weight') : complete)}
             className="btn-primary mt-5 h-16 w-full shrink-0 text-[18px]"
           >
-            {!loadReady(ex, set)
-              ? 'Choose starting weight'
-              : timed
-                ? 'Done early'
-                : isLast
-                  ? 'Log last set'
-                  : 'Log set'}
+            {!loadReady(ex, set) ? 'Pick a weight' : 'Done'}
           </button>
         )}
         {loadReady(ex, set) && set.kind !== 'warmup' && !running && loadMode && (
@@ -1037,29 +912,24 @@ function Work({ session, now, update, strengthCtx, onCouldnt, onTooHeavy, onForm
             <button onClick={guard(onTooHeavy)} className="btn-secondary min-h-12 text-[15px]">
               Too heavy
             </button>
-            <button onClick={onCouldnt} className="btn-secondary min-h-12 text-[15px]">
-              Other problem
+            <button onClick={onForm} className="btn-secondary min-h-12 text-[15px]">
+              How to do it
             </button>
           </div>
         )}
-        {loadReady(ex, set) && set.kind !== 'warmup' && !running && !loadMode && (
-          <button
-            onClick={onCouldnt}
-            className="btn-ghost mt-1 min-h-11 w-full shrink-0 text-[15px] font-semibold text-ink2"
-          >
-            I couldn’t do this
+        {!(loadReady(ex, set) && set.kind !== 'warmup' && !running && loadMode) && (
+          <button onClick={onForm} className="btn-secondary mt-2 min-h-12 w-full shrink-0 text-[15px]">
+            How to do it
           </button>
         )}
-        <button
-          onClick={onForm}
-          className="mt-2 flex min-h-[52px] w-full shrink-0 items-center gap-3 rounded-[18px] border border-accent/40 bg-accent/10 px-4 py-2 text-left text-accent"
-        >
-          <span className="dot h-9 w-9 bg-accent/15">
-            <Icon name="list" size={19} />
-          </span>
-          <span className="flex-1 text-[16px] font-semibold">Exercise guide</span>
-          <Icon name="chevronRight" size={18} />
-        </button>
+        {loadReady(ex, set) && set.kind !== 'warmup' && !running && (
+          <button
+            onClick={onCouldnt}
+            className="btn-ghost min-h-11 w-full shrink-0 text-[15px] font-semibold text-ink2"
+          >
+            I can’t do this
+          </button>
+        )}
       </div>
     </section>
   )
@@ -1068,15 +938,8 @@ function Work({ session, now, update, strengthCtx, onCouldnt, onTooHeavy, onForm
 function Plan({ session, update, onEditLogged }) {
   const cur = session.cursor
   const [expanded, setExpanded] = useState(cur?.ex)
-  const doneEx = session.exercises.filter((e) => e.sets.every((s) => s.status !== 'todo')).length
   return (
     <section className="mt-2">
-      <div className="flex items-baseline justify-between">
-        <h2 className="text-[14px] text-muted">Exercises completed</h2>
-        <span className="text-[13px] text-muted">
-          {doneEx} of {session.exercises.length}
-        </span>
-      </div>
       <div className="mt-2.5 rounded-tuck bg-surface px-4">
         {session.exercises.map((e, i) => {
           const isCur = cur?.ex === i
@@ -1195,35 +1058,29 @@ function More({
       <Modal
         open={open}
         onClose={close}
-        title={panel === 'main' ? 'Workout menu' : 'More controls'}
+        title={panel === 'main' ? 'Workout' : 'More'}
         bodyKey={panel}
         footer={
           <button
             className="btn-primary h-12 w-full"
             onClick={() => (panel === 'main' ? close() : setPanel('main'))}
           >
-            {panel === 'main' ? 'Back to workout' : 'Back to menu'}
+            {panel === 'main' ? 'Done' : 'Back'}
           </button>
         }
       >
         {panel === 'main' ? (
           <div className="mt-3 divide-y divide-line">
-            <MenuRow
-              label="View full plan"
-              detail={`${session.exercises.length} ${session.exercises.length === 1 ? 'exercise' : 'exercises'}`}
-              onClick={onPlan}
-            />
-            {ex && <MenuRow label="Exercise guide" onClick={onForm} />}
-            {ex && session.phase !== 'prepared' && <MenuRow label="Replace exercise" onClick={onReplace} />}
+            <MenuRow label="All exercises" onClick={onPlan} />
+            {ex && <MenuRow label="How to do it" onClick={onForm} />}
+            {ex && session.phase !== 'prepared' && <MenuRow label="Swap exercise" onClick={onReplace} />}
             <MenuRow label="Add exercise" onClick={onAdd} />
             <details className="py-1">
-              <summary className="min-h-12 cursor-pointer py-3 text-[15px] font-semibold">
-                Workout sounds
-              </summary>
+              <summary className="min-h-12 cursor-pointer py-3 text-[15px] font-semibold">Sounds</summary>
               <div className="flex flex-wrap gap-2 pb-3">
                 {[
-                  ['Quiet', false],
-                  ['Sounds', true],
+                  ['Off', false],
+                  ['On', true],
                 ].map(([label, sound]) => (
                   <button
                     key={label}
@@ -1243,12 +1100,12 @@ function More({
             </details>
             <details className="py-1">
               <summary className="min-h-12 cursor-pointer py-3 text-[15px] font-semibold">
-                Weight controls
+                + and − buttons
               </summary>
               <div className="flex flex-wrap gap-2 pb-2">
                 {[
-                  ['Simple', 'simple'],
-                  ['Show + and −', 'advanced'],
+                  ['Off', 'simple'],
+                  ['On', 'advanced'],
                 ].map(([label, value]) => {
                   const on = (state.settings.workout.weightControls || 'simple') === value
                   return (
@@ -1268,32 +1125,27 @@ function More({
                   )
                 })}
               </div>
-              <p className="pb-3 text-[12px] leading-relaxed text-muted">
-                Tally picks your weights and reps. Tap any number to change it yourself.
-              </p>
             </details>
             {session.phase !== 'prepared' &&
               (canFinish ? (
-                <MenuRow label="Finish & review" onClick={onFinish} />
+                <MenuRow label="Finish" onClick={onFinish} />
               ) : (
-                <MenuRow label="End workout" detail="Nothing logged yet" onClick={onDiscard} />
+                <MenuRow label="End workout" onClick={onDiscard} />
               ))}
+            {!['sport', 'manual'].includes(session.kind) && <MenuRow label="Less time" onClick={onShorten} />}
             {!['sport', 'manual'].includes(session.kind) && (
-              <MenuRow label="I have less time" onClick={onShorten} />
-            )}
-            {!['sport', 'manual'].includes(session.kind) && (
-              <MenuRow label="Training somewhere else" onClick={onPlace} />
+              <MenuRow label="Somewhere else" onClick={onPlace} />
             )}
             {ex && session.phase !== 'prepared' && (
               <MenuRow
-                label="Skip this exercise"
+                label="Skip exercise"
                 onClick={() => {
                   onClose()
                   setSkipping(true)
                 }}
               />
             )}
-            <MenuRow label="More controls" onClick={() => setPanel('controls')} />
+            <MenuRow label="More" onClick={() => setPanel('controls')} />
           </div>
         ) : (
           <>
@@ -1312,7 +1164,7 @@ function More({
               <MenuRow label="Add exercise" onClick={onAdd} />
               {ex && !hasDone && session.exercises.length > 1 && (
                 <MenuRow
-                  label="Remove current exercise"
+                  label="Remove exercise"
                   onClick={() => {
                     update((s) => removeExercise(s, session.cursor.ex))
                     close()
@@ -1322,17 +1174,10 @@ function More({
               {ex?.type === 'time' &&
                 session.phase === 'work' &&
                 !session.pausedAt &&
-                !session.phaseEndsAt && (
-                  <MenuRow
-                    label="Log without a timer"
-                    detail="Record the duration you completed yourself"
-                    onClick={onLog}
-                  />
-                )}
+                !session.phaseEndsAt && <MenuRow label="Log without the timer" onClick={onLog} />}
               {ex && exerciseMode(ex, state.customExercises) && (
                 <MenuRow
-                  label="Set your working weight"
-                  detail="Numbers feel off? Tally starts again from yours."
+                  label="Set my weight"
                   onClick={() => {
                     close()
                     onWorkingWeight()
@@ -1341,9 +1186,7 @@ function More({
               )}
             </div>
             <details className="mt-3 rounded-tuck bg-surface2 px-4">
-              <summary className="cursor-pointer py-4 text-[14px] font-semibold">
-                History & session stats
-              </summary>
+              <summary className="cursor-pointer py-4 text-[14px] font-semibold">Stats</summary>
               {ex && (
                 <>
                   <InfoRow
@@ -1351,7 +1194,7 @@ function More({
                     value={
                       ex.last
                         ? `${describeSets({ ...ex, sets: ex.last.sets }, session.unit)} · ${MONTHS[fromKey(ex.last.date).getMonth()]} ${fromKey(ex.last.date).getDate()}`
-                        : 'First time doing this'
+                        : 'First time'
                     }
                   />
                   <InfoRow
@@ -1366,13 +1209,13 @@ function More({
                             : `${best.reps} reps`
                     }
                   />
-                  <InfoRow label="Rest between sets" value={`${ex.restSec}s`} />
+                  <InfoRow label="Rest" value={`${ex.restSec}s`} />
                   {open && panel !== 'main' && <StrengthFacts ex={ex} unit={session.unit} now={Date.now()} />}
                 </>
               )}
-              <InfoRow label="Sets completed" value={String(t.sets)} />
+              <InfoRow label="Sets" value={String(t.sets)} />
               <InfoRow label="Weight moved" value={`${fmtNum(t.volume)} ${session.unit}`} />
-              <InfoRow label="Session time (breaks excluded)" value={fmtClock(elapsedMs(session))} />
+              <InfoRow label="Time" value={fmtClock(elapsedMs(session))} />
             </details>
             <button className="btn-danger-ghost mt-4 min-h-11 w-full" onClick={onDiscard}>
               Discard workout
@@ -1380,7 +1223,7 @@ function More({
           </>
         )}
       </Modal>
-      <Modal open={skipping} onClose={() => setSkipping(false)} title="Why skip this one?">
+      <Modal open={skipping} onClose={() => setSkipping(false)} title="Why skip it?">
         <div className="mt-3 divide-y divide-line">
           {SKIP_REASONS.map(([value, label]) => (
             <MenuRow
@@ -1415,33 +1258,31 @@ function EditSet({ exercise, set, unit, loads = [], focusField, onSave, onClose 
   const [sec, setSec] = useState(String(set.sec ?? ''))
   const [weight, setWeight] = useState(String(set.weight ?? ''))
   const [setKind, setSetKind] = useState(set.kind || 'work')
-  const dumbbell = DUMBBELL_MOVES.includes(exercise.exId)
-  const ownLoads = dumbbell ? loads : []
   // Choices estimated from related exercises win over the generic defaults.
   const choices = !loadReady(exercise, set)
     ? exercise.startChoices?.length
       ? exercise.startChoices
-      : startingLoadChoices(exercise.exId, unit, ownLoads)
+      : startingLoadChoices(exercise.exId, unit, loads)
     : []
   const patch = setEntryPatch(exercise, { reps, sec, weight }, setKind)
   const weightLabel = `${metaOf(exercise.exId)?.load === 'assist' ? 'Assistance' : 'Weight'} · ${unit}${metaOf(exercise.exId)?.load === 'hand' ? ' / hand' : ''}`
   const loadInfo =
     metaOf(exercise.exId)?.load === 'assist'
-      ? 'Enter the assistance shown on the machine. More assistance makes the exercise easier.'
+      ? 'The number on the machine. More makes it easier.'
       : metaOf(exercise.exId)?.load === 'hand'
-        ? 'Enter the weight of one dumbbell, not both added together.'
+        ? 'The weight of one dumbbell.'
         : loadKind(exercise.exId) === 'barbell'
-          ? 'Enter the total weight, including the bar. The plate breakdown appears below.'
-          : 'Enter the weight you use for this set. Start with a load you can move with control.'
+          ? 'The bar and the plates together.'
+          : null
   return (
     <Modal
       open
       onClose={onClose}
-      title="Set numbers"
+      title="Change set"
       subtitle={exercise.name}
       footer={
         <button className="btn-primary h-12 w-full" disabled={!patch} onClick={() => patch && onSave(patch)}>
-          Save numbers
+          Save
         </button>
       }
     >
@@ -1464,7 +1305,7 @@ function EditSet({ exercise, set, unit, loads = [], focusField, onSave, onClose 
                 onChange={setWeight}
                 focus={focusField === 'weight'}
                 info={loadInfo}
-                stepTo={(v, d) => stepLoad(v, d, WEIGHT_STEP[unit] || 5, ownLoads)}
+                stepTo={(v, d) => stepLoad(v, d, WEIGHT_STEP[unit] || 5, loads)}
               />
             )}
             <SetNumberField
@@ -1496,15 +1337,12 @@ function EditSet({ exercise, set, unit, loads = [], focusField, onSave, onClose 
       )}
       <div className="mt-4 flex min-h-11 items-center justify-between">
         <span className="text-[14px] font-semibold">Set type</span>
-        <WorkoutInfo title="Set type">
-          Working sets count toward your training totals and records. Warm-up sets are saved in your history,
-          but do not count toward records.
-        </WorkoutInfo>
+        <WorkoutInfo title="Set type">Warm-up sets don’t count toward your records.</WorkoutInfo>
       </div>
       <div className="segmented" role="radiogroup" aria-label="Set type">
         {[
-          ['work', 'Working set'],
-          ['warmup', 'Warm-up set'],
+          ['work', 'Real set'],
+          ['warmup', 'Warm-up'],
         ].map(([value, label]) => (
           <button
             key={value}

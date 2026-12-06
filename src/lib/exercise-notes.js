@@ -19,11 +19,3 @@ export function withExerciseNote(notes = {}, exId, location, text) {
   return next
 }
 
-// "at the gym", "at home", "on the go", "at Hotel".
-export function atPlace(name) {
-  if (!name) return ''
-  if (name === 'Gym') return 'at the gym'
-  if (name === 'Home') return 'at home'
-  if (name === 'On the go') return 'on the go'
-  return `at ${name}`
-}

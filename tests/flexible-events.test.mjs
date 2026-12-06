@@ -9,7 +9,7 @@ import {
   validTrainingEvent,
   saveTrainingEvent,
 } from '../src/lib/training-events.js'
-import { planSummary } from '../src/lib/presentation.js'
+import { dayNote } from '../src/lib/presentation.js'
 import { sportScheduleContext } from '../src/lib/sport-schedule.js'
 import { buildDailyPlan, buildEventPump, MOVEMENTS, planSeconds } from '../src/lib/planner.js'
 import { historyTimeline, exerciseTrend } from '../src/lib/history-insights.js'
@@ -150,8 +150,8 @@ test('a future occasion cannot take credit for adjustments caused by an earlier 
     ],
   })
   const plan = buildDailyPlan(s, { today, now })
-  assert.match(planSummary(plan), /after moving boxes/)
-  assert.ok(!planSummary(plan).includes('party'))
+  assert.match(dayNote(plan), /after moving boxes/)
+  assert.ok(!dayNote(plan).includes('party'))
 })
 test('event updates and undo retain other events and strip stale occurrence timestamps', () => {
   let p = stateFor().settings.training

@@ -1,5 +1,7 @@
+import './onboarding.css'
 import { useEffect, useRef, useState } from 'react'
 import { canUseAI } from '../../lib/ai-privacy.js'
+import { RetakeError, runPhotoReview } from '../../lib/photo-review-run.js'
 import { HEALTH_NOTICE, InfoButton } from '../AppInformation.jsx'
 import Modal from '../Modal.jsx'
 import Icon from '../Icon.jsx'
@@ -8,7 +10,7 @@ import { Segmented } from '../Ink.jsx'
 import ConfirmDialog from '../ConfirmDialog.jsx'
 import { useApp } from '../../store/AppContext.jsx'
 import { checkinSchedule, profileOf } from '../../lib/planner.js'
-import { PHOTO_ANGLES, photoRequest, pickDevicePhoto, preparePhoto } from '../../lib/photos.js'
+import { PHOTO_ANGLES, pickDevicePhoto, preparePhoto } from '../../lib/photos.js'
 import { isNativeApp } from '../../lib/native.js'
 import { photoDraft } from '../../lib/photo-draft.js'
 import { uid } from '../../lib/id.js'
@@ -31,6 +33,7 @@ export default function PhotoCheckins({
   onBack,
   onManual,
   onComplete,
+  onCaptured,
   initialId,
 }) {
   const { state, dispatch, today, toast, photoPreviews, saveCheckin } = useApp()
@@ -154,6 +157,23 @@ export default function PhotoCheckins({
   const simulate = DEV && synthetic && !liveTest
   const aiAvailable = canUseAI(p) || (DEV && synthetic)
   const allowed = all && (simulate || (aiAvailable && consent))
+  // First-run setup for adults asks about the AI on its own screens after the
+  // photos are taken, so this screen only takes them.
+  const handsOff = onboarding && Boolean(onCaptured) && aiAvailable
+  const handOver = async () => {
+    if (!all || saving.current) return
+    saving.current = true
+    setBusy('Saving photos…')
+    try {
+      await photoDraft('write', { photos, angle, checks, qualityAge: '18+', synthetic, fixtureLoaded, at: Date.now() })
+      onCaptured({ synthetic, simulate })
+    } catch {
+      setError('Couldn’t keep these photos. Free some space and try again.')
+    } finally {
+      saving.current = false
+      setBusy('')
+    }
+  }
   const accept = (photo) => {
     if (!photo) return
     draftTouched.current = true
@@ -261,66 +281,23 @@ export default function PhotoCheckins({
     controller.current = request
     const { signal } = request
     try {
-      if (import.meta.env.DEV && simulate) {
-        setBusy('Reviewing your photos…')
-        const { demoReview } = await import('../../lib/photo-demo.js')
-        if (signal.aborted) return
-        await new Promise((resolve) => {
-          const timer = setTimeout(resolve, 4200)
-          signal.addEventListener('abort', () => {
-            clearTimeout(timer)
-            resolve()
-          }, { once: true })
-        })
-        if (!signal.aborted) await save(demoReview())
-        return
-      }
-      const common = {
-        consent: true,
-        ownPhotosConfirmed: !synthetic,
-        ageGroup: '18+',
-        ...(synthetic ? { synthetic: true } : {}),
-      }
-      for (const a of PHOTO_ANGLES) {
-        setBusy(`Checking ${a} view…`)
-        const cacheKey = `${synthetic}:${common.ageGroup}:${a}:${photos[a].base64}`
-        let quality = qualityCache.current.get(cacheKey)
-        if (!quality) {
-          quality = await photoRequest(
-            '/api/photo-quality',
-            { ...common, photo: { angle: a, base64: photos[a].base64 } },
-            signal,
-          )
-          if (signal.aborted) return
-          qualityCache.current.set(cacheKey, quality)
-        }
-        setChecks((prev) => ({ ...prev, [a]: quality }))
-        if (!quality.usable) {
-          setAngle(a)
-          throw new Error(`${a}: ${quality.feedback}`)
-        }
-      }
-      setBusy('Reviewing your photos…')
-      const review = await photoRequest(
-        '/api/photo-assessments',
-        {
-          ...common,
-          goal: p.goal,
-          photos: PHOTO_ANGLES.map((a) => ({ angle: a, base64: photos[a].base64 })),
-        },
+      const review = await runPhotoReview({
+        photos,
+        goal: p.goal,
+        synthetic,
+        simulate,
         signal,
-      )
-      if (signal.aborted) return
-      if (review.status !== 'ready') {
-        const bad = PHOTO_ANGLES.find((a) => !review.views?.[a]?.usable)
-        if (bad) setAngle(bad)
-        throw new Error(bad ? `${bad}: ${review.views[bad].feedback}` : 'Replace the flagged photos.')
-      }
+        cache: qualityCache.current,
+        onStep: setBusy,
+        onCheck: (a, quality) => setChecks((prev) => ({ ...prev, [a]: quality })),
+      })
+      if (!review || signal.aborted) return
       // Allow a quick success to complete the contact-sheet reveal. Longer real reviews add no wait.
-      const remaining = 1800 - (performance.now() - reviewStarted)
-      if (remaining > 0 && !signal.aborted) await new Promise(resolve => setTimeout(resolve, remaining))
+      const remaining = simulate ? 0 : 1800 - (performance.now() - reviewStarted)
+      if (remaining > 0 && !signal.aborted) await new Promise((resolve) => setTimeout(resolve, remaining))
       if (!signal.aborted) await save(review)
     } catch (e) {
+      if (e instanceof RetakeError) setAngle(e.angle)
       if (!signal.aborted && e.name !== 'AbortError') setError(e.message)
     } finally {
       if (controller.current === request) {
@@ -395,7 +372,7 @@ export default function PhotoCheckins({
             </button>
           ) : null
         }
-        title={onboarding ? 'Your starting photos' : 'Photo check-ins'}
+        title={onboarding ? 'Your starting photos' : 'Photos'}
         subtitle={
           onboarding
             ? null
@@ -430,6 +407,10 @@ export default function PhotoCheckins({
                     </button>
                   )}
                 </>
+              ) : all && handsOff ? (
+                <button className="btn-primary min-h-12 w-full" disabled={Boolean(busy)} onClick={handOver}>
+                  Continue
+                </button>
               ) : all ? (
                 <div className="space-y-2">
                   {aiAvailable && (
@@ -517,7 +498,7 @@ export default function PhotoCheckins({
                 setComparing(false)
               }}
             >
-              Add a check-in
+              Add photos
             </button>
           )
         }
@@ -535,7 +516,7 @@ export default function PhotoCheckins({
         ) : adding ? (
           <>
             <div className={onboarding ? 'photo-angles mt-4' : 'mt-4 grid grid-cols-3 gap-2'} role="group" aria-label="Photo view">
-              {PHOTO_ANGLES.map((a, i) => (
+              {PHOTO_ANGLES.map((a) => (
                 <button
                   key={a}
                   disabled={Boolean(busy)}
@@ -556,8 +537,6 @@ export default function PhotoCheckins({
                       size={14}
                       className="shrink-0"
                     />
-                  ) : !onboarding ? (
-                    <span className="text-[11px] opacity-50">{i + 1}</span>
                   ) : null}
                 </button>
               ))}
@@ -625,7 +604,7 @@ export default function PhotoCheckins({
               onChange={loadFile}
               className="hidden"
             />
-            {all && aiAvailable && !simulate && (
+            {all && aiAvailable && !simulate && !handsOff && (
               <div className="mt-5 space-y-3">
                 <label className="photo-consent">
                   <input className="h-5 w-5 shrink-0" type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
@@ -661,7 +640,7 @@ export default function PhotoCheckins({
                   void photoDraft('clear').catch(() => {})
                 }}
               >
-                Clear photo draft
+                Clear photos
               </button>
               {onboarding && (
                 <button disabled={Boolean(busy)} className="btn-ghost min-h-11 w-full" onClick={onBack}>
@@ -676,7 +655,7 @@ export default function PhotoCheckins({
                     setAdding(false)
                   }}
                 >
-                  Back to check-ins
+                  Back
                 </button>
               )}
             </details>
@@ -797,7 +776,7 @@ export default function PhotoCheckins({
                         </button>
                       ))}
                     </div>
-                    <p className="mt-4 text-[15px] text-muted">Photos saved without AI review.</p>
+                    <p className="mt-4 text-[15px] text-muted">Photos saved.</p>
                   </>
                 )}
                 {!onboarding &&
@@ -811,7 +790,7 @@ export default function PhotoCheckins({
                         aria-expanded={comparing}
                         onClick={() => setComparing((v) => !v)}
                       >
-                        {comparing ? 'Hide comparison' : 'Compare matching views'}
+                        {comparing ? 'Hide' : 'Compare'}
                       </button>
                       {comparing && (
                         <PhotoComparison
@@ -832,9 +811,8 @@ export default function PhotoCheckins({
                     <Field label="Training focus" hideLabel>
                       <details className="mt-4">
                         <summary className="min-h-11 cursor-pointer py-2 text-[13px] text-muted">
-                          Side-to-side preference
+                          One side weaker?
                         </summary>
-                        <p className="text-[12px] text-muted">Base this on a real exercise, not a photo.</p>
                         <Segmented
                           className="mt-3"
                           label="Less capable side"
@@ -867,7 +845,7 @@ export default function PhotoCheckins({
                         </label>
                       </details>
                       <button onClick={applyFocus} className="btn-secondary mt-4 min-h-12 w-full">
-                        Use selected focus in my training
+                        Train this more
                       </button>
                     </Field>
                   )}
@@ -886,7 +864,7 @@ export default function PhotoCheckins({
                 )}
                 {!onboarding && (
                   <button className="btn-danger-ghost mt-4 min-h-11" onClick={() => setDeleting(detail)}>
-                    Delete check-in
+                    Delete
                   </button>
                 )}
               </section>
@@ -895,7 +873,7 @@ export default function PhotoCheckins({
         )}
         {!onboarding && (
           <details className="mt-5 border-t border-line">
-            <summary className="min-h-11 cursor-pointer py-3 text-[13px] text-muted">Check-in rhythm</summary>
+            <summary className="min-h-11 cursor-pointer py-3 text-[13px] text-muted">Remind me</summary>
             <div className="flex gap-2">
               {[14, 28].map((days) => (
                 <Choice
@@ -923,8 +901,8 @@ export default function PhotoCheckins({
       </Modal>
       <ConfirmDialog
         open={Boolean(deleting)}
-        title="Delete this check-in?"
-        message="Its photos, review and focus are removed."
+        title="Delete these photos?"
+        message="They can’t be brought back."
         confirmLabel="Delete"
         onClose={() => setDeleting(null)}
         onConfirm={() => {
@@ -989,9 +967,6 @@ function PhotoComparison({ current, checkins, angle, setAngle, onZoom }) {
           </button>
         ))}
       </div>
-      <p className="mt-3 text-[13px] leading-relaxed text-muted">
-        Lighting and pose change how photos look. Tap to enlarge.
-      </p>
     </div>
   )
 }

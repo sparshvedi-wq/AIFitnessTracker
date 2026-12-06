@@ -1,0 +1,634 @@
+/* The main tabs: Home, Train, Progress and You. Few words, set big. */
+.big {
+  font-family: 'Fraunces Variable', ui-serif, Georgia, serif;
+  font-weight: var(--big-weight);
+  font-variation-settings: var(--big-size);
+  letter-spacing: var(--big-space);
+  font-variant-numeric: lining-nums;
+}
+.dash-title {
+  padding: 6px 0 0;
+  font-size: 40px;
+  line-height: 1;
+  text-wrap: balance;
+}
+
+/* Home fills the phone: the workout takes whatever room the cards leave. */
+.home {
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100dvh - max(env(safe-area-inset-top), 20px) - 112px);
+}
+.home-me {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: rgb(var(--panel));
+  color: #fff;
+  font-size: 17px;
+  font-weight: 800;
+}
+.week-marks {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  margin: 14px 0 16px;
+  color: rgb(var(--muted));
+  font-size: 13px;
+  font-weight: 700;
+}
+.week-marks > span {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+}
+.week-marks i {
+  width: 7px;
+  height: 34px;
+  border-radius: 4px;
+  background: rgb(var(--outline) / 0.5);
+}
+.week-marks .is-today {
+  color: rgb(var(--ink));
+}
+.week-marks .is-today i {
+  width: 9px;
+  background: none;
+  box-shadow: inset 0 0 0 2px rgb(var(--accent));
+}
+.week-marks .is-done i {
+  background: rgb(var(--accent));
+}
+.week-marks .is-fresh {
+  transform-origin: 50% 0;
+  animation: mark-drawn 0.5s 0.25s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+@keyframes mark-drawn {
+  from {
+    transform: scaleY(0);
+  }
+}
+/* A game or event that day. */
+.week-marks b {
+  position: absolute;
+  bottom: -8px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.hero {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 350px;
+  overflow: hidden;
+  padding: 26px 20px 20px 24px;
+  border-radius: 34px;
+  background: rgb(var(--panel));
+  color: #fff;
+}
+/* The figure fades into the panel behind the buttons. */
+.hero::after {
+  position: absolute;
+  z-index: -1;
+  inset: auto 0 0;
+  height: 130px;
+  background: linear-gradient(rgb(var(--panel) / 0), rgb(var(--panel)) 62%);
+  content: '';
+}
+.hero-title {
+  max-width: 54%;
+  line-height: 0.94;
+}
+.hero-detail {
+  margin-top: 14px;
+  font-size: 20px;
+  font-weight: 700;
+}
+.hero-note {
+  max-width: 54%;
+  margin-top: 8px;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.hero-figure {
+  position: absolute;
+  z-index: -1;
+  right: -46px;
+  bottom: 46px;
+  width: 260px;
+  max-width: none;
+  height: calc(100% - 64px);
+  max-height: 390px;
+  object-fit: cover;
+  object-position: 50% 0;
+}
+.hero-tune {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  background: #fff;
+  color: #101114;
+}
+.hero-foot {
+  display: flex;
+  gap: 10px;
+  margin: auto 0 0 -4px;
+}
+.hero-progress {
+  display: block;
+  width: 46%;
+  height: 10px;
+  margin-top: 16px;
+  overflow: hidden;
+  border-radius: 5px;
+  background: rgb(255 255 255 / 0.26);
+}
+.hero-progress i {
+  display: block;
+  height: 100%;
+  border-radius: 5px;
+  background: #fff;
+}
+.hero .hero-go,
+.hero .hero-go:active {
+  width: 100%;
+  min-height: 58px;
+  border-radius: 29px;
+  background: #fff;
+  box-shadow: none;
+  color: #101114;
+  font-size: 18px;
+  font-weight: 800;
+}
+
+.home-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 60px;
+  margin-top: 12px;
+  padding: 0 20px;
+  border-radius: 24px;
+  background: rgb(var(--surface));
+  font-size: 17px;
+  font-weight: 700;
+  text-align: left;
+}
+.home-row.is-dark,
+.home-card.is-dark {
+  background: rgb(var(--ink));
+  color: rgb(var(--bg));
+}
+.home-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 12px;
+}
+.home-cards > :last-child:nth-child(odd) {
+  grid-column: span 2;
+}
+.home-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  height: 142px;
+  padding: 16px;
+  overflow: hidden;
+  border-radius: 26px;
+  background: rgb(var(--surface));
+  text-align: left;
+}
+.home-card b {
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 700;
+  color: rgb(var(--muted));
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.home-card.is-dark b {
+  color: inherit;
+}
+.home-card-value {
+  margin-top: auto;
+  font-size: 38px;
+  line-height: 1;
+}
+.home-card-value.is-small {
+  font-size: 28px;
+}
+.home-card-value small,
+.big small {
+  margin-left: 5px;
+  font: 700 15px 'Hanken Grotesk Variable', system-ui, sans-serif;
+  letter-spacing: 0;
+  opacity: 0.75;
+}
+.home-card .tally-row {
+  color: inherit;
+  height: 30px;
+  margin-top: 2px;
+}
+.home-card .tally-row svg {
+  width: auto;
+  height: 30px;
+}
+.home-card .tally-stroke {
+  stroke: currentColor;
+}
+.home-card-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  margin-top: auto;
+  font-size: 14px;
+  font-weight: 700;
+}
+.home-card-bars > span {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 42%;
+  align-items: center;
+  gap: 8px;
+}
+.home-card-bars em {
+  overflow: hidden;
+  font-style: normal;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.home-card-bars i,
+.muscle-bar {
+  display: block;
+  height: 9px;
+  overflow: hidden;
+  border-radius: 5px;
+  background: rgb(var(--surface-2));
+}
+.home-card-bars u,
+.muscle-bar u {
+  display: block;
+  height: 100%;
+  border-radius: 5px;
+  background: rgb(var(--accent));
+}
+
+/* Short rows: a name, and at most one thing beside it. */
+.dash-rows {
+  margin-top: 14px;
+  padding: 4px 20px;
+  border-radius: 28px;
+  background: rgb(var(--surface));
+}
+.dash-rows > * {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 62px;
+  border-top: 1px solid rgb(var(--line));
+  font-size: 17px;
+  font-weight: 700;
+  text-align: left;
+}
+.dash-rows > :first-child {
+  border-top: 0;
+}
+.dash-rows em {
+  min-width: 0;
+  margin-left: auto;
+  overflow: hidden;
+  color: rgb(var(--muted));
+  font-style: normal;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dash-rows > * > span:first-child {
+  flex-shrink: 0;
+  max-width: 70%;
+}
+.dash-rows .is-link {
+  color: rgb(var(--accent));
+}
+.dash-seg {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  margin-top: 18px;
+  padding: 4px;
+  border-radius: 26px;
+  background: rgb(var(--surface-2));
+}
+.dash-seg button {
+  min-height: 46px;
+  border-radius: 23px;
+  color: rgb(var(--muted));
+  font-size: 16px;
+  font-weight: 700;
+}
+.dash-seg [aria-checked='true'] {
+  background: rgb(var(--surface));
+  color: rgb(var(--ink));
+}
+.dark .dash-seg [aria-checked='true'] {
+  background: rgb(var(--outline));
+}
+.dash-box {
+  margin-top: 14px;
+  padding: 22px;
+  border-radius: 30px;
+  background: rgb(var(--surface));
+}
+.dash-panel {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  width: 100%;
+  margin-top: 14px;
+  padding: 22px;
+  overflow: hidden;
+  border-radius: 30px;
+  background: rgb(var(--panel));
+  color: #fff;
+  text-align: left;
+}
+
+.panel-figure {
+  position: absolute;
+  z-index: -1;
+  top: 12px;
+  right: -14px;
+  width: 190px;
+  max-width: none;
+  height: 240px;
+  object-fit: cover;
+  object-position: 50% 0;
+}
+/* A chart on the colored panel is drawn in white. */
+.on-panel {
+  --accent: 255 255 255;
+}
+.five-weeks {
+  display: grid;
+  grid-template-columns: repeat(7, 10px);
+  gap: 9px 12px;
+}
+.five-weeks i {
+  width: 5px;
+  height: 18px;
+  border-radius: 3px;
+  background: rgb(var(--outline) / 0.55);
+}
+.five-weeks .is-done {
+  background: rgb(var(--accent));
+}
+.five-weeks .is-future {
+  opacity: 0.4;
+}
+.muscle-row {
+  display: grid;
+  grid-template-columns: 118px 1fr;
+  align-items: center;
+  gap: 10px;
+  font-size: 17px;
+  font-weight: 700;
+}
+.muscle-row em {
+  color: rgb(var(--muted));
+  font-style: normal;
+}
+.muscle-row .muscle-bar {
+  height: 14px;
+  border-radius: 7px;
+}
+/* Artwork on a colored panel fades in; no gray loading box behind it. */
+:is(.hero-figure, .panel-figure) {
+  transition: opacity 0.25s;
+}
+:is(.hero-figure, .panel-figure):not([data-loaded]) {
+  background: none;
+  opacity: 0;
+  animation: none;
+}
+
+/* Train */
+.time-row {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 8px;
+  margin-top: 20px;
+}
+.time-row button {
+  min-width: 0;
+  height: 62px;
+  border-radius: 22px;
+  background: rgb(var(--surface));
+  font-size: 24px;
+}
+.time-row [aria-checked='true'] {
+  background: rgb(var(--panel));
+  color: #fff;
+}
+.dash-go {
+  width: 100%;
+  min-height: 60px;
+  margin-top: 12px;
+  border-radius: 30px;
+  background: rgb(var(--ink));
+  color: rgb(var(--bg));
+  box-shadow: none;
+  font-size: 18px;
+  font-weight: 800;
+}
+.dash-go:disabled {
+  opacity: 0.4;
+}
+.train-tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 26px;
+}
+.train-tiles button {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 112px;
+  padding: 16px;
+  border-radius: 26px;
+  background: rgb(var(--surface));
+  font-size: 18px;
+  font-weight: 700;
+  text-align: left;
+}
+/* The icon keeps its size when a label takes two lines. */
+.train-tiles svg {
+  flex: none;
+  color: rgb(var(--accent));
+}
+
+/* Your look */
+.look-colors {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 16px 0;
+  justify-items: center;
+  margin-top: 26px;
+}
+.look-colors button {
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+}
+.look-colors [aria-checked='true'] {
+  box-shadow:
+    0 0 0 4px rgb(var(--surface)),
+    0 0 0 7px rgb(var(--accent));
+}
+
+:root[data-letters='clear'] :is(.week-marks, .home-card b) {
+  font-size: 16px;
+}
+:root[data-letters='clear'] .hero-detail {
+  font-size: 23px;
+}
+:root[data-letters='clear'] .hero .hero-go {
+  min-height: 64px;
+  font-size: 21px;
+}
+@media (max-width: 359px) {
+  .hero-figure {
+    right: -80px;
+  }
+  .dash-title {
+    font-size: 34px;
+  }
+}
+.tally-reduce-motion .week-marks .is-fresh {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .week-marks .is-fresh {
+    animation: none;
+  }
+}
+
+/* Inside a workout: the numbers sit on the person's color. */
+.workout-dose .bg-bg {
+  border-color: transparent;
+  background: rgb(255 255 255 / 0.18);
+  color: #fff;
+}
+.rest-clock {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 240px;
+  margin: 14px 0;
+  color: rgb(var(--accent));
+  font-size: 17px;
+  font-weight: 700;
+}
+.rest-clock svg {
+  position: absolute;
+  width: 230px;
+  height: 230px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-width: 12;
+  transform: rotate(-90deg);
+}
+.rest-clock circle:first-child {
+  stroke: rgb(var(--outline) / 0.5);
+}
+.rest-clock circle:last-child {
+  transition: stroke-dasharray 1s linear;
+}
+.rest-clock .big {
+  color: rgb(var(--ink));
+  font-size: 60px;
+  line-height: 1.05;
+}
+
+/* Bigger text, from Settings. */
+.tally-large-text :is(.dash-rows > *, .home-row, .muscle-row) {
+  font-size: 20px;
+}
+.tally-large-text :is(.train-tiles button, .dash-go, .hero-go) {
+  font-size: 21px;
+}
+.tally-large-text :is(.dash-seg button, .home-card b, .home-card-bars, .week-marks, .setup-choices button) {
+  font-size: 17px;
+}
+.tally-large-text .home-card-bars {
+  gap: 2px;
+  font-size: 16px;
+}
+.tally-large-text .home-card b {
+  flex: none;
+}
+.tally-large-text .hero-detail {
+  font-size: 23px;
+}
+
+/* Before a workout: time, place and how they feel, one tap to change. */
+.setup-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+}
+.setup-choices button {
+  min-height: 48px;
+  padding: 0 18px;
+  border-radius: 24px;
+  background: rgb(var(--lit));
+  color: rgb(var(--accent-ink));
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.session-progress {
+  height: 3px;
+  margin-top: 18px;
+  border-radius: 9px;
+  overflow: hidden;
+  background: rgb(var(--line));
+}
+.session-progress > span {
+  display: block;
+  height: 100%;
+  background: rgb(var(--accent));
+  transition: width 280ms ease;
+}
+.custom-duration {
+  margin-top: 24px;
+  font-size: 16px;
+  font-weight: 700;
+}

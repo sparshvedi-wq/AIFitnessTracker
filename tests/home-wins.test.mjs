@@ -6,7 +6,7 @@ import { noteFocusSuggestions } from '../src/lib/profile-notes.js'
 import { lastRecordedAt } from '../src/components/training/usePlanningTime.js'
 import { planningContext } from '../src/lib/engine/recommend.js'
 import { profileOf, readinessOf } from '../src/lib/planner.js'
-import { planSummary } from '../src/lib/presentation.js'
+import { dayNote } from '../src/lib/presentation.js'
 import { buildDailyPlan } from '../src/lib/planner.js'
 import { addDays } from '../src/lib/date.js'
 
@@ -94,7 +94,7 @@ test('Home plans from no earlier than the last saved workout', () => {
 test('the first session has no summary line on the card; its own screen explains it', () => {
   const plan = buildDailyPlan(defaultState(), { today })
   assert.equal(plan.firstSession, true)
-  assert.equal(planSummary(plan), '')
+  assert.equal(dayNote(plan), '')
 })
 
 test('a manual starting profile does not keep applying an older photo priority', () => {

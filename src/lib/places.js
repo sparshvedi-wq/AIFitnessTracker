@@ -3,7 +3,8 @@
 //
 // Every place has a type that decides how planning treats it:
 //   gym        everything a gym has; optionally the dumbbell sizes there
-//   equipment  only the equipment listed (Home works this way)
+//   equipment  only the equipment listed (Home works this way), with the
+//              dumbbells, kettlebells and barbell weight it has
 //   space      no equipment; space and position preferences decide the moves
 //
 // The built-in places keep their original profile fields (`equipment`,
@@ -43,6 +44,8 @@ function builtIn(profile, id) {
       type: 'equipment',
       equipment: profile.equipment || [],
       dumbbells: profile.homeDumbbells || [],
+      kettlebells: profile.homeKettlebells || [],
+      barbellMax: profile.homeBarbellMax || null,
       quiet: Boolean(profile.homeQuiet),
     }
   return {
@@ -60,6 +63,8 @@ function complete(place) {
   return {
     equipment: [],
     dumbbells: [],
+    kettlebells: [],
+    barbellMax: null,
     quiet: false,
     ...place,
     builtIn: isBuiltInPlace(place.id),
@@ -95,29 +100,6 @@ export function recordPlaceLabel(workout) {
 }
 
 /** A short line describing what a place offers. */
-export function placeSummary(place) {
-  if (place.type === 'gym') {
-    const base = place.dumbbells.length
-      ? `Full gym · dumbbells to ${Math.max(...place.dumbbells)}`
-      : 'Full gym equipment'
-    return place.equipment.length ? `${base} · ${place.equipment.length} extra` : base
-  }
-  if (place.type === 'space') {
-    const m = place.movement || {}
-    const fit =
-      m.position === 'seated'
-        ? 'seated'
-        : m.space === 'small'
-          ? 'small space'
-          : m.position === 'standing'
-            ? 'standing'
-            : 'your space'
-    return `Bodyweight · ${fit}${place.quiet ? ' · quiet' : ''}`
-  }
-  const listed = place.equipment.join(' · ') || 'Bodyweight'
-  return place.quiet ? `${listed} · quiet` : listed
-}
-
 /** A saved place's fields only; anything else in the object is ignored. */
 function validPlace(place) {
   return (
@@ -158,6 +140,8 @@ export function updatePlace(profile, id, patch) {
       ...profile,
       ...('equipment' in patch ? { equipment: patch.equipment } : {}),
       ...('dumbbells' in patch ? { homeDumbbells: patch.dumbbells } : {}),
+      ...('kettlebells' in patch ? { homeKettlebells: patch.kettlebells } : {}),
+      ...('barbellMax' in patch ? { homeBarbellMax: patch.barbellMax } : {}),
       ...('quiet' in patch ? { homeQuiet: patch.quiet } : {}),
     }
   if (id === 'on-the-go') return 'movement' in patch ? { ...profile, onTheGo: patch.movement } : profile
@@ -169,6 +153,7 @@ export function updatePlace(profile, id, patch) {
     type: p.type,
     equipment: p.type === 'equipment' || p.type === 'gym' ? p.equipment || [] : [],
     dumbbells: p.type === 'space' ? [] : p.dumbbells || [],
+    ...(p.type === 'equipment' ? { kettlebells: p.kettlebells || [], barbellMax: p.barbellMax || null } : {}),
     ...(p.type === 'space' ? { movement: p.movement } : {}),
     quiet: p.type === 'gym' ? false : Boolean(p.quiet),
   })

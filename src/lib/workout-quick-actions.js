@@ -2,12 +2,12 @@ import { finish, skipExercise, enterWork, openRest } from './workout.js'
 import { sessionFingerprint } from './engine/replan.js'
 
 export const SKIP_REASONS = [
-  ['time', 'Short on time'],
-  ['soreness', 'Sore or feels overworked'],
-  ['pain', 'Pain or discomfort'],
-  ['equipment', 'Equipment unavailable'],
-  ['dislike', 'Prefer something else'],
-  ['other', 'Just this time'],
+  ['time', 'No time'],
+  ['soreness', 'Too sore'],
+  ['pain', 'Pain'],
+  ['equipment', 'Equipment taken'],
+  ['dislike', 'Don’t like it'],
+  ['other', 'Just today'],
 ]
 
 // The reason must reach the saved outcome, not just change the screen.

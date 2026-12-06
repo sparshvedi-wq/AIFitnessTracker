@@ -1,11 +1,11 @@
 import { useMemo, useRef, useState } from 'react'
 import Modal from '../Modal.jsx'
 import { useApp } from '../../store/AppContext.jsx'
-import { currentSet, lastPerformance, describeSets } from '../../lib/workout.js'
+import { currentSet, lastPerformance, describeBest } from '../../lib/workout.js'
 import { replacementOptions, replaceCurrentExercise, shortenSession } from '../../lib/workout-adjustments.js'
 import { applyReplan, previewReplan } from '../../lib/engine/replan.js'
 import { profileOf } from '../../lib/planner.js'
-import { placeSummary, placesOf } from '../../lib/places.js'
+import { placesOf } from '../../lib/places.js'
 import { finishForTime } from '../../lib/workout-quick-actions.js'
 
 export default function WorkoutAdjustments({ mode, session, onClose, onApply }) {
@@ -26,15 +26,14 @@ export default function WorkoutAdjustments({ mode, session, onClose, onApply }) 
         },
       })
     onApply((s, now) => replaceCurrentExercise(s, def, state, now))
-    toast(remember ? 'Exercise swapped · preference remembered' : 'Swapped for this session')
+    toast(remember ? 'Swapped from now on' : 'Swapped')
   }
   if (mode === 'place') return <PlaceChange session={session} onClose={onClose} />
   return (
     <Modal
       open
       onClose={onClose}
-      title={mode === 'swap' ? 'Use another exercise' : 'Less time today?'}
-      subtitle={mode === 'swap' ? cur?.ex.name : 'Keep what you logged. Shorten only what is left.'}
+      title={mode === 'swap' ? 'Swap exercise' : 'How long is left?'}
       footer={
         mode === 'shorten' ? (
           <div className="grid gap-1">
@@ -42,10 +41,10 @@ export default function WorkoutAdjustments({ mode, session, onClose, onApply }) 
               className="btn-primary min-h-12 w-full"
               onClick={() => {
                 onApply((s, now) => shortenSession(s, minutes, now))
-                toast('Remaining work shortened · reassessed next time, not owed', 'info')
+                toast('Shortened', 'info')
               }}
             >
-              Fit remaining work to {minutes} min
+              Shorten it
             </button>
             <button className="btn-ghost min-h-11 w-full" onClick={() => onApply(finishForTime)}>
               Finish now
@@ -56,9 +55,6 @@ export default function WorkoutAdjustments({ mode, session, onClose, onApply }) 
     >
       {mode === 'swap' ? (
         <>
-          <p className="mt-3 text-[14px] leading-relaxed text-muted">
-            These fit your equipment and comfort. Logged sets stay saved.
-          </p>
           <div className="mt-4 divide-y divide-line">
             {choices.map((def) => {
               const last = lastPerformance(
@@ -68,33 +64,27 @@ export default function WorkoutAdjustments({ mode, session, onClose, onApply }) 
               return (
                 <button key={def.id} onClick={() => swap(def)} className="min-h-16 w-full py-4 text-left">
                   <span className="block text-[16px] font-semibold">{def.name}</span>
-                  <span className="mt-1 block text-[13px] text-muted">
-                    {last
-                      ? 'Last: ' + describeSets({ ...def, sets: last.sets }, session.unit)
-                      : def.weighted
-                        ? 'First time · choose a comfortable starting weight'
-                        : def.type === 'time'
-                          ? 'Timed movement · no added load'
-                          : 'Bodyweight · no added load'}
-                  </span>
+                  {last && (
+                    <span className="mt-1 block text-[14px] text-muted">
+                      {describeBest({ ...def, sets: last.sets }, session.unit)}
+                    </span>
+                  )}
                 </button>
               )
             })}
           </div>
           {!choices.length && (
-            <p className="mt-5 rounded-tuck bg-surface2 p-4 text-[14px]">
-              Nothing fits here. Skip it, or change your preferences.
-            </p>
+            <p className="mt-5 rounded-tuck bg-surface2 p-4 text-[14px]">Nothing else fits here.</p>
           )}
           <label className="mt-4 flex min-h-12 items-center gap-3 text-[14px]">
             <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
-            Use this swap next time too
+            Always swap this
           </label>
         </>
       ) : (
         <>
           <fieldset className="mt-5">
-            <legend className="mb-3 text-[14px] font-semibold">Time you have left</legend>
+            <legend className="sr-only">Time you have left</legend>
             <div className="grid grid-cols-3 gap-2">
               {[5, 10, 15].map((n) => (
                 <button
@@ -140,12 +130,12 @@ function PlaceChange({ session, onClose }) {
     const result = applyReplan(state.activeWorkout, preview)
     if (result.status === 'stale') {
       applying.current = false
-      setNotice('Your workout changed, so the preview was updated. Check it and apply again.')
+      setNotice('Your workout changed. Check it again.')
       setAttempt((n) => n + 1)
       return
     }
     if (result.status === 'applied') dispatch({ type: 'SET_ACTIVE_WORKOUT', session: result.session })
-    toast(`Rest of the workout set for ${preview.placeName}`, 'info')
+    toast(`Now at ${preview.placeName}`, 'info')
     onClose()
   }
   const d = preview.ok ? preview.diff : null
@@ -153,19 +143,18 @@ function PlaceChange({ session, onClose }) {
     <Modal
       open
       onClose={onClose}
-      title="Training somewhere else?"
-      subtitle="Logged sets stay exactly as they are."
+      title="Where are you now?"
       footer={
         <div className="flex gap-2">
           <button className="btn-secondary min-h-12 flex-1" onClick={onClose}>
-            Keep as is
+            Cancel
           </button>
           <button
             className="btn-primary min-h-12 flex-1"
             disabled={!preview.ok || !preview.changed}
             onClick={apply}
           >
-            Apply
+            Change
           </button>
         </div>
       }
@@ -184,7 +173,6 @@ function PlaceChange({ session, onClose }) {
           >
             <span className="min-w-0 flex-1 text-left">
               <span className="block truncate text-[16px] font-semibold">{p.name}</span>
-              <span className="mt-0.5 block truncate text-[12px] text-muted">{placeSummary(p)}</span>
             </span>
           </button>
         ))}
@@ -196,10 +184,7 @@ function PlaceChange({ session, onClose }) {
       )}
       {d && (
         <section className="mt-5" aria-live="polite">
-          <h3 className="text-[14px] font-semibold">What changes</h3>
-          {!preview.changed && (
-            <p className="mt-2 text-[13px] text-muted">Everything left already fits here.</p>
-          )}
+          {!preview.changed && <p className="mt-2 text-[13px] text-muted">Nothing changes.</p>}
           <ul className="mt-2 space-y-2 text-[13px] text-ink2">
             {d.replaced.map((r) => (
               <li key={`r-${r.from}`}>
@@ -207,13 +192,8 @@ function PlaceChange({ session, onClose }) {
               </li>
             ))}
             {d.removed.map((r) => (
-              <li key={`x-${r.exId}`}>{r.name}: left out; nothing suitable here</li>
+              <li key={`x-${r.exId}`}>{r.name} is left out</li>
             ))}
-            {d.kept.length > 0 && (
-              <li className="text-muted">
-                {d.kept.length} {d.kept.length === 1 ? 'exercise stays' : 'exercises stay'} as planned
-              </li>
-            )}
           </ul>
         </section>
       )}

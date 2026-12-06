@@ -1,6 +1,7 @@
 import { addDays, todayKey } from './date.js'
 import { resolvePlace } from './places.js'
-import { allMeta } from './catalog/index.js'
+import { allMeta, metaOf } from './catalog/index.js'
+import { loadLimits } from './strength/loads.js'
 
 export const DEFAULT_DISPLAY = { metricLight: false, largeText: false, reducedMotion: false }
 // Exercises logged with a dumbbell's weight (per hand, or the one held), so
@@ -8,17 +9,42 @@ export const DEFAULT_DISPLAY = { metricLight: false, largeText: false, reducedMo
 export const DUMBBELL_MOVES = allMeta()
   .filter((m) => ['hand', 'one'].includes(m.load) && m.equipment.flat().includes('db'))
   .map((m) => m.id)
+// Common sizes to pick from. Anything else can be typed.
+export const DUMBBELL_SIZES = {
+  lb: [5, 10, 15, 20, 25, 30, 35, 40, 45, 50],
+  kg: [2, 4, 6, 8, 10, 12, 14, 16, 20, 24],
+}
+export const KETTLEBELL_SIZES = {
+  lb: [10, 15, 20, 26, 35, 44, 53, 62, 70],
+  kg: [4, 6, 8, 12, 16, 20, 24, 28, 32],
+}
+export const BARBELL_MAX = { lb: [95, 135, 185, 225, 275, 315], kg: [40, 60, 80, 100, 120, 140] }
 export function displayOf(state) {
   return { ...DEFAULT_DISPLAY, ...state.settings?.display }
 }
 export function hasTrainingTarget(settings) {
   return settings.workout?.goalMode === 'target'
 }
-export function availableLoads(profile, location) {
-  const values = resolvePlace(profile, location).dumbbells
-  return [...new Set((values || []).filter((v) => Number.isFinite(v) && v > 0 && v <= 2000))].sort(
-    (a, b) => a - b,
-  )
+const cleanSizes = (values) =>
+  [...new Set((values || []).filter((v) => Number.isFinite(v) && v > 0 && v <= 2000))].sort((a, b) => a - b)
+/**
+ * Everything that can be loaded at a place. A list is the exact sizes there
+ * (empty: any size); null means that kit isn't there at all.
+ */
+export function loadsAt(profile, location) {
+  const place = resolvePlace(profile, location)
+  const listed = place.type === 'equipment'
+  const has = (kit) => !listed || place.equipment.includes(kit)
+  return {
+    dumbbells: has('Dumbbells') ? cleanSizes(place.dumbbells) : null,
+    kettlebells: has('Kettlebell') ? cleanSizes(listed ? place.kettlebells : []) : null,
+    barbellMax: listed && has('Barbell & rack') && place.barbellMax > 0 ? place.barbellMax : null,
+  }
+}
+/** The exact weights at a place: its dumbbells, or what one exercise can use. */
+export function availableLoads(profile, location, exId = null) {
+  if (exId) return loadLimits(loadsAt(profile, location), metaOf(exId)).sizes
+  return cleanSizes(resolvePlace(profile, location).dumbbells)
 }
 export function parseLoads(text) {
   if (!text.trim()) return []

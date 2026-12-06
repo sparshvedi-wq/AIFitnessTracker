@@ -121,7 +121,8 @@ type Usage = { at: number; feature: 'assist'; outcome: string; cached: boolean; 
 
 export function createAssistService(interpreter: Interpreter, now: () => number = Date.now) {
   const cache = new Map<string, { at: number; value: AssistOutput }>()
-  const daily = new Map<string, { day: string; count: number }>()
+  let day = ''
+  const daily = new Map<string, number>()
   const usage: Usage[] = []
   const record = (entry: Omit<Usage, 'at' | 'feature'>) => {
     usage.push({ at: now(), feature: 'assist', ...entry })
@@ -152,13 +153,18 @@ export function createAssistService(interpreter: Interpreter, now: () => number 
       record({ outcome: 'ok', cached: true, latencyMs: 0, inputTokens: 0, outputTokens: 0 })
       return { status: 'ok' as const, output: hit.value, cached: true }
     }
-    const day = request.today
-    const used = daily.get(request.clientId)
-    if (used && used.day === day && used.count >= ASSIST_LIMITS.perClientPerDay) {
+    // The day comes from the server: a date sent by the client could reset its own budget.
+    const today = new Date(started).toISOString().slice(0, 10)
+    if (today !== day) {
+      day = today
+      daily.clear()
+    }
+    const used = daily.get(request.clientId) || 0
+    if (used >= ASSIST_LIMITS.perClientPerDay) {
       record({ outcome: 'budget', cached: false, latencyMs: 0, inputTokens: 0, outputTokens: 0 })
       return { status: 'budget' as const }
     }
-    daily.set(request.clientId, { day, count: used && used.day === day ? used.count + 1 : 1 })
+    daily.set(request.clientId, used + 1)
     const timeout = AbortSignal.timeout(ASSIST_LIMITS.timeoutMs)
     const combined = AbortSignal.any([signal, timeout])
     try {

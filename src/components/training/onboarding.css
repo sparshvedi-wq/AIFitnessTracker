@@ -614,31 +614,6 @@
 .equipment-status {
   min-height: 20px;
 }
-.session-progress {
-  height: 3px;
-  margin-top: 18px;
-  border-radius: 9px;
-  overflow: hidden;
-  background: rgb(var(--line));
-}
-.session-progress > span {
-  display: block;
-  height: 100%;
-  background: rgb(var(--accent));
-  transition: width 280ms ease;
-}
-.custom-duration {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  margin-top: 20px;
-  padding-top: 16px;
-  border-top: 1px solid rgb(var(--line));
-  font-size: 14px;
-  color: rgb(var(--muted));
-}
-
 @keyframes mannequin-arrive {
   from {
     opacity: 0;

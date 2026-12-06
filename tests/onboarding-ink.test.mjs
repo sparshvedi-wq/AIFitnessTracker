@@ -4,13 +4,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { defaultState } from '../src/lib/storage.js'
+import { SPORTS } from '../src/lib/sports.js'
 import { onboardingSteps, PAYWALL_STEPS } from '../src/lib/onboarding.js'
 import {
   firstRunStep,
   inkProgress,
-  pageOneParts,
-  pageThreeParts,
-  pageTwoParts,
+  pageRows,
   planSummary,
   weekDays,
   weekLine,
@@ -23,12 +22,11 @@ const profiles = [
   { ...base, location: 'home', hasHomeSetup: true, equipment: ['Dumbbells'], sports: ['tennis'], wantsSport: true, avoidMuscles: ['Shoulders'], baselineMode: 'manual' },
   { ...base, location: 'on-the-go', baselineMode: 'none' },
 ]
-const text = (parts) => parts.map((part) => (typeof part === 'string' ? part : part.answer)).join('')
 
 test('four chapters, each closed by a page, in order', () => {
   for (const p of profiles) {
     const steps = onboardingSteps(p)
-    const pages = ['page-one', 'chapter-two', 'page-two', 'chapter-three', 'page-three', 'chapter-four', 'signed']
+    const pages = ['page-one', 'page-two', 'page-three', 'signed']
     const at = pages.map((s) => steps.indexOf(s))
     assert.ok(at.every((i, k) => i > -1 && (!k || i > at[k - 1])), String(at))
     assert.equal(new Set(steps).size, steps.length)
@@ -49,8 +47,8 @@ test('the tally only moves forward and finishes all four chapters', () => {
       }
       assert.equal(inkProgress('signed', steps).chapter, 4)
       assert.equal(inkProgress('ready-demo', steps).chapter, 5)
-      assert.equal(inkProgress('chapter-two', steps).chapter, 2)
-      assert.equal(inkProgress('chapter-two', steps).marks, 0)
+      assert.equal(inkProgress('rhythm', steps).chapter, 2)
+      assert.equal(inkProgress('rhythm', steps).marks, 0)
     }
 })
 
@@ -68,24 +66,28 @@ test('pages say the answers back in words, never numbers, and each answer opens 
     sports: ['tennis'],
     variety: 'balanced',
   }
-  const one = pageOneParts(p)
-  const two = pageTwoParts(p, { goalMode: 'target', weeklyGoal: 3 })
-  const three = pageThreeParts(p)
-  assert.equal(text(one), 'You want to get stronger. You’re just starting out, and time is what usually gets in the way.')
-  assert.equal(text(two), 'You’ll train three days a week, for half an hour, at the gym and at home, mostly in the evening.')
-  assert.equal(text(three), 'We’ll go easy on your shoulders, keep you fresh for tennis, and add a new move now and then.')
+  const target = { goalMode: 'target', weeklyGoal: 3 }
+  const answers = (page, profile = p, options = target) => pageRows(page, profile, options).map((row) => row.answer)
+  assert.deepEqual(answers('page-one'), ['Get stronger', 'A fresh start', 'The short days'])
+  assert.deepEqual(answers('page-two'), ['Three evenings a week', 'Half an hour', 'At the gym and at home'])
+  assert.deepEqual(answers('page-three'), ['Shoulders', 'Tennis', 'Interesting'])
   const steps = onboardingSteps(p)
-  for (const parts of [one, two, three])
-    for (const part of parts) {
-      if (typeof part === 'string') continue
-      assert.ok(steps.includes(part.step), part.step)
-      assert.ok(steps.indexOf(part.step) < steps.indexOf('chapter-four'), part.step)
+  for (const page of ['page-one', 'page-two', 'page-three'])
+    for (const { step, lead, answer } of pageRows(page, p, target)) {
+      assert.ok(steps.indexOf(step) > -1 && steps.indexOf(step) < steps.indexOf(page), step)
+      assert.ok(!/\d/.test(lead + answer), answer)
     }
-  for (const line of [text(one), text(two), text(three), ...writingLines(p, { goalMode: 'target', weeklyGoal: 3 })])
-    assert.ok(!/\d/.test(line), line)
-  // Without a weekly target, or optional answers, the sentences still read.
-  assert.equal(text(pageTwoParts({ ...p, trainingTime: undefined }, { goalMode: 'flexible', weeklyGoal: 3 })), 'You’ll train whenever you’re free, for half an hour, at the gym and at home.')
-  assert.equal(text(pageThreeParts({ ...base, variety: 'familiar' })), 'We’ll keep the moves familiar.')
+  for (const line of writingLines(p, target)) assert.ok(!/\d/.test(line), line)
+  // Without a weekly target, or optional answers, every row still has one.
+  assert.equal(answers('page-two', p, { goalMode: 'flexible', weeklyGoal: 3 })[0], 'Whenever you’re free')
+  assert.deepEqual(answers('page-three', base), ['Nothing for now', 'Everyday life', 'Interesting'])
+})
+
+test('a sport with two names reads like one', () => {
+  const line = (id) => writingLines({ ...base, sports: [id] }, { goalMode: 'flexible' }).at(-1)
+  const id = (name) => SPORTS.find((s) => s.name.startsWith(name)).id
+  assert.equal(line(id('Soccer')), 'Fresh for soccer')
+  assert.equal(line(id('Rugby')), 'Fresh for rugby or American football')
 })
 
 test('the week, the plan card and the signed line follow the answers', () => {
@@ -104,6 +106,7 @@ test('drafts saved on a retired screen resume on one that exists', () => {
   for (const old of [
     'reason-demo', 'solution-demo', 'goal-demo', 'year-demo', 'equipment-demo', 'recent-demo', 'photo-demo', 'review',
     'feel-demo', 'midworkout-demo', 'path-demo', 'paywall', 'value-demo', 'barrier-time-demo',
+    'trial-one', 'trial-name', 'paywall-reminder', 'chapter-two', 'chapter-three', 'chapter-four',
   ])
     assert.ok(steps.includes(firstRunStep(old)), `${old} → ${firstRunStep(old)}`)
   assert.equal(firstRunStep('goal'), 'goal')

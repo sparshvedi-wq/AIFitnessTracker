@@ -67,7 +67,7 @@ function RoutineDraft({ open, routine, onClose }) {
   function save() {
     const name = draft.name.trim() || 'My workout'
     dispatch({ type: 'SAVE_ROUTINE', routine: { ...draft, name } })
-    toast(isExisting ? 'Routine updated' : 'Routine saved')
+    toast('Saved')
     onClose()
   }
 
@@ -91,7 +91,7 @@ function RoutineDraft({ open, routine, onClose }) {
               </button>
             )}
             <button onClick={save} disabled={!canSave} className="btn-primary flex-1">
-              Save routine
+              Save
             </button>
           </div>
         }
@@ -102,7 +102,7 @@ function RoutineDraft({ open, routine, onClose }) {
             value={draft.name}
             onChange={(e) => setDraft((d) => ({ ...d, name: e.target.value }))}
             className="input"
-            placeholder="e.g. Push day"
+            placeholder="Push day"
           />
         </label>
 
@@ -113,7 +113,7 @@ function RoutineDraft({ open, routine, onClose }) {
               onClick={() => setDraft((d) => ({ ...d, circuit: false }))}
               className={`segment ${!draft.circuit ? 'segment-active' : ''}`}
             >
-              Straight sets
+              One at a time
             </button>
             <button
               onClick={() => setDraft((d) => ({ ...d, circuit: true }))}
@@ -122,23 +122,12 @@ function RoutineDraft({ open, routine, onClose }) {
               Circuit
             </button>
           </div>
-          <p className="mt-1.5 px-1 text-[13px] text-muted">
-            {draft.circuit
-              ? 'One set of each, round after round.'
-              : 'All sets of one exercise, then the next.'}
-          </p>
         </div>
 
         <div className="mb-2 mt-5 flex items-center justify-between">
           <h3 className="section-title px-0">Exercises</h3>
-          {canSave && <span className="text-[13px] text-muted">About {estimateMinutes(draft)} min</span>}
+          {canSave && <span className="text-[13px] text-muted">{estimateMinutes(draft)} min</span>}
         </div>
-
-        {draft.items.length === 0 && (
-          <div className="rounded-2xl border border-dashed border-line px-4 py-6 text-center text-sm text-muted">
-            Add your first exercise to get started.
-          </div>
-        )}
 
         <ul className="space-y-2.5">
           {draft.items.map((item, i) => {
@@ -218,8 +207,7 @@ function RoutineDraft({ open, routine, onClose }) {
       {itemActions !== null && (
         <Modal
           open
-          title="Exercise options"
-          subtitle={findExercise(draft.items[itemActions]?.exId, state.customExercises)?.name}
+          title={findExercise(draft.items[itemActions]?.exId, state.customExercises)?.name}
           onClose={() => closeItemActions()}
         >
           <div className="mt-2 divide-y divide-line">
@@ -248,7 +236,7 @@ function RoutineDraft({ open, routine, onClose }) {
               }}
             >
               <Icon name="trash" size={20} />
-              <span className="font-semibold">Remove from routine</span>
+              <span className="font-semibold">Remove</span>
             </button>
           </div>
         </Modal>
@@ -256,9 +244,9 @@ function RoutineDraft({ open, routine, onClose }) {
 
       <ConfirmDialog
         open={confirmDiscard}
-        title="Discard routine changes?"
-        message="Your saved routine stays unchanged."
-        confirmLabel="Discard changes"
+        title="Leave without saving?"
+        message="Your changes will be lost."
+        confirmLabel="Leave"
         onConfirm={onClose}
         onClose={() => setConfirmDiscard(false)}
       />
@@ -273,7 +261,7 @@ function RoutineDraft({ open, routine, onClose }) {
       <ConfirmDialog
         open={confirmDelete}
         title="Delete routine?"
-        message={`"${draft.name || 'This routine'}" will be removed. Past workouts stay in your history.`}
+        message="Your past workouts stay."
         onConfirm={() => {
           dispatch({ type: 'DELETE_ROUTINE', id: draft.id })
           toast('Routine deleted', 'info')

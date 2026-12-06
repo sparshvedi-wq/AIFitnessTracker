@@ -51,6 +51,9 @@ export const DEFAULT_PROFILE = {
   quiet: false,
   homeQuiet: false,
   homeDumbbells: [],
+  homeKettlebells: [],
+  // The heaviest total the home barbell can hold; null when not set.
+  homeBarbellMax: null,
   places: [],
   // Exercises someone asked never to be suggested. They can still pick them by hand.
   excludedExercises: [],
@@ -217,7 +220,6 @@ export function buildEventPump(state, event, options = {}) {
   const items = [],
     used = new Set()
   const unit = state.settings.weightUnit
-  const sizes = availableLoads(p, location)
   const activities = pastActivityLoad(p, { today, now: options.now ?? Date.now() })
   for (const m of pool.sort(
     (a, b) =>
@@ -242,6 +244,7 @@ export function buildEventPump(state, event, options = {}) {
     if (def.weighted) {
       // Easy by design: the strength model plans it with several reps left,
       // on weights the equipment here can hold.
+      const sizes = availableLoads(p, location, m.id)
       const target = strengthTarget({
         exId: m.id,
         def,

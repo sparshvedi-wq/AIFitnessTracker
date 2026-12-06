@@ -14,9 +14,13 @@ export function convertStateUnits(state, to) {
     ...profile,
     homeDumbbells: (profile?.homeDumbbells || []).map((v) => weight(v, source)),
     gymDumbbells: (profile?.gymDumbbells || []).map((v) => weight(v, source)),
+    homeKettlebells: (profile?.homeKettlebells || []).map((v) => weight(v, source)),
+    homeBarbellMax: weight(profile?.homeBarbellMax ?? null, source),
     places: (profile?.places || []).map((place) => ({
       ...place,
       dumbbells: (place.dumbbells || []).map((v) => weight(v, source)),
+      ...(place.kettlebells ? { kettlebells: place.kettlebells.map((v) => weight(v, source)) } : {}),
+      ...(place.barbellMax ? { barbellMax: weight(place.barbellMax, source) } : {}),
     })),
   })
   const sets = (items, source) =>

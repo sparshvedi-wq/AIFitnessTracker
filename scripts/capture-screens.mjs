@@ -66,33 +66,35 @@ const SCREENS = [
   { name: 'home-full', state: () => trainedState(), full: true },
   { name: 'home-large-text', state: () => trainedState({ display: { largeText: true } }) },
   { name: 'home-dark', state: () => ({ ...trainedState(), settings: { ...trainedState().settings, theme: 'dark' } }) },
-  { name: 'session-setup', state: () => trainedState(), steps: [{ click: 'Review workout' }] },
+  { name: 'session-setup', state: () => trainedState(), steps: [{ click: 'Start' }] },
   {
     name: 'session-setup-why',
     state: () => trainedState(),
-    steps: [{ click: 'Review workout' }, { click: 'Session options', by: 'label' }, { click: 'Why this session?' }],
+    steps: [{ click: 'Start' }, { click: 'Session options', by: 'label' }, { click: 'Why this session?', optional: true }],
   },
-  { name: 'history', state: () => trainedState(), steps: [{ click: 'History', by: 'nav' }] },
+  { name: 'train', state: () => trainedState(), steps: [{ click: 'Train', by: 'nav' }] },
+  { name: 'progress', state: () => trainedState(), steps: [{ click: 'Progress', by: 'nav' }] },
+  { name: 'you', state: () => trainedState(), steps: [{ click: 'You', by: 'nav' }] },
   { name: 'home-low-energy', state: () => withToday(trainedState(), { energy: 'low' }) },
   { name: 'home-unwell', state: () => withToday(trainedState(), { energy: 'low', unwell: true }) },
   {
     name: 'preferences-learning',
     state: () => trainedState(),
-    steps: [{ click: 'You', by: 'nav' }, { click: 'Training preferences' }, { click: 'Variety', optional: true }],
+    steps: [{ click: 'You', by: 'nav' }, { click: 'Your plan' }, { click: 'More' }, { click: 'Variety', optional: true }],
   },
-  { name: 'ask-open', state: () => trainedState(), steps: [{ click: 'Ask or adjust', optional: true }] },
+  { name: 'ask-open', state: () => trainedState(), steps: [{ click: 'Change today', by: 'label', optional: true }] },
   {
     name: 'ask-result',
     state: () => trainedState(),
     steps: [
-      { click: 'Ask or adjust', optional: true },
+      { click: 'Change today', by: 'label', optional: true },
       { type: 'Show workouts over the past 30 days', optional: true },
     ],
   },
   {
     name: 'ask-preview',
     state: () => trainedState(),
-    steps: [{ click: 'Ask or adjust', optional: true }, { type: 'Only 15 minutes today', optional: true }],
+    steps: [{ click: 'Change today', by: 'label', optional: true }, { type: 'Only 15 minutes today', optional: true }],
   },
 ]
 

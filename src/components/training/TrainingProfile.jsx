@@ -1,4 +1,3 @@
-import { count } from '../../lib/presentation.js'
 import './onboarding.css'
 import { physiqueOptions, physiqueChoice } from '../../lib/physique-preferences.js'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -9,9 +8,8 @@ import { useApp } from '../../store/AppContext.jsx'
 import { profileOf, buildDailyPlan, todayChoice } from '../../lib/planner.js'
 import { buildSession, prepareSession } from '../../lib/workout.js'
 import { unlockAudio } from '../../lib/coach.js'
-import { availableLoads } from '../../lib/preferences.js'
+import { loadsAt } from '../../lib/preferences.js'
 import { SPORTS } from '../../lib/sports.js'
-import { findExercise } from '../../lib/exercises.js'
 import {
   ONBOARDING_VERSION,
   onboardingSteps,
@@ -30,23 +28,22 @@ import { INTRO_CTA, INTRO_SLIDES } from './OnboardingIntro.jsx'
 import { reducedMotion } from './story-kit.jsx'
 // After the story styles, so Paper wins where both style the same thing.
 import './onboarding-paper.css'
-import { BASELINE_MINUTES, baselineDue, buildBaselineSession, preferShortFirstSession } from '../../lib/baseline.js'
+import { baselineDue, buildBaselineSession, preferShortFirstSession } from '../../lib/baseline.js'
 import { startingSessionPreview } from '../../lib/onboarding-story.js'
-import { AGE_OPTIONS, ageProfile, checkAgeChoice } from '../../lib/ai-privacy.js'
+import { AGE_OPTIONS, ageProfile, canUseAI, checkAgeChoice } from '../../lib/ai-privacy.js'
 import { HEALTH_NOTICE, InfoButton } from '../AppInformation.jsx'
 import {
   initialBaselineMetric,
   manualEntryOf,
   readManualBaseline,
 } from '../../lib/starting-profile.js'
-import { PlanRibbon, SetupHeader, SetupRecap } from './SetupVisuals.jsx'
+import { SetupHeader, SetupRecap } from './SetupVisuals.jsx'
 import { ArtOptions, QuestionHead, StoryOptions } from './OnboardingQuestions.jsx'
-import { FirstSession } from './OnboardingStoryMore.jsx'
 import InkOnboarding from './InkOnboarding.jsx'
 import { firstRunStep } from '../../lib/onboarding-ink.js'
+import { ENDING_STEPS } from '../../lib/ending.js'
 import { ONBOARDING_BARRIERS, toggleOnboardingBarrier } from '../../lib/onboarding-demo.js'
 import { EXPERIENCE_OPTIONS, TIME_OPTIONS, VARIETY_OPTIONS } from '../../lib/onboarding-questions.js'
-import ExerciseThumbs from '../ExerciseThumbs.jsx'
 import { onboardingScene } from '../../lib/onboarding-art.js'
 import BodyAreaPicker from './BodyAreaPicker.jsx'
 import EnvironmentFields from './EnvironmentFields.jsx'
@@ -80,6 +77,8 @@ const TITLES = {
   home: 'Do you also train at home?',
   equipment: 'What’s at home?',
   'home-loads': 'Which dumbbells are at home?',
+  'home-kettlebells': 'Which kettlebells are at home?',
+  'home-barbell': 'How heavy can your barbell go?',
   movement: 'What works in your space?',
   time: 'How much time usually works?',
   rhythm: 'How often can you train?',
@@ -146,9 +145,12 @@ export default function TrainingProfile({ onClose, onStart, initialGroup = null 
   const { state, dispatch, toast, today } = useApp()
   const returning =
     state.settings.training.completed && state.settings.training.onboardingVersion === ONBOARDING_VERSION
+  // One answer opened from You: change it, save it, and nothing else. Closing
+  // without saving keeps the plan as it was.
+  const single = Boolean(returning && initialGroup)
   // Opening one answer from You starts from the saved plan, not an unfinished
   // edit left in the draft.
-  const draft = returning && initialGroup ? null : state.settings.training.onboardingDraft
+  const draft = single ? null : state.settings.training.onboardingDraft
   const [p, setP] = useState(() => ({ baselineMode: 'none', ...profileOf(state), ...(draft?.profile || {}) }))
   const [name, setName] = useState(draft?.name ?? state.settings.name)
   const [weeklyGoal, setWeeklyGoal] = useState(draft?.weeklyGoal || state.settings.workout.weeklyGoal)
@@ -167,7 +169,7 @@ export default function TrainingProfile({ onClose, onStart, initialGroup = null 
     const saved = draft?.step || (returning ? initialGroup || 'review' : 'welcome')
     const steps = onboardingSteps(p, ONBOARDING_OPTIONS)
     if (!returning && !p.onboardingAgeConfirmed && steps.indexOf(saved) > steps.indexOf('age')) return 'age'
-    if (!DEV && ['value-demo', 'offer', 'paywall', ...TRIAL_INTRO_STEPS, ...PAYWALL_STEPS].includes(saved)) {
+    if (!DEV && ['value-demo', 'offer', 'paywall', 'paywall-reminder', ...TRIAL_INTRO_STEPS, ...ENDING_STEPS, ...PAYWALL_STEPS].includes(saved)) {
       return !returning && !p.onboardingAgeConfirmed ? 'age' : returning ? 'review' : 'starting-weights'
     }
     return saved
@@ -269,7 +271,7 @@ export default function TrainingProfile({ onClose, onStart, initialGroup = null 
   }, [state.settings.training])
   const committing = useRef(false)
   useEffect(() => {
-    if (committing.current) return
+    if (single || committing.current) return
     const flush = () => {
       if (committing.current) return
       const onboardingDraft = {
@@ -295,7 +297,7 @@ export default function TrainingProfile({ onClose, onStart, initialGroup = null 
       clearTimeout(timer)
       document.removeEventListener('visibilitychange', background)
     }
-  }, [p, current, name, weeklyGoal, goalMode, editingGroup, responseFor, dispatch])
+  }, [p, current, name, weeklyGoal, goalMode, editingGroup, responseFor, dispatch, single])
   const set = (patch) => setP((prev) => ({ ...prev, ...patch }))
   // Save an answer and move on at once ("Not sure yet"), with the steps that
   // answer brings.
@@ -303,13 +305,27 @@ export default function TrainingProfile({ onClose, onStart, initialGroup = null 
     const next = { ...p, ...patch }
     move(nextOnboardingStep(step, next, editingGroup, ONBOARDING_OPTIONS), next)
   }
-  const pickAge = async (selected) => {
+  const pickAge = async (selected, band) => {
     setCheckingAge(true)
     try {
       const { ageGroup, limited } = await checkAgeChoice(selected)
+      // Under 13 closes the app on this device. The answers so far stay put.
+      if (ageGroup === 'under-13') {
+        dispatch({
+          type: 'UPDATE_SETTINGS',
+          patch: { training: { ...latestTraining.current, ageGroup, onboardingAgeConfirmed: true, ageBlocked: true } },
+        })
+        return
+      }
       const teenGoal = ageGroup !== '18+' && p.goal === 'Lose weight'
-      set(ageProfile(p, ageGroup))
-      if (limited) toast('The age check couldn’t finish. You can keep training and retry in Training preferences.', 'info')
+      // A different range means picking the exact age again. Only adults are asked.
+      const adult = ageGroup === '18+' && band
+      set({
+        ...ageProfile(p, ageGroup),
+        ageBand: adult || undefined,
+        exactAge: adult && adult === p.ageBand ? p.exactAge : undefined,
+      })
+      if (limited) toast('The age check couldn’t finish. You can keep training and retry in Training settings.', 'info')
       else if (teenGoal) toast('Under 18, plans focus on fitness, so your goal is now Feel fitter.')
     } finally {
       setCheckingAge(false)
@@ -318,6 +334,7 @@ export default function TrainingProfile({ onClose, onStart, initialGroup = null 
   const toggle = (key, value) =>
     set({ [key]: p[key].includes(value) ? p[key].filter((v) => v !== value) : [...p[key], value] })
   const persist = (next = step, profile = p, group = editingGroup, responseStep = responseFor) =>
+    !single &&
     dispatch({
       type: 'UPDATE_SETTINGS',
       patch: {
@@ -342,6 +359,10 @@ export default function TrainingProfile({ onClose, onStart, initialGroup = null 
   // Without a new profile, keep the latest one: a story screen may have just
   // saved an answer in the same tick (the pledge's hold).
   const move = (next, profile = null) => {
+    if (single && next === 'review') {
+      finish(null, false, profile || p)
+      return
+    }
     const to = steps.indexOf(next)
     setSlide(to !== -1 && to < index ? 'back' : 'fwd')
     setResponseFor(null)
@@ -358,9 +379,10 @@ export default function TrainingProfile({ onClose, onStart, initialGroup = null 
   const skipStart = preferShortFirstSession(p)
   // The answer to "When's your first workout?": only "Right now" opens one.
   const startsNow = p.firstSession === 'now'
-  const finish = (choice = null, startTraining = false) => {
+  const finish = (choice = null, startTraining = false, answers = p) => {
     committing.current = true
-    const { onboardingDraft, manualEntry: unused, firstSessionMode: _mode, ...profile } = p
+    // What they told the ending before the paywall was only for that.
+    const { onboardingDraft, manualEntry: unused, firstSessionMode: _mode, story: _story, picked: _picked, ...profile } = answers
     if (!returning && skipStart && !profile.baseline) profile.baseline = { status: 'skipped', at: Date.now() }
     // The plan they chose on the preview paywall, for when a store is connected.
     if (choice)
@@ -384,7 +406,7 @@ export default function TrainingProfile({ onClose, onStart, initialGroup = null 
     dispatch({ type: 'UPDATE_SETTINGS', patch })
     const baselineMetric = initialBaselineMetric(state, p, today)
     if (baselineMetric) dispatch({ type: 'SET_METRIC', date: today, patch: baselineMetric })
-    if (returning) toast('Preferences saved')
+    if (returning) toast('Saved')
     onClose()
     if (!startTraining) return
 
@@ -408,7 +430,7 @@ export default function TrainingProfile({ onClose, onStart, initialGroup = null 
             workouts: saved.workouts,
             customExercises: saved.customExercises,
             unit: saved.settings.weightUnit,
-            dumbbellWeights: availableLoads(patch.training, plan.location),
+            loads: loadsAt(patch.training, plan.location),
             now,
           }))
         }
@@ -418,7 +440,7 @@ export default function TrainingProfile({ onClose, onStart, initialGroup = null 
     if (session) {
       unlockAudio()
       onStart()
-    } else toast('Nothing fits your place and settings right now.', 'info')
+    } else toast('No exercises fit this place', 'info')
   }
   const advance = () => {
     if (step === 'welcome' && introSlide < INTRO_SLIDES - 1) {
@@ -476,21 +498,6 @@ export default function TrainingProfile({ onClose, onStart, initialGroup = null 
         <Icon name="x" size={13} />
       </button>
     ) : null
-  const plan =
-    step === 'review'
-      ? buildDailyPlan(
-          {
-            ...state,
-            readiness: null,
-            settings: {
-              ...state.settings,
-              training: p,
-              workout: { ...state.settings.workout, weeklyGoal, goalMode },
-            },
-          },
-          { today, now: demoNow },
-        )
-      : null
   const story = isStoryStep(step) && !recap
   const gateKey = `${step}:${responseFor || ''}`
   const waitMs =
@@ -536,6 +543,8 @@ export default function TrainingProfile({ onClose, onStart, initialGroup = null 
         onClose={close}
         onBack={() => move(editingGroup === 'photos' ? 'review' : 'photo-choice')}
         onManual={() => move('manual', { ...p, baselineMode: 'manual', manualEntry })}
+        // First run: adults are asked about the AI look-over on the next screens.
+        onCaptured={!returning && !editingGroup && canUseAI(p) ? () => move('photo-ai', { ...p, baselineMode: 'photos', baselinePhotoId: null, baselineReviewed: false }) : undefined}
         onComplete={(checkin, focusPatch) =>
           move(afterBaseline, {
             ...p,
@@ -574,6 +583,7 @@ export default function TrainingProfile({ onClose, onStart, initialGroup = null 
         manualValid={readManualBaseline(manualEntry).valid}
         onPhotos={() => move('photos', { ...p, baselineMode: 'photos' })}
         onSkip={() => move(afterBaseline, { ...p, baselineMode: 'none' })}
+        finishPhotos={(patch) => move(afterBaseline, { ...p, ...patch })}
       />
       </div>
     )
@@ -606,15 +616,14 @@ export default function TrainingProfile({ onClose, onStart, initialGroup = null 
         recap
           ? recap.title
           : returning && step === 'review'
-            ? 'Your training setup'
+            ? 'Your plan'
             : TITLES[step] || 'Your training, adapted'
       }
-      subtitle={returning ? 'Changes save when you finish' : null}
       bodyKey={`${step}:${responseFor || 'question'}`}
       footer={
         ownCta ? null : (
         <div className="flex gap-3">
-          {returning && index > 0 && step !== 'review' && (
+          {returning && index > 0 && step !== 'review' && !(single && step === initialGroup) && (
             <button className="btn-secondary min-h-12 px-5" onClick={back}>
               Back
             </button>
@@ -624,7 +633,7 @@ export default function TrainingProfile({ onClose, onStart, initialGroup = null 
             style={waiting ? { '--wait': `${waitMs}ms` } : undefined}
             aria-disabled={waiting || undefined}
             disabled={
-              (['equipment', 'home-loads'].includes(step) && !environmentValid) ||
+              (['equipment', 'home-loads', 'home-kettlebells'].includes(step) && !environmentValid) ||
               (step === 'sport-choice' && !p.sports.length) ||
               (step === 'age' && (checkingAge || (!p.onboardingAgeConfirmed && !returning))) ||
               (step === 'barriers' && !p.onboardingBarriers?.length) ||
@@ -637,11 +646,13 @@ export default function TrainingProfile({ onClose, onStart, initialGroup = null 
           >
             {responseFor
               ? 'Continue'
+              : single && nextStep === 'review'
+              ? 'Save'
               : step === 'welcome'
                 ? INTRO_CTA[introSlide]
                 : step === 'review'
                 ? returning
-                  ? 'Save changes'
+                  ? 'Save'
                   : 'See how it adapts'
                 : step === 'barriers' && p.onboardingBarriers?.filter((id) => id !== 'none').length
                   ? `Fix ${p.onboardingBarriers.filter((id) => id !== 'none').length === 1 ? 'this' : `these ${p.onboardingBarriers.filter((id) => id !== 'none').length}`}`
@@ -887,12 +898,13 @@ export default function TrainingProfile({ onClose, onStart, initialGroup = null 
                 onSelect={(hasHomeSetup) => set({ hasHomeSetup })}
               />
             )}
-            {['equipment', 'home-loads'].includes(step) && (
+            {['equipment', 'home-loads', 'home-kettlebells', 'home-barbell'].includes(step) && (
               <EnvironmentFields
                 place={resolvePlace(p, 'home')}
                 compact
                 variant="icons"
-                section={step === 'equipment' ? 'equipment' : 'loads'}
+                key={step}
+                section={{ equipment: 'equipment', 'home-loads': 'loads', 'home-kettlebells': 'kettlebells', 'home-barbell': 'barbell' }[step]}
                 onChange={(patch) => setP((prev) => updatePlace(prev, 'home', patch))}
                 unit={state.settings.weightUnit}
                 onValidityChange={setEnvironmentValid}
@@ -937,50 +949,7 @@ export default function TrainingProfile({ onClose, onStart, initialGroup = null 
             )}
             {step === 'review' && (
               <>
-                {!returning && (
-                  <FirstSession {...storyProps} />
-                )}
-                {startingSession && !returning && (
-                  <label className="baseline-preview-option">
-                    <input
-                      type="checkbox"
-                      checked={!skipStart}
-                      onChange={(e) => set({ firstSessionMode: e.target.checked ? 'baseline' : 'training', baseline: null })}
-                    />
-                    <span>
-                      Find my starting weights first<small>{BASELINE_MINUTES} min</small>
-                    </span>
-                  </label>
-                )}
-                {returning && (
-                  <section className="lit-card mt-5 p-4" aria-label="Session preview">
-                    <p className="text-[13px] font-bold text-accent-ink">Current plan</p>
-                    <h4 className="mt-2 font-display text-[28px] leading-tight">{plan.name}</h4>
-                    <p className="mt-1 text-[14px] font-semibold text-ink2">
-                      {count(plan.items.length, 'exercise')} · {plan.requestedMinutes} min
-                    </p>
-                    <ExerciseThumbs items={plan.items} className="mt-4" />
-                    <details className="mt-3">
-                      <summary className="min-h-11 cursor-pointer text-[14px] font-semibold">
-                        All exercises
-                      </summary>
-                      <PlanRibbon items={plan.items} findExercise={findExercise} />
-                      <div className="mt-2 divide-y divide-line/70">
-                        {plan.items.map((it) => (
-                          <div key={it.exId} className="flex items-center justify-between gap-3 py-3">
-                            <span className="text-[15px]">{findExercise(it.exId)?.name}</span>
-                            <span className="shrink-0 text-[13px] text-muted">
-                              {it.sets} {it.sets === 1 ? 'set' : 'sets'}
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-                    </details>
-                  </section>
-                )}
-                <details className="funnel-edit-answers" open={returning || undefined}>
-                  <summary>Edit answers</summary>
-                  <div className="checklist mt-2.5">
+                <div className="dash-rows !bg-surface2">
                     {[
                       ['goal', p.goal === 'General fitness' ? 'Feel fitter' : p.goal],
                       // Experience changes sets, exercise options and targets, so it stays one tap away.
@@ -990,7 +959,7 @@ export default function TrainingProfile({ onClose, onStart, initialGroup = null 
                         p.onboardingBarriers
                           ?.filter((id) => id !== 'none')
                           .map((id) => ONBOARDING_BARRIERS.find(([key]) => key === id)?.[1])
-                          .join(', ') || 'Nothing right now',
+                          .join(', ') || 'Nothing',
                       ],
                       [
                         'variety',
@@ -1001,7 +970,7 @@ export default function TrainingProfile({ onClose, onStart, initialGroup = null 
                         }[p.variety],
                       ],
                       ['time', p.flexibleTime ? 'Time varies' : `${p.minutes} min`],
-                      ['rhythm', goalMode === 'flexible' ? 'Whenever I’m free' : `${weeklyGoal} in any 7 days`],
+                      ['rhythm', goalMode === 'flexible' ? 'Whenever I’m free' : `${weeklyGoal} days a week`],
                       ['location', p.location === 'home' ? 'Home setup' : resolvePlace(p, p.location).name],
                       [
                         'sports',
@@ -1014,64 +983,31 @@ export default function TrainingProfile({ onClose, onStart, initialGroup = null 
                         p.baselineMode === 'manual'
                           ? 'Height and weight'
                           : p.baselineMode === 'test'
-                            ? 'Starting photos'
+                            ? 'Photos'
                             : p.baselinePhotoId
-                              ? 'Starting photos added'
-                              : 'Optional photos or measurements',
+                              ? 'Photos'
+                              : 'Not added',
                       ],
-                    ].map(([group, label]) => {
-                      const pending = ['photos', 'manual', 'photo-choice'].includes(group) && !p.baselinePhotoId && !p.manualBaseline
-                      return (
-                        <button
-                          key={group}
-                          className="checklist-row"
-                          aria-label={`Edit ${CHECK_LABEL[group]}: ${label}`}
-                          onClick={() => {
-                            setCurrent(group)
-                            setEditingGroup(group)
-                          }}
-                        >
-                          <span
-                            className={`checklist-mark ${pending ? 'is-pending' : ''}`}
-                            aria-hidden="true"
-                          >
-                            {!pending && <Icon name="check" size={13} strokeWidth={3.2} />}
-                          </span>
-                          <span className="w-[74px] shrink-0 text-[14px] text-muted">
-                            {CHECK_LABEL[group]}
-                          </span>
-                          <span className="min-w-0 flex-1 truncate text-[15px] font-semibold">{label}</span>
-                          <Icon name="edit" size={15} className="shrink-0 text-muted" />
-                        </button>
-                      )
-                    })}
-                  </div>
-                </details>
-                {returning && suggestedLevel && suggestedLevel !== p.experience && (
-                  <div className="mt-4 rounded-2xl border border-accent/30 p-3 text-[14px] leading-relaxed">
-                    <p>
-                      You’ve trained consistently for a while. “{suggestedLevel}” would add more sets and
-                      unlock more exercises.
-                    </p>
-                    <button
-                      type="button"
-                      className="btn-secondary mt-2 min-h-11 w-full"
-                      onClick={() => set({ experience: suggestedLevel })}
-                    >
-                      Switch to {suggestedLevel}
-                    </button>
-                  </div>
-                )}
-                {returning && (
+                    ].map(([group, label]) => (
+                      <button
+                        key={group}
+                        onClick={() => {
+                          setCurrent(group)
+                          setEditingGroup(group)
+                        }}
+                      >
+                        {CHECK_LABEL[group]}
+                        <em>{label}</em>
+                      </button>
+                    ))}
+                </div>
+                {suggestedLevel && suggestedLevel !== p.experience && (
                   <button
-                    className="btn-ghost mt-4 min-h-11 w-full"
-                    onClick={() => {
-                      setCurrent('welcome')
-                      setEditingGroup(null)
-                      persist('welcome', p, null)
-                    }}
+                    type="button"
+                    className="btn-secondary mt-4 min-h-12 w-full"
+                    onClick={() => set({ experience: suggestedLevel })}
                   >
-                    Review setup from the start
+                    Make my workouts harder
                   </button>
                 )}
               </>

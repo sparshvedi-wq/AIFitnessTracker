@@ -28,13 +28,32 @@ const BAR = { lb: 45, kg: 20 }
 const MAX = { lb: { bar: 1000, landmine: 500, stack: 600, plate: 2500, other: 1000 }, kg: { bar: 450, landmine: 230, stack: 270, plate: 1100, other: 450 } }
 
 /**
+ * What one exercise can be loaded with.
+ * @param loads a place's inventory from preferences.js loadsAt(), or a plain
+ *   list of dumbbell sizes
+ * @returns { sizes, max }: the exact weights to choose from ([] means a
+ *   standard set), and the heaviest total a barbell can hold (null: no limit)
+ */
+export function loadLimits(loads, meta) {
+  const held = meta?.load === 'hand' || meta?.load === 'one'
+  if (Array.isArray(loads) || !loads) return { sizes: held && loads ? loads : [], max: null }
+  if (meta?.load === 'bar') return { sizes: [], max: loads.barbellMax ?? null }
+  if (!held) return { sizes: [], max: null }
+  const kit = (meta.equipment || []).flat()
+  // Where either will do (a goblet squat), only weights known to be here count.
+  const sizes = [...((kit.includes('db') && loads.dumbbells) || []), ...((kit.includes('kb') && loads.kettlebells) || [])]
+  return { sizes: [...new Set(sizes)].sort((a, b) => a - b), max: null }
+}
+
+/**
  * @param {object} args
  *   load: catalog load convention ('hand' | 'one' | 'bar' | 'landmine' | 'stack' | 'plate' | undefined)
  *   unit: 'lb' | 'kg'
- *   sizes: dumbbells listed for this place (per hand), if any
+ *   sizes: the exact weights this exercise can use here, if listed
+ *   max: the heaviest total this barbell can hold, if known
  *   used: weights this person has logged for this exercise (already in `unit`)
  */
-export function loadGrid({ load, unit = 'lb', sizes = [], used = [] } = {}) {
+export function loadGrid({ load, unit = 'lb', sizes = [], used = [], max = null } = {}) {
   const u = unit === 'kg' ? 'kg' : 'lb'
   const dumbbell = load === 'hand' || load === 'one'
   const listed = dumbbell ? [...new Set(sizes.filter((v) => isNum(v) && v > 0))].sort((a, b) => a - b) : []
@@ -63,12 +82,12 @@ export function loadGrid({ load, unit = 'lb', sizes = [], used = [] } = {}) {
     const kind = STEP[u][load] ? load : 'other'
     step = STEP[u][kind]
     floor = kind === 'bar' ? BAR[u] : step
-    ceiling = MAX[u][kind]
+    ceiling = isNum(max) ? Math.max(floor, Math.min(MAX[u][kind], max)) : MAX[u][kind]
     base = null
   }
   // Logged weights stay available (a lighter technique bar, an odd dumbbell),
   // but never past the listed set: a listed place means exactly those weights.
-  const extra = listed.length ? [] : known.filter((v) => v > 0)
+  const extra = listed.length ? [] : known.filter((v) => v > 0 && (!isNum(max) || v <= max + 1e-6))
   const lo = Math.min(floor, ...(extra.length ? extra : [floor]))
   const hi = Math.max(ceiling, ...(extra.length ? extra : [ceiling]))
 

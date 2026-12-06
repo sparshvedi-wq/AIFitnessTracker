@@ -40,12 +40,18 @@ function photoIds(value: unknown): string[] {
 function isPhotoId(value: unknown): value is string {
   return typeof value === 'string' && /^[\w-]{1,100}$/.test(value)
 }
-/** Previews are three small JPEG data URLs and nothing else. */
+const isPreview = (value: unknown) =>
+  typeof value === 'string' && value.startsWith('data:image/jpeg;base64,') && value.length <= MAX_PREVIEW
+/**
+ * Previews are three small JPEG data URLs and nothing else, or one: a teen's
+ * first-workout photo, kept as `{ moment }`.
+ */
 function validPreviews(value: unknown): Record<string, string> {
   const previews = value as Record<string, unknown>
-  if (!previews || typeof previews !== 'object' || Array.isArray(previews)
-    || Object.keys(previews).some(key => !ANGLES.includes(key))
-    || !ANGLES.every(a => typeof previews[a] === 'string' && (previews[a] as string).startsWith('data:image/jpeg;base64,') && (previews[a] as string).length <= MAX_PREVIEW)) {
+  const keys = previews && typeof previews === 'object' && !Array.isArray(previews) ? Object.keys(previews) : []
+  const angles = keys.length === ANGLES.length && ANGLES.every(a => keys.includes(a) && isPreview(previews[a]))
+  const moment = keys.length === 1 && keys[0] === 'moment' && isPreview(previews.moment)
+  if (!angles && !moment) {
     throw new Error('Invalid check-in photos.')
   }
   return previews as Record<string, string>

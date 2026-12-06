@@ -33,31 +33,6 @@ export function TallyLogo({ width = 30, className = '' }) {
   )
 }
 
-export function SectionHead({ title, right = null, onRight, className = '' }) {
-  return (
-    <div className={`section-heading ${className}`}>
-      <h2 className="section-title">{title}</h2>
-      {right != null &&
-        (onRight ? (
-          <button onClick={onRight} className="text-link">
-            {right}
-          </button>
-        ) : (
-          <span className="text-[13px] text-muted">{right}</span>
-        ))}
-    </div>
-  )
-}
-
-export function PageTitle({ title, right = null }) {
-  return (
-    <header className="flex items-center justify-between gap-3 pb-1 pt-1">
-      <h1 className="h-page">{title}</h1>
-      {right}
-    </header>
-  )
-}
-
 // Measure an element's width so SVG charts can fill it exactly.
 function useWidth() {
   const ref = useRef(null)
@@ -95,6 +70,8 @@ export function LineChart({
   // The smallest range the chart's height may stand for. Without it a line
   // always runs from the bottom to the top, so a 5 lb change looks like a leap.
   minSpan = 0,
+  // For tiny charts: the line alone, a little thicker.
+  dotless = false,
 }) {
   const [ref, w] = useWidth()
   const [id] = useState(() => `fade${gradId++}`)
@@ -121,15 +98,17 @@ export function LineChart({
           </linearGradient>
         </defs>
         {fill && <path d={area} fill={`url(#${id})`} />}
-        <path d={line} fill="none" stroke="rgb(var(--accent))" strokeWidth="2.5" strokeLinecap="round" />
-        <circle
-          cx={xs[xs.length - 1]}
-          cy={ys[ys.length - 1]}
-          r="5.5"
-          fill={dotFill}
-          stroke="rgb(var(--ink))"
-          strokeWidth="2.2"
-        />
+        <path d={line} fill="none" stroke="rgb(var(--accent))" strokeWidth={dotless ? 4 : 2.5} strokeLinecap="round" />
+        {!dotless && (
+          <circle
+            cx={xs[xs.length - 1]}
+            cy={ys[ys.length - 1]}
+            r="5.5"
+            fill={dotFill}
+            stroke="rgb(var(--ink))"
+            strokeWidth="2.2"
+          />
+        )}
       </svg>
     )
   }
@@ -241,33 +220,49 @@ export function Segmented({ label, options, value, onChange, className = '' }) {
   )
 }
 
-// One figure, shown large, with its unit beside it and what it counts beneath.
-export function StatTile({ value, unit, label, className = '' }) {
+// One tally group: four strokes and the strike that closes it. `n` strokes are
+// drawn (1–5); the newest `fresh` of them draw themselves in.
+function TallyGroup({ n, firstIndex, firstFresh }) {
+  const width = n < 5 ? n * 6.5 + 6 : 32
   return (
-    <div className={`stat-tile ${className}`}>
-      <p className="stat-tile-value">
-        <span className="num">{value}</span>
-        {unit && <span className="stat-tile-unit">{unit}</span>}
-      </p>
-      {label && <p className="stat-tile-label">{label}</p>}
-    </div>
+    <svg viewBox={`-3 0 ${width} 36`} width={(width / 36) * 48} height="48" className="tally-row-group">
+      {Array.from({ length: n }, (_, slot) => {
+        const i = firstIndex + slot
+        const isFresh = i >= firstFresh
+        return (
+          <path
+            key={`${slot}-${isFresh ? 'fresh' : 'set'}`}
+            d={slot === 4 ? 'M-1 30L26 5' : `M${3 + slot * 6.5} 3V33`}
+            pathLength="1"
+            className={isFresh ? 'tally-stroke is-fresh' : 'tally-stroke'}
+            style={isFresh ? { animationDelay: `${(i - firstFresh) * 140 + 220}ms` } : undefined}
+          />
+        )
+      })}
+    </svg>
   )
 }
 
-// Sets per muscle as bars: `rows` is [[name, sets], ...], largest first.
-export function MuscleBars({ rows }) {
-  const max = Math.max(1, ...rows.map(([, sets]) => sets))
+// The latest marks in a row. The number above carries the full count, so only
+// the most recent groups are drawn.
+export function TallyRow({ count, fresh = 0, groups: most = 4 }) {
+  const groups = Math.ceil(count / 5)
+  const from = Math.max(0, groups - most)
+  const firstFresh = count - Math.min(fresh, count)
   return (
-    <div className="space-y-3.5">
-      {rows.map(([name, sets]) => (
-        <div key={name} className="flex items-center gap-3">
-          <span className="w-[84px] shrink-0 text-[15px] font-semibold">{name}</span>
-          <span className="h-2.5 flex-1 overflow-hidden rounded-full bg-ink/10">
-            <span className="block h-full rounded-full bg-accent" style={{ width: `${(sets / max) * 100}%` }} />
-          </span>
-          <span className="num w-7 text-right text-[17px]">{sets}</span>
-        </div>
-      ))}
-    </div>
+    <span className="tally-row" aria-hidden="true">
+      {Array.from({ length: groups - from }, (_, k) => {
+        const group = from + k
+        return (
+          <TallyGroup
+            key={group}
+            n={Math.min(5, count - group * 5)}
+            firstIndex={group * 5}
+            firstFresh={firstFresh}
+          />
+        )
+      })}
+    </span>
   )
 }
+

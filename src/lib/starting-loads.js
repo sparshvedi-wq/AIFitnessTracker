@@ -21,10 +21,10 @@ export function loadKind(exId) {
   return 'other'
 }
 
-/** Up to four starting weights; uses the person's own dumbbells when they've listed them. */
+/** Up to four starting weights; uses the person's own weights when they've listed them. */
 export function startingLoadChoices(exId, unit, availableLoads = []) {
   const kind = loadKind(exId)
-  if (kind === 'dumbbell' && availableLoads.length) return availableLoads.slice(0, 4)
+  if (availableLoads.length) return availableLoads.slice(0, 4)
   return DEFAULTS[kind][unit === 'kg' ? 'kg' : 'lb']
 }
 

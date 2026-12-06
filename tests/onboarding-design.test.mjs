@@ -25,8 +25,8 @@ test('onboarding chapters stay ordered across optional branches', () => {
           for (const baselineMode of ['photos', 'manual']) {
             const p = { ...base, location, hasHomeSetup, sports, equipment, baselineMode, onboardingReason: 'consistency' }
             const steps = onboardingSteps(p)
-            // The hook, why they came and its answer, their name and age, then the goal.
-            assert.deepEqual(steps.slice(0, 7), ['welcome', 'reason', 'reason-moment', 'about', 'age', 'hello', 'goal'])
+            // The hook, why they came and its answer, their name, age and gender, then the goal.
+            assert.deepEqual(steps.slice(0, 8), ['welcome', 'reason', 'reason-moment', 'about', 'age', 'gender', 'hello', 'goal'])
             // Chapters only ever move forward, whatever branches an answer adds.
             assert.ok(
               steps.every((s, i) => !i || onboardingStage(s).index >= onboardingStage(steps[i - 1]).index),

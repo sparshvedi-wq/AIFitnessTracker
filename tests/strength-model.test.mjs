@@ -525,7 +525,7 @@ test('routines get model weights but keep their own rep count', () => {
   const history = repeated('db-bench', 4, [s(8, 50, { feel: 'easy' }), s(8, 50, { feel: 'easy' })])
   const session = buildSession(
     { id: 'mine', items: [{ exId: 'db-bench', sets: 3, reps: 8, restSec: 90 }] },
-    { workouts: history, now: at(day(9)), dumbbellWeights: [40, 45, 50, 55, 60], strength: { goal: 'Build muscle', experience: 'Some experience', today: day(9) } },
+    { workouts: history, now: at(day(9)), loads: [40, 45, 50, 55, 60], strength: { goal: 'Build muscle', experience: 'Some experience', today: day(9) } },
   )
   const work = session.exercises[0].sets.filter((x) => x.kind === 'work')
   assert.ok([40, 45, 50, 55, 60].includes(work[0].weight))

@@ -7,29 +7,21 @@ import ExerciseVisualGuide from './ExerciseVisualGuide.jsx'
 import { formGuide } from '../../lib/form.js'
 import { findExercise } from '../../lib/exercises.js'
 import { useApp } from '../../store/AppContext.jsx'
-import { atPlace, exerciseNote, withExerciseNote } from '../../lib/exercise-notes.js'
-import { metaOf } from '../../lib/catalog/index.js'
+import { exerciseNote, withExerciseNote } from '../../lib/exercise-notes.js'
 import { exerciseSignals, learnedSummary, resetEvent, retryEvent } from '../../lib/engine/learning.js'
 import { ExerciseLibrary } from './StrengthControls.jsx'
 
-const TABS = ['Technique', 'Muscles', 'Mistakes']
+const TABS = ['How', 'Muscles', 'Avoid']
 
 export default function FormSheet(props) {
   return props.open && props.exercise ? <GuideContent key={props.exercise.exId} {...props} /> : null
 }
-function GuideContent({
-  open,
-  onClose,
-  exercise,
-  location,
-  placeName,
-  closeLabel = 'Back to workout',
-  onStart,
-}) {
+function GuideContent({ open, onClose, exercise, location, closeLabel = 'Done', onStart }) {
   const { state, dispatch, toast, today } = useApp()
   const [tab, setTab] = useState(0)
-  const meta = metaOf(exercise?.exId)
-  const signal = exerciseSignals(state, { now: Date.now(), today, place: location || null }).get(exercise?.exId)
+  const signal = exerciseSignals(state, { now: Date.now(), today, place: location || null }).get(
+    exercise?.exId,
+  )
   const learned = learnedSummary(signal)
   const [note, setNote] = useState(() => exerciseNote(state.settings.exerciseNotes, exercise.exId, location))
   if (!exercise) return null
@@ -41,18 +33,16 @@ function GuideContent({
     tab === 0
       ? technique.map((cue) => ({ t: cue }))
       : tab === 1
-        ? [
-            { t: guide.muscles.primary, s: 'Main muscles' },
-            guide.muscles.secondary && { t: guide.muscles.secondary, s: 'Also working' },
-          ].filter(Boolean)
+        ? [{ t: guide.muscles.primary }, guide.muscles.secondary && { t: guide.muscles.secondary }].filter(
+            Boolean,
+          )
         : guide.mistakes.map((m) => ({ t: m }))
 
   return (
     <Modal
       open={open}
       onClose={onClose}
-      title="Exercise guide"
-      subtitle={exercise.name}
+      title={exercise.name}
       footer={
         <div className="flex gap-2">
           <button
@@ -63,7 +53,7 @@ function GuideContent({
           </button>
           {onStart && (
             <button className="btn-primary min-h-12 flex-1" onClick={onStart}>
-              Review session
+              Start
             </button>
           )}
         </div>
@@ -83,11 +73,6 @@ function GuideContent({
       </div>
 
       {tab === 0 && <ExerciseVisualGuide key={exercise.exId} exercise={exercise} />}
-      {tab === 0 && meta && !meta.image && (
-        <p className="mt-4 rounded-2xl bg-surface2 px-4 py-3 text-[13px] text-muted">
-          Written guide. There’s no illustration for this exercise yet.
-        </p>
-      )}
       <ol className="mt-4 space-y-2">
         {items.map((it, i) => (
           <li key={i} className="flex items-start gap-3 rounded-2xl bg-surface2 px-4 py-4">
@@ -103,22 +88,15 @@ function GuideContent({
               )}
             </span>
             <span className="min-w-0 flex-1">
-              {it.s && <span className="mb-1 block text-[12px] text-muted">{it.s}</span>}
-              <span className="block text-[14px] leading-relaxed">{it.t}</span>
+              <span className="block text-[16px] font-medium leading-snug">{it.t}</span>
             </span>
           </li>
         ))}
       </ol>
       {tab === 1 && <ExerciseLibrary exId={exercise.exId} place={location || null} />}
-      {exercise.note && (
-        <details className="mt-4 border-t border-line text-[13px] text-muted">
-          <summary className="min-h-11 cursor-pointer py-3">Why this exercise</summary>
-          <p className="pb-3 leading-relaxed">{exercise.note}</p>
-        </details>
-      )}
       {learned.length > 0 && (
         <section className="mt-4 border-t border-line pt-3" aria-label="What Tally has learned">
-          <h3 className="text-[14px] font-semibold">What Tally has learned</h3>
+          <h3 className="text-[14px] font-semibold">What we know</h3>
           <ul className="mt-2 space-y-1 text-[13px] text-ink2">
             {learned.map((l) => (
               <li key={l.code}>{l.text}</li>
@@ -129,8 +107,11 @@ function GuideContent({
               <button
                 className="chip bg-surface2"
                 onClick={() => {
-                  dispatch({ type: 'LEARNING_EVENT', event: retryEvent({ exId: exercise.exId, at: Date.now() }) })
-                  toast(`${exercise.name} can be suggested again. We’ll check how it feels.`, 'info')
+                  dispatch({
+                    type: 'LEARNING_EVENT',
+                    event: retryEvent({ exId: exercise.exId, at: Date.now() }),
+                  })
+                  toast('Back in your workouts', 'info')
                 }}
               >
                 Try it again
@@ -139,8 +120,11 @@ function GuideContent({
             <button
               className="chip bg-surface2"
               onClick={() => {
-                dispatch({ type: 'LEARNING_EVENT', event: resetEvent({ exId: exercise.exId, at: Date.now() }) })
-                toast('What Tally learned about this exercise was reset', 'info')
+                dispatch({
+                  type: 'LEARNING_EVENT',
+                  event: resetEvent({ exId: exercise.exId, at: Date.now() }),
+                })
+                toast('Reset', 'info')
               }}
             >
               Reset
@@ -149,13 +133,9 @@ function GuideContent({
         </section>
       )}
       <details className="mt-4 border-t border-line">
-        <summary className="min-h-12 cursor-pointer py-3 text-[14px] font-semibold">
-          Your notes & saved exercises
-        </summary>
+        <summary className="min-h-12 cursor-pointer py-3 text-[14px] font-semibold">Notes</summary>
         <label className="block text-[13px] text-muted">
-          {location && placeName
-            ? `A reminder for next time ${atPlace(placeName)}`
-            : 'A reminder for next time'}
+          <span className="sr-only">Note</span>
           <textarea
             aria-label="Exercise note"
             className="input mt-2"
@@ -163,7 +143,7 @@ function GuideContent({
             maxLength={500}
             value={note}
             onChange={(e) => setNote(e.target.value)}
-            placeholder="Seat height, grip, or a cue that helps"
+            placeholder="Seat height, grip…"
           />
         </label>
         <button
@@ -175,7 +155,7 @@ function GuideContent({
                 exerciseNotes: withExerciseNote(state.settings.exerciseNotes, exercise.exId, location, note),
               },
             })
-            toast('Exercise note saved')
+            toast('Saved')
           }}
         >
           Save note
@@ -196,8 +176,8 @@ function GuideContent({
           }}
         >
           {(state.settings.favoriteExercises || []).includes(exercise.exId)
-            ? 'Remove from saved exercises'
-            : 'Save exercise'}
+            ? 'Remove from favorites'
+            : 'Add to favorites'}
         </button>
         <button
           className="btn-ghost w-full"
@@ -215,15 +195,10 @@ function GuideContent({
                 },
               },
             })
-            toast(
-              excluded
-                ? `${exercise.name} can be suggested again`
-                : `${exercise.name} won’t be suggested. You can still add it yourself.`,
-              'info',
-            )
+            toast(excluded ? 'Back in your workouts' : 'Gone from your workouts', 'info')
           }}
         >
-          {excluded ? 'Suggest this exercise again' : 'Don’t suggest this exercise'}
+          {excluded ? 'Use it again' : 'Never give me this'}
         </button>
       </details>
     </Modal>

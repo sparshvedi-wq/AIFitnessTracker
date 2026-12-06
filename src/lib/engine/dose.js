@@ -8,6 +8,7 @@ import { comparableSessions, historyIndex, planTarget, progressionTrend } from '
 import { extraSetSeconds, planSeconds } from './session-time.js'
 import { strengthTarget, trainsAny } from '../strength/index.js'
 import { CEILING_MAX_REPS } from '../strength/config.js'
+import { loadLimits } from '../strength/loads.js'
 
 export function baseDose(meta, def, ctx) {
   const loaded = def.weighted && !['bw', 'band'].includes(meta.load)
@@ -59,7 +60,7 @@ export function withTarget(item, meta, def, ctx) {
     easy,
     highEffort: ctx.highEffort && !easy,
     returning: ctx.returning,
-    sizes: ['hand', 'one'].includes(meta.load) && ctx.caps.has('db') ? ctx.dumbbellSizes : [],
+    sizes: ctx.loads,
     sets: ctx.setCap,
     // Reported discomfort or "harder than expected" holds the load.
     noIncrease: signal?.comfort.status === 'some' || signal?.difficulty === 'hard',
@@ -109,7 +110,7 @@ export function withTarget(item, meta, def, ctx) {
     item,
     sessions,
     unit: ctx.unit,
-    sizes: ['hand', 'one'].includes(meta.load) && ctx.caps.has('db') ? ctx.dumbbellSizes : [],
+    sizes: loadLimits(ctx.loads, meta).sizes,
     easy,
     awayDays: ctx.awayDays,
     comfort: signal?.comfort.status,

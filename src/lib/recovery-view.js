@@ -8,6 +8,21 @@ import { pastActivityLoad } from './sport-schedule.js'
 import { profileOf, readinessOf } from './planner.js'
 
 const HOUR = 3600000
+// One row for each area ("Legs", not "Calves"), as rested as its most tired muscle.
+export function areaRecovery(state, today, now) {
+  const areas = new Map()
+  for (const row of recoveryTimeline(state, today, now)) {
+    const label = MUSCLE_AREA[row.muscle] || row.label
+    const kept = areas.get(label)
+    areas.set(label, {
+      label,
+      avoid: row.avoid || kept?.avoid || false,
+      sore: row.sore || kept?.sore || false,
+      values: row.values.map((v, i) => Math.min(v, kept?.values[i] ?? 100)),
+    })
+  }
+  return [...areas.values()]
+}
 export const RECOVERY_HORIZONS = [0, 24, 48]
 
 // A view of the planner's recovery model, never a separate recovery formula.

@@ -1,25 +1,27 @@
-// App shell: four tabs (Home, Train, History, You), plus the active workout,
+// App shell: four tabs (Home, Train, Progress, You), plus the active workout,
 // which keeps running above whichever tab is open.
 
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import BootSkeleton from './components/Skeleton.jsx'
 import Home from './pages/Home.jsx'
 import Train from './pages/Train.jsx'
-import History from './pages/History.jsx'
+import Progress from './pages/Progress.jsx'
 import You from './pages/You.jsx'
 import WorkoutHost from './components/workout/WorkoutHost.jsx'
 import { useApp } from './store/AppContext.jsx'
 import ToastHost from './components/Toast.jsx'
 import Icon from './components/Icon.jsx'
 import { displayOf } from './lib/preferences.js'
+import { lookOf } from './lib/look.js'
 import { ONBOARDING_VERSION } from './lib/onboarding.js'
-import { shortSessionRequest } from './lib/flexible-training.js'
 import { photoDraft } from './lib/photo-draft.js'
 import WorkoutSwitchDialog from './components/workout/WorkoutSwitchDialog.jsx'
 import { endForSwitch } from './lib/workout-switch.js'
 import { feel } from './lib/coach.js'
 import { firstSessionAchievement } from './lib/milestones.js'
 import { isNativeApp, nativeRequest } from './lib/native.js'
+import { isAgeBlocked } from './lib/ai-privacy.js'
+import AgeBlocked from './components/AgeBlocked.jsx'
 
 const SessionSetup = lazy(() => import('./components/training/SessionSetup.jsx'))
 const TrainingProfile = lazy(() => import('./components/training/TrainingProfile.jsx'))
@@ -77,7 +79,7 @@ function useTheme(preference = 'system') {
 const TABS = [
   { id: 'home', label: 'Home', icon: 'home' },
   { id: 'train', label: 'Train', icon: 'train' },
-  { id: 'history', label: 'History', icon: 'history' },
+  { id: 'progress', label: 'Progress', icon: 'trend' },
   { id: 'you', label: 'You', icon: 'you' },
 ]
 
@@ -86,10 +88,11 @@ export default function App() {
   const [tab, setTab] = useState('home')
   const [setup, setSetup] = useState(null)
   const [pendingWorkout, setPendingWorkout] = useState(null)
-  const [profileOpen, setProfileOpen] = useState(
+  const onboardingPending =
     !state.settings.training.completed ||
-      (state.settings.training.onboardingVersion || 0) < ONBOARDING_VERSION,
-  )
+    (state.settings.training.onboardingVersion || 0) < ONBOARDING_VERSION
+  const [profileOpen, setProfileOpen] = useState(onboardingPending)
+  const [progressPart, setProgressPart] = useState('lifts')
   const [eventsOpen, setEventsOpen] = useState(null)
   const [photosOpen, setPhotosOpen] = useState(false)
   const [photoId, setPhotoId] = useState(null)
@@ -101,6 +104,19 @@ export default function App() {
     document.documentElement.classList.toggle('tally-reduce-motion', display.reducedMotion)
     return () => document.documentElement.classList.remove('tally-large-text', 'tally-reduce-motion')
   }, [display.largeText, display.reducedMotion])
+  // Their colors and lettering, everywhere except the first-run setup.
+  const look = lookOf(state.settings)
+  const firstRun = profileOpen === true && onboardingPending
+  useEffect(() => {
+    const root = document.documentElement.dataset
+    if (firstRun) return undefined
+    root.look = look.color
+    root.letters = look.letters
+    return () => {
+      delete root.look
+      delete root.letters
+    }
+  }, [firstRun, look.color, look.letters])
   // Reopen the player after a reload if a workout was in progress.
   const [playerOpen, setPlayerOpen] = useState(() => Boolean(state.activeWorkout))
 
@@ -114,7 +130,8 @@ export default function App() {
 
   // Each tab keeps its scroll position; tapping the current tab returns to its top.
   const scrollByTab = useRef({})
-  const go = (id) => {
+  const go = (id, part) => {
+    if (id === 'progress' && part) setProgressPart(part)
     if (id === tab) {
       window.scrollTo({ top: 0, behavior: display.reducedMotion ? 'auto' : 'smooth' })
       return
@@ -158,11 +175,13 @@ export default function App() {
       setPhotoId(typeof id === 'string' ? id : null)
       setPhotosOpen(true)
     },
-    openPersonal: () => setPersonalOpen(true),
+    openPersonal: (panel) => setPersonalOpen(panel === 'places' ? panel : true),
     openEvents: (initial = 'list') => setEventsOpen(initial),
     openSportSchedule: () => setEventsOpen('list'),
     resetTesting,
   }
+
+  if (isAgeBlocked(state.settings.training)) return <AgeBlocked />
 
   return (
     <div
@@ -174,7 +193,7 @@ export default function App() {
         >
           {tab === 'home' && <Home nav={nav} />}
           {tab === 'train' && <Train nav={nav} />}
-          {tab === 'history' && <History nav={nav} />}
+          {tab === 'progress' && <Progress nav={nav} part={progressPart} setPart={setProgressPart} />}
           {tab === 'you' && <You nav={nav} />}
         </main>
 
@@ -197,15 +216,7 @@ export default function App() {
           </div>
         </nav>
 
-        <WorkoutHost
-          open={playerOpen}
-          setOpen={setPlayerOpen}
-          showMiniBar={tab !== 'home'}
-          onPreviewShort={() => {
-            go('train')
-            setSetup(shortSessionRequest())
-          }}
-        />
+        <WorkoutHost open={playerOpen} setOpen={setPlayerOpen} showMiniBar={tab !== 'home'} />
         <Suspense fallback={<div className="fixed inset-0 z-40 overflow-hidden bg-bg"><BootSkeleton /></div>}>
         {setup && (
           <SessionSetup
@@ -241,6 +252,7 @@ export default function App() {
         {photosOpen && <PhotoCheckins initialId={photoId} onClose={() => setPhotosOpen(false)} />}
         {personalOpen && (
           <PersonalSettings
+            showPlaces={personalOpen === 'places'}
             onSetup={() => {
               setPersonalOpen(false)
               setProfileOpen(true)

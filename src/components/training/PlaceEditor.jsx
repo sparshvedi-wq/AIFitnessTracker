@@ -26,11 +26,19 @@ export default function PlaceEditor({ profile, placeId = null, unit, onSave, onC
   const [deleting, setDeleting] = useState(false)
   const nameError = place.builtIn ? '' : placeNameError(profile, place.name, place.id)
   const patch = (next) => setPlace((p) => ({ ...p, ...next }))
-  const typeInfo = PLACE_TYPES.find(([t]) => t === place.type)
 
   const save = () => {
-    const { id, name, type, equipment, dumbbells, movement, quiet } = place
-    let next = updatePlace(profile, id, { name, type, equipment, dumbbells, movement, quiet })
+    const { id, name, type, equipment, dumbbells, kettlebells, barbellMax, movement, quiet } = place
+    let next = updatePlace(profile, id, {
+      name,
+      type,
+      equipment,
+      dumbbells,
+      kettlebells,
+      barbellMax,
+      movement,
+      quiet,
+    })
     if (usual) next = { ...next, location: id }
     onSave(next, id)
   }
@@ -41,14 +49,13 @@ export default function PlaceEditor({ profile, placeId = null, unit, onSave, onC
         open
         onClose={onClose}
         title={existing ? place.name || 'Place' : 'New place'}
-        subtitle={existing?.builtIn ? typeInfo?.[2] : null}
         footer={
           <button
             className="btn-primary h-12 w-full"
             disabled={Boolean(nameError) || !valid}
             onClick={() => (nameError ? setTouched(true) : save())}
           >
-            {existing ? 'Save place' : 'Add place'}
+            {existing ? 'Save' : 'Add'}
           </button>
         }
       >
@@ -63,7 +70,7 @@ export default function PlaceEditor({ profile, placeId = null, unit, onSave, onC
               className="input"
               value={place.name}
               maxLength={MAX_PLACE_NAME}
-              placeholder="Hotel, office, Mum’s garage"
+              placeholder="Hotel"
               onBlur={() => setTouched(true)}
               onChange={(e) => patch({ name: e.target.value })}
               aria-invalid={Boolean(touched && nameError)}
@@ -80,7 +87,6 @@ export default function PlaceEditor({ profile, placeId = null, unit, onSave, onC
               onChange={(type) => patch({ type })}
               options={PLACE_TYPES.map(([t, label]) => [t, label])}
             />
-            <p className="mt-2 text-[13px] text-muted">{typeInfo?.[2]}</p>
           </>
         )}
         {place.type !== 'space' && (
@@ -98,22 +104,15 @@ export default function PlaceEditor({ profile, placeId = null, unit, onSave, onC
             <EnvironmentFields key="space" place={place} unit={unit} onChange={patch} />
           </>
         )}
-        {profile.location === place.id ? (
-          <p className="mt-6 border-t border-line pt-4 text-[13px] text-muted">Your usual place.</p>
-        ) : (
+        {profile.location !== place.id && (
           <div className="mt-6 flex min-h-12 items-center gap-3 border-t border-line pt-4">
-            <span className="min-w-0 flex-1 text-[14px] font-semibold">
-              Make this my usual place
-              <span className="mt-1 block text-[13px] font-normal text-muted">
-                Plans start here by default.
-              </span>
-            </span>
-            <Toggle checked={usual} onChange={setUsual} label="Make this my usual place" />
+            <span className="min-w-0 flex-1 text-[17px] font-bold">My usual place</span>
+            <Toggle checked={usual} onChange={setUsual} label="My usual place" />
           </div>
         )}
         {existing && !place.builtIn && (
           <button className="btn-danger-ghost mt-4 w-full" onClick={() => setDeleting(true)}>
-            Delete this place
+            Delete
           </button>
         )}
       </Modal>

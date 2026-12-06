@@ -28,7 +28,7 @@ export default function FirstWorkoutCelebration({ achievement, onContinue, onClo
       bodyClassName="first-workout-body"
       footer={
         <button className="btn-primary min-h-12 w-full" onClick={guard(onContinue)}>
-          See my session
+          Next
         </button>
       }
     >
@@ -41,7 +41,6 @@ export default function FirstWorkoutCelebration({ achievement, onContinue, onClo
           </svg>
         </div>
         <h3 className="first-workout-title">Your first mark.</h3>
-        <p className="first-workout-copy">Nice work. Your first session is saved.</p>
         <div className="first-workout-stats" aria-label="Work saved">
           <span>
             <strong>{achievement.sets}</strong>

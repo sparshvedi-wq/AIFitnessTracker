@@ -12,7 +12,7 @@ import { addDays } from '../date.js'
 import { sportById } from '../sports.js'
 import { pastActivityLoad, sportScheduleContext } from '../sport-schedule.js'
 import { quietAt, resolvePlace } from '../places.js'
-import { availableLoads, breakDays } from '../preferences.js'
+import { breakDays, loadsAt } from '../preferences.js'
 import { movementPreferences, movementSummary } from '../movement-preferences.js'
 import { trainingFocus, trainingTitle } from '../training-copy.js'
 import {
@@ -257,7 +257,7 @@ export function planningContext(state, options = {}) {
     capacity: AREA_CAPACITY[experience] || 5,
     caps,
     supports: placeSupports(place, movement),
-    dumbbellSizes: availableLoads(p, place.id),
+    loads: loadsAt(p, place.id),
     unit: state.settings?.weightUnit || 'lb',
     variety,
     preferredReplacements: new Set(Object.values(replacements)),

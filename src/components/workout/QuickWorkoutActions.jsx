@@ -22,14 +22,13 @@ export default function QuickWorkoutActions({
     <Modal
       open
       onClose={onClose}
-      title={reasons ? 'Skip exercise' : 'Adjust workout'}
-      subtitle={cur?.ex.name}
+      title={reasons ? 'Why skip it?' : 'Change workout'}
       footer={
         <button
           className="btn-ghost min-h-11 w-full text-[14px]"
           onClick={reasons ? () => setReasons(false) : onMore}
         >
-          {reasons ? 'Back' : 'All workout options'}
+          {reasons ? 'Back' : 'More'}
         </button>
       }
     >
@@ -56,13 +55,9 @@ export default function QuickWorkoutActions({
           )}
           {canSkip && <Action icon="repeat" label="Swap exercise" onClick={onSwap} />}
           {!['sport', 'manual'].includes(session.kind) && (
-            <Action icon="clock" label="Less time left" onClick={onShorten} />
+            <Action icon="clock" label="Less time" onClick={onShorten} />
           )}
-          <Action
-            icon="check"
-            label={done ? 'Finish & review' : 'End workout'}
-            onClick={done ? onFinish : onEnd}
-          />
+          <Action icon="check" label={done ? 'Finish' : 'End workout'} onClick={done ? onFinish : onEnd} />
         </div>
       )}
     </Modal>

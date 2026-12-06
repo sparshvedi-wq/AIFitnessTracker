@@ -9,7 +9,7 @@ import { DateTile } from '../Ink.jsx'
 import { useApp } from '../../store/AppContext.jsx'
 import { SPORTS } from '../../lib/sports.js'
 import { uid } from '../../lib/id.js'
-import { addDays, toKey, labelForKey } from '../../lib/date.js'
+import { addDays, toKey } from '../../lib/date.js'
 import {
   EVENT_MUSCLES,
   eventOccurrences,
@@ -152,12 +152,20 @@ export default function TrainingEvents({ onClose, onPrepare, initial = 'list' })
     }
   }
   const save = () => {
+    if (
+      !draft.title.trim() ||
+      !draft.impact ||
+      (draft.kind !== 'occasion' && !draft.preset && !draft.sport)
+    ) {
+      setError('Pick an activity first.')
+      return
+    }
     if (!validTrainingEvent(draft)) {
-      setError('Add a name, date, start time and details.')
+      setError('Check the date and time.')
       return
     }
     if (draft.status === 'done' && eventTime(draft) > now) {
-      setError('Completed activities need a start time in the past.')
+      setError('That time hasn’t happened yet.')
       return
     }
     if (
@@ -165,39 +173,17 @@ export default function TrainingEvents({ onClose, onPrepare, initial = 'list' })
       draft.impact?.source === 'ai' &&
       draft.description !== description.trim()
     ) {
-      setError('Check the new description again, or enter details.')
+      setError('Check the new description first.')
       return
     }
     saveEvent(draft)
-    toast('Event saved · training updated')
+    toast('Saved')
     setScreen('list')
     setDraft(null)
   }
-  const review = () => {
-    if (
-      !draft.title.trim() ||
-      !draft.impact ||
-      (draft.kind !== 'occasion' && !draft.preset && !draft.sport)
-    ) {
-      setError('Choose an activity or add custom details first.')
-      return
-    }
-    if (!validTrainingEvent(draft)) {
-      setError('Check the date, time and length.')
-      return
-    }
-    setError('')
-    setScreen('review')
-  }
   const editImpact = (p) => patch({ impact: { ...draft.impact, ...p, source: 'manual' } })
-  const title =
-    screen === 'list'
-      ? 'Your events'
-      : screen === 'kind'
-        ? 'What’s coming up?'
-        : screen === 'review'
-          ? 'How training will adjust'
-          : 'Add an event'
+  const title = screen === 'list' ? 'Your events' : screen === 'kind' ? 'What’s coming up?' : 'Your event'
+  const lengths = [...new Set([30, 60, 90, 120, draft?.minutes].filter(Boolean))].sort((a, b) => a - b)
   return (
     <Modal
       open
@@ -205,7 +191,7 @@ export default function TrainingEvents({ onClose, onPrepare, initial = 'list' })
       title={title}
       bodyKey={screen}
       footer={
-        screen === 'details' || screen === 'review' ? (
+        screen === 'details' ? (
           <div>
             {error && (
               <p
@@ -218,18 +204,11 @@ export default function TrainingEvents({ onClose, onPrepare, initial = 'list' })
               </p>
             )}
             <div className="flex gap-2">
-              <button
-                className="btn-secondary px-4"
-                onClick={() => setScreen(screen === 'review' ? 'details' : 'kind')}
-              >
+              <button className="btn-secondary px-4" onClick={() => setScreen('kind')}>
                 Back
               </button>
-              <button
-                className="btn-primary flex-1"
-                disabled={busy}
-                onClick={() => (screen === 'review' ? save() : review())}
-              >
-                {screen === 'review' ? 'Save event' : 'Review changes'}
+              <button className="btn-primary flex-1" disabled={busy} onClick={save}>
+                Save
               </button>
             </div>
           </div>
@@ -240,7 +219,6 @@ export default function TrainingEvents({ onClose, onPrepare, initial = 'list' })
         <>
           {events.length > 0 && (
             <button className="btn-primary mt-4 w-full" onClick={() => setScreen('kind')}>
-              <Icon name="plus" size={18} />
               Add an event
             </button>
           )}
@@ -250,22 +228,19 @@ export default function TrainingEvents({ onClose, onPrepare, initial = 'list' })
                 <DateTile date={e.date} />
                 <span className="min-w-0 flex-1">
                   <span className="block text-[16px] font-semibold">{e.title}</span>
-                  <span className="row-meta">
-                    {e.status === 'done' ? 'Completed · ' : ''}
-                    {labelForKey(e.date)} · {e.time} · {e.minutes} min
-                  </span>
+                  <span className="row-meta">{e.status === 'done' ? 'Done' : e.time}</span>
                 </span>
                 <Icon name="edit" size={17} />
               </button>
               <div className="mt-3 flex flex-wrap gap-2">
                 {e.kind === 'occasion' && e.endsAt > now && (
                   <button className="btn-secondary" onClick={() => onPrepare(e)}>
-                    Short focused session
+                    Quick pump
                   </button>
                 )}
                 {e.kind === 'competition' && e.endsAt > now && (
                   <button className="btn-secondary" onClick={() => onPrepare(e)}>
-                    Prepare for this
+                    Warm up
                   </button>
                 )}
                 {e.at <= now && e.status === 'planned' && (
@@ -273,7 +248,7 @@ export default function TrainingEvents({ onClose, onPrepare, initial = 'list' })
                     className="btn-secondary"
                     onClick={() => {
                       saveEvent({ ...e, status: 'done' })
-                      toast('Activity added to History')
+                      toast('Added to Progress')
                     }}
                   >
                     I did this
@@ -283,48 +258,30 @@ export default function TrainingEvents({ onClose, onPrepare, initial = 'list' })
                   className="btn-ghost px-3"
                   onClick={() => {
                     saveEvent({ ...e, status: 'cancelled', cancelledFrom: e.status })
-                    toast('Event cancelled', 'info', { label: 'Undo', onClick: () => saveEvent(e) })
+                    toast('Cancelled', 'info', { label: 'Undo', onClick: () => saveEvent(e) })
                   }}
                 >
-                  {e.status === 'done' ? 'Remove activity' : 'Cancel event'}
+                  {e.status === 'done' ? 'Remove' : 'Cancel'}
                 </button>
               </div>
             </div>
           ))}
           {!events.length && (
-            <div className="mt-4 rounded-tuck bg-surface2 px-5 pb-5 pt-7 text-center">
-              <div className="flex justify-center gap-2.5" aria-hidden="true">
-                {['sport', 'trophy', 'star'].map((icon) => (
-                  <span key={icon} className="icon-tile !h-12 !w-12 !rounded-2xl !bg-surface text-accent-ink">
-                    <Icon name={icon} size={22} />
-                  </span>
-                ))}
-              </div>
-              <h3 className="mt-5 font-display text-[23px] leading-tight">Nothing planned yet</h3>
-              <p className="mx-auto mt-2 max-w-[260px] text-[15px] text-ink2">
-                Add a game, a hike or a big day. Your training works around it.
-              </p>
-              <button className="btn-primary mt-6 w-full" onClick={() => setScreen('kind')}>
-                <Icon name="plus" size={18} />
-                Add an event
-              </button>
-            </div>
+            <button className="btn-primary mt-4 w-full" onClick={() => setScreen('kind')}>
+              Add an event
+            </button>
           )}
         </>
       )}
       {screen === 'kind' && (
-        <div className="mt-5 space-y-3">
+        <div className="dash-rows !bg-surface2">
           {[
-            ['activity', 'Activity or practice', 'Tennis, a hike, physical work, or something else'],
-            ['competition', 'A game or competition', 'Build up, then ease off near the day'],
-            ['occasion', 'A special occasion', 'An optional short session for areas you choose'],
-          ].map(([id, name, hint]) => (
-            <button key={id} className="onboarding-choice border-line bg-surface2" onClick={() => begin(id)}>
-              <span className="min-w-0 flex-1">
-                <span className="block text-[17px] font-semibold">{name}</span>
-                <span className="mt-2 block text-[13px] leading-relaxed text-muted">{hint}</span>
-              </span>
-              <Icon name="chevronRight" size={20} />
+            ['activity', 'Activity'],
+            ['competition', 'Game'],
+            ['occasion', 'Special occasion'],
+          ].map(([id, name]) => (
+            <button key={id} onClick={() => begin(id)}>
+              {name}
             </button>
           ))}
         </div>
@@ -332,66 +289,86 @@ export default function TrainingEvents({ onClose, onPrepare, initial = 'list' })
       {screen === 'details' && draft && (
         <>
           {draft.kind !== 'occasion' && (
-            <Field label="What are you doing?">
+            <Field label="What is it?">
               <Select
                 label="Activity"
-                placeholder="Choose an activity"
+                placeholder="Choose"
                 value={draft.preset || draft.sport || ''}
                 onChange={chooseActivity}
                 options={[
                   ...SPORTS.map((s) => [s.id, s.name]),
                   ...Object.entries(simple).map(([id, s]) => [id, s.title]),
-                  ['custom', 'Something else', 'Describe it yourself'],
+                  ['custom', 'Something else'],
                 ]}
               />
             </Field>
           )}
-          <Field label="Event name">
-            <input
-              aria-label="Event name"
-              maxLength={100}
-              className="input"
-              value={draft.title}
-              placeholder={
-                draft.kind === 'occasion' ? 'Party, photos, or a night out' : 'e.g. Tennis practice'
-              }
-              onChange={(e) => patch({ title: e.target.value })}
-            />
-          </Field>
+          {(draft.kind === 'occasion' || draft.preset === 'custom') && (
+            <Field label="Name">
+              <input
+                aria-label="Event name"
+                maxLength={100}
+                className="input"
+                value={draft.title}
+                onChange={(e) => patch({ title: e.target.value })}
+              />
+            </Field>
+          )}
           {draft.preset === 'custom' && (
             <>
-              <Field label="Describe the activity" hint="Describe what you’ll do and how hard.">
+              <Field label="What will you do?">
                 <textarea
                   className="input min-h-24"
                   aria-label="Custom activity description"
                   maxLength={700}
                   value={description}
-                  placeholder="I helped move furniture upstairs for an hour; it felt fairly hard."
+                  placeholder="Moving furniture for an hour"
                   onChange={(e) => {
                     setDescription(e.target.value)
                     setConsent(false)
                     request.current?.abort()
                     version.current++
                     setBusy(false)
-                    patch(draft.impact?.source === 'ai'
-                      ? { impact: null, description: '' }
-                      : { description: e.target.value.trim() })
+                    patch(
+                      draft.impact?.source === 'ai'
+                        ? { impact: null, description: '' }
+                        : { description: e.target.value.trim() },
+                    )
                   }}
                 />
               </Field>
               {aiAvailable && (
                 <>
                   <label className="mt-3 flex min-h-12 items-start gap-3 text-[13px] text-muted">
-                    <input type="checkbox" className="mt-1" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
-                    <span>I agree to send this description to OpenAI through Tally’s server. Tally checks my age band before it sends anything.</span>
+                    <input
+                      type="checkbox"
+                      className="mt-1"
+                      checked={consent}
+                      onChange={(e) => setConsent(e.target.checked)}
+                    />
+                    <span>
+                      I agree to send this description to OpenAI through Tally’s server. Tally checks my age
+                      band before it sends anything.
+                    </span>
                   </label>
-                  <p className="text-[13px] text-muted">OpenAI may retain inputs under its API policies. <InfoButton page="privacy" /></p>
+                  <p className="text-[13px] text-muted">
+                    OpenAI may retain inputs under its API policies. <InfoButton page="privacy" />
+                  </p>
                   <button
                     className="btn-secondary mt-2 w-full"
-                    disabled={busy || !consent || description.trim().length < 8 || (draft.impact?.source === 'ai' && draft.description === description.trim())}
+                    disabled={
+                      busy ||
+                      !consent ||
+                      description.trim().length < 8 ||
+                      (draft.impact?.source === 'ai' && draft.description === description.trim())
+                    }
                     onClick={analyze}
                   >
-                    {busy ? 'Interpreting activity…' : draft.impact?.source === 'ai' && draft.description === description.trim() ? 'Interpretation ready' : 'Interpret with OpenAI'}
+                    {busy
+                      ? 'Interpreting activity…'
+                      : draft.impact?.source === 'ai' && draft.description === description.trim()
+                        ? 'Interpretation ready'
+                        : 'Interpret with OpenAI'}
                   </button>
                 </>
               )}
@@ -409,13 +386,13 @@ export default function TrainingEvents({ onClose, onPrepare, initial = 'list' })
                   })
                 }}
               >
-                Choose details myself
+                Pick the muscles myself
               </button>
               {draft.impact?.source === 'ai' && (
                 <p className="mt-3 rounded-2xl bg-surface2 p-4 text-[14px] leading-relaxed">
                   {draft.impact.summary}
-                  {draft.impact.uncertain ? ' Check the details below before saving.' : ''}
-                  {' '}<InfoButton page="support">Report an AI result</InfoButton>
+                  {draft.impact.uncertain ? ' Check the details below before saving.' : ''}{' '}
+                  <InfoButton page="support">Report an AI result</InfoButton>
                 </p>
               )}
             </>
@@ -464,7 +441,7 @@ export default function TrainingEvents({ onClose, onPrepare, initial = 'list' })
               />
             </label>
             <label className="min-w-0 text-[14px]">
-              Start time
+              Time
               <input
                 className="input mt-2 min-w-0"
                 type="time"
@@ -474,9 +451,9 @@ export default function TrainingEvents({ onClose, onPrepare, initial = 'list' })
               />
             </label>
           </div>
-          <Field label="About how long?">
+          <Field label="How long?">
             <div className="flex flex-wrap gap-2">
-              {[30, 60, 90, 120].map((m) => (
+              {lengths.map((m) => (
                 <Choice
                   key={m}
                   value={m}
@@ -487,24 +464,12 @@ export default function TrainingEvents({ onClose, onPrepare, initial = 'list' })
                 </Choice>
               ))}
             </div>
-            <input
-              aria-label="Other event duration"
-              className="input mt-3"
-              type="number"
-              min={5}
-              max={480}
-              value={draft.minutes}
-              onChange={(e) => patch({ minutes: Number(e.target.value) })}
-            />
           </Field>
           {draft.kind === 'occasion' ? (
-            <Field
-              label="What would you like to focus on?"
-              hint="Short sleeves? Arms and shoulders are a good start."
-            >
+            <Field label="What should stand out?">
               <div className="space-y-2">
                 {[
-                  ['Arms & shoulders', ['Shoulders', 'Biceps', 'Triceps']],
+                  ['Arms and shoulders', ['Shoulders', 'Biceps', 'Triceps']],
                   ['Upper body', ['Chest', 'Back', 'Shoulders', 'Biceps', 'Triceps']],
                   ['Legs', ['Legs', 'Glutes']],
                 ].map(([label, areas]) => (
@@ -523,7 +488,7 @@ export default function TrainingEvents({ onClose, onPrepare, initial = 'list' })
               </div>
               <details className="mt-3">
                 <summary className="min-h-12 cursor-pointer py-3 text-[13px] text-muted">
-                  Choose individual areas
+                  Something else
                 </summary>
                 <div className="grid grid-cols-2 gap-2">
                   {EVENT_MUSCLES.map((m) => (
@@ -544,7 +509,7 @@ export default function TrainingEvents({ onClose, onPrepare, initial = 'list' })
               </details>
             </Field>
           ) : (
-            <Field label="Expected effort">
+            <Field label="How hard?">
               <div className="grid grid-cols-3 gap-2">
                 {[
                   ['easy', 'Easy'],
@@ -576,7 +541,7 @@ export default function TrainingEvents({ onClose, onPrepare, initial = 'list' })
             </Field>
           )}
           {draft.impact && (manual || draft.impact.source === 'ai') && (
-            <Field label="Areas involved" hint="Check this. These areas get lighter work around it.">
+            <Field label="Muscles it uses">
               <div className="grid grid-cols-2 gap-2">
                 {EVENT_MUSCLES.map((m) => (
                   <Choice
@@ -597,35 +562,10 @@ export default function TrainingEvents({ onClose, onPrepare, initial = 'list' })
           )}
         </>
       )}
-      {screen === 'review' && draft && (
-        <>
-          <div className="mt-5 rounded-tuck bg-surface2 p-5">
-            <p className="text-[18px] font-semibold">{draft.title}</p>
-            <p className="mt-2 text-[14px] text-muted">
-              {labelForKey(draft.date)} · {draft.time}
-            </p>
-            <p className="mt-5 text-[15px] leading-relaxed">
-              {draft.kind === 'occasion' ? 'Open it for a short, optional session.' : draft.impact.summary}
-            </p>
-            <p className="mt-3 text-[13px] text-muted">
-              {draft.kind !== 'occasion' &&
-                `${draft.status === 'done' ? 'Already happened · ' : draft.impact.beforeHours + 'h before · '}${draft.impact.afterHours}h after · ${draft.impact.muscles.join(', ') || 'No areas selected'}`}
-            </p>
-          </div>
-          {draft.kind === 'competition' && (
-            <p className="mt-5 text-[14px] leading-relaxed">
-              Training builds toward it, then eases off close to the day.
-            </p>
-          )}
-          <p className="mt-5 text-[13px] text-muted">
-            Future plans update. A session already open stays as it is.
-          </p>
-        </>
-      )}
       {screen === 'list' && (profile.lifeEvents || []).some((e) => e.status === 'cancelled') && (
         <details className="mt-5 border-t border-line">
           <summary className="min-h-12 cursor-pointer py-4 text-[15px] font-semibold text-ink2">
-            Cancelled events
+            Cancelled
           </summary>
           {(profile.lifeEvents || [])
             .filter((e) => e.status === 'cancelled' && validTrainingEvent(e))

@@ -4,6 +4,7 @@ import { mkdtemp, writeFile, mkdir, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createHostedApp } from '../src/hosted-app.js'
+import { buildApp, createDailyCap } from '../src/app.js'
 
 test('single-container host serves the UI and SPA paths without swallowing missing APIs or assets', async()=>{
   const root=await mkdtemp(join(tmpdir(),'tally-host-'))
@@ -25,4 +26,31 @@ test('single-container host serves the UI and SPA paths without swallowing missi
     assert.deepEqual(illustration.rawPayload,image)
     for(const url of ['/api/missing','/assets/missing.js','/exercise-guides/missing.png'])assert.equal((await app.inject({url})).statusCode,404)
   } finally {await app.close(); await rm(root,{recursive:true,force:true})}
+})
+
+test('every response carries the browser protections', async () => {
+  const app = buildApp({ assist: null })
+  const { headers } = await app.inject({ url: '/api/health' })
+  assert.equal(headers['x-content-type-options'], 'nosniff')
+  assert.equal(headers['x-frame-options'], 'DENY')
+  assert.equal(headers['referrer-policy'], 'no-referrer')
+  await app.close()
+})
+
+test('paid AI requests stop at the daily cap, and start again the next day', async () => {
+  let calls = 0
+  const app = buildApp({
+    dailyCalls: 2,
+    assist: null,
+    activity: async () => { calls++; return { muscles: [], effort: 'easy', durationMinutes: null, beforeHours: 0, afterHours: 0, summary: 'Fixture', uncertain: false } },
+  })
+  const ask = () => app.inject({ method: 'POST', url: '/api/activity-impact', payload: { description: 'A fictional easy walk', consent: true, ageGroup: '18+' } })
+  assert.deepEqual([(await ask()).statusCode, (await ask()).statusCode, (await ask()).statusCode], [200, 200, 429])
+  assert.equal(calls, 2)
+  await app.close()
+  let now = Date.parse('2026-12-04T23:00:00Z')
+  const spend = createDailyCap(1, () => now)
+  assert.deepEqual([spend(), spend()], [true, false])
+  now += 2 * 3600_000
+  assert.equal(spend(), true)
 })

@@ -9,12 +9,13 @@ import { findExercise } from './exercises.js'
 import { convertWeight } from './units.js'
 import { uid } from './id.js'
 import { addDays, fromKey, todayKey, toKey } from './date.js'
-import { DUMBBELL_MOVES, fitAvailableLoad } from './preferences.js'
+import { fitAvailableLoad } from './preferences.js'
 import { trainingTitle } from './training-copy.js'
 import { metaOf } from './catalog/index.js'
 import { outcomeFromSession } from './engine/ledger.js'
 import { snapLoad, strengthNote, strengthTarget, trainsAny } from './strength/index.js'
 import { exerciseProfile } from './strength/library.js'
+import { loadLimits } from './strength/loads.js'
 import { TEST, reserveFor } from './strength/config.js'
 
 // Assisted machines log assistance: less is harder, and it is not lifted load.
@@ -140,7 +141,7 @@ function routineStartWins(item, adaptive) {
  */
 export function buildSession(
   routine,
-  { workouts = [], customExercises = [], unit = 'lb', now = Date.now(), dumbbellWeights = [], strength = null } = {},
+  { workouts = [], customExercises = [], unit = 'lb', now = Date.now(), loads = [], strength = null } = {},
 ) {
   const strengthCache = new Map()
   const day = routine.strengthContext || {}
@@ -175,7 +176,7 @@ export function buildSession(
               returning: Boolean(day.returning),
               highEffort: Boolean(day.highEffort),
               noIncrease: holds.has(def.id),
-              sizes: dumbbellWeights,
+              sizes: loads,
               sets: item.sets,
               fixedReps: item.reps,
               cache: strengthCache,
@@ -201,7 +202,7 @@ export function buildSession(
               up: adaptive.up,
             }
           : suggestTarget(def, item, last, unit)
-      if (DUMBBELL_MOVES.includes(def.id)) target.weight = fitAvailableLoad(target.weight, dumbbellWeights)
+      target.weight = fitAvailableLoad(target.weight, loadLimits(loads, metaOf(def.id)).sizes)
       const applied = adaptive && (adaptive.weight !== null || adaptive.mode === 'reps') && !routineStartWins(item, adaptive)
       const offer = routine.lockedTargets ? item.offer : applied ? offered(adaptive).offer : null
       if (offer) offers++
@@ -214,7 +215,7 @@ export function buildSession(
       ? 'recovery'
       : routine.kind || 'routine'
   if (!routine.circuit && !['sport', 'pump', 'recovery'].includes(kind))
-    addWarmupSet(exercises, dumbbellWeights, unit)
+    addWarmupSet(exercises, loads, unit)
 
   const session = {
     id: uid(),
@@ -254,14 +255,15 @@ export function buildSession(
 // One lighter warm-up set before the first loaded lift, at about half the
 // working weight. It is saved as a warm-up and never counts toward records.
 export const WARMUP_SHARE = 0.5
-function addWarmupSet(exercises, dumbbellWeights = [], unit = 'lb') {
+function addWarmupSet(exercises, loads = [], unit = 'lb') {
   const first = exercises.find((e) => e.weighted && e.type !== 'time' && e.sets[0]?.weight > 0 && !assisted(e.exId))
   if (!first) return
   const work = first.sets[0]
   const half = Math.round(work.weight * WARMUP_SHARE * 2) / 2
   // A weight the equipment can hold: plates on a bar, a stack step, a listed dumbbell.
-  const weight = DUMBBELL_MOVES.includes(first.exId)
-    ? (fitAvailableLoad(half, dumbbellWeights) ?? dumbbellWeights[0] ?? half)
+  const { sizes } = loadLimits(loads, metaOf(first.exId))
+  const weight = sizes.length
+    ? (fitAvailableLoad(half, sizes) ?? sizes[0])
     : (snapLoad({ exId: first.exId, weight: half, unit }) ?? half)
   first.sets.unshift({
     ...work,
@@ -1087,20 +1089,25 @@ export function fmtClock(ms) {
   return h ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`
 }
 
-// Workout length for lists: "48 min", "1 h 05 min", "45 s".
-export function fmtDuration(sec) {
-  const s = Math.max(0, Math.round(sec || 0))
-  if (s < 60) return `${s} s`
-  const m = Math.round(s / 60)
-  if (m < 60) return `${m} min`
-  return `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')} min`
-}
-
 export function fmtNum(n) {
   const v = Math.round(Number(n || 0) * 10) / 10
   const [int, dec] = String(Math.abs(v)).split('.')
   const grouped = int.replace(/\B(?=(\d{3})+(?!\d))/g, ',')
   return (v < 0 ? '-' : '') + grouped + (dec ? '.' + dec : '')
+}
+
+// The best set on its own: "165 lb × 8", "12 reps", "40 sec".
+export function describeBest(e, unit) {
+  const work = e.sets.filter((s) => s.kind !== 'warmup')
+  const sets = work.length ? work : e.sets
+  if (!sets.length) return ''
+  if (e.type === 'time') return `${Math.max(...sets.map((s) => s.sec || 0))} sec`
+  const assist = isAssisted(e.exId)
+  const top = sets.reduce((a, b) => {
+    const gain = ((b.weight || 0) - (a.weight || 0)) * (assist ? -1 : 1)
+    return gain > 0 || (gain === 0 && (b.reps || 0) > (a.reps || 0)) ? b : a
+  })
+  return e.weighted && top.weight ? `${fmtNum(top.weight)} ${unit} × ${top.reps}` : `${top.reps} reps`
 }
 
 // "3 × 10 @ 60 lb", "3 × 40s"

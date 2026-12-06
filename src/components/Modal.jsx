@@ -61,7 +61,7 @@ export default function Modal({
           </header>
         ) : (
           <div className="flex items-start justify-between gap-3 px-[22px] pb-2 pt-3 sm:pt-5">
-            <div className="min-w-0">
+            <div className="min-w-0 flex-1">
               <h2 id={titleId} className="font-display text-[26px] leading-tight text-ink">
                 {title}
               </h2>

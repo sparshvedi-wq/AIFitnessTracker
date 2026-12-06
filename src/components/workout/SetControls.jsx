@@ -30,9 +30,9 @@ export function SetNumberCard({ label, value, display, onEdit, onChange, stepTo,
   const previous = stepTo(value || 0, -1)
   const next = stepTo(value || 0, 1)
   return (
-    <div className="min-w-0 flex-1 rounded-[20px] bg-surface2 p-[8px]">
+    <div className={`min-w-0 ${steppers ? 'flex-1 p-[8px]' : ''}`}>
       <button
-        className="flex min-h-[112px] w-full flex-col items-center justify-center gap-2 rounded-2xl py-3"
+        className={`flex w-full items-center justify-center rounded-2xl ${steppers ? 'min-h-[112px] flex-col gap-2 py-3' : 'gap-3 py-1'}`}
         onClick={onEdit}
         aria-label={`Edit ${label}: ${display ?? value ?? 'not set'}`}
         aria-haspopup="dialog"
@@ -40,10 +40,7 @@ export function SetNumberCard({ label, value, display, onEdit, onChange, stepTo,
         <span className="num block max-w-full text-[length:var(--workout-dose-size)] leading-none">
           {display ?? fmtNum(value || 0)}
         </span>
-        <span className="inline-flex items-center justify-center gap-1.5 text-[14px] text-ink2">
-          {label}
-          <Icon name="edit" size={12} />
-        </span>
+        <span className={`font-bold ${steppers ? 'text-[15px]' : 'text-left text-[20px]'}`}>{label}</span>
       </button>
       {steppers && (
         <div className="mt-1 flex justify-between gap-[4px]">

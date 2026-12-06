@@ -21,7 +21,7 @@ import { rankSubstitutes } from './substitute.js'
 import { extraSetSeconds, itemSeconds } from './session-time.js'
 import { enterWork, finish, makeSessionExercise, openRest } from '../workout.js'
 import { swapTarget } from '../workout-adjustments.js'
-import { DUMBBELL_MOVES, availableLoads, fitAvailableLoad } from '../preferences.js'
+import { availableLoads, fitAvailableLoad } from '../preferences.js'
 import { exerciseProfile } from '../strength/library.js'
 
 /** Fingerprint of everything logged or planned in a session; ignores timers and the cursor. */
@@ -63,7 +63,7 @@ export function previewReplan(state, session, change, { now = Date.now(), today,
   // 1. Unfinished exercises that no longer fit the place or preferences get a substitute or are removed.
   let exercises = session.exercises.map((e) => {
     if (ctx.place.id !== session.location) {
-      const sizes = DUMBBELL_MOVES.includes(e.exId) ? ctx.dumbbellSizes : []
+      const sizes = availableLoads(ctx.p, ctx.place.id, e.exId)
       const machine = exerciseProfile(e.exId)?.machine
       e = { ...e, offer: null, startChoices: sizes.length ? sizes : undefined,
         ...(machine ? { last: null, adjusted: null, note: 'Different machine. Choose a comfortable weight here.' } : {}),
@@ -108,7 +108,7 @@ export function previewReplan(state, session, change, { now = Date.now(), today,
     const profile = { ...ctx.p }
     const target = best.def.type === 'reps' ? swapTarget(state, { ...session, location: ctx.place.id }, best.def, { now, location: ctx.place.id, profile, sets: Math.max(1, work.length) }) : null
     const modelWeight = best.def.weighted && target && target.mode !== 'reps' ? target.weight : null
-    const weight = modelWeight != null && DUMBBELL_MOVES.includes(best.meta.id) ? fitAvailableLoad(modelWeight, availableLoads(ctx.p, ctx.place.id)) : modelWeight
+    const weight = fitAvailableLoad(modelWeight, availableLoads(ctx.p, ctx.place.id, best.meta.id))
     const reps = target?.reps ?? (best.def.type === 'reps' ? (e.type === 'reps' ? work[0]?.reps ?? 10 : 10) : null)
     const sec = best.def.type === 'time' ? (e.type === 'time' ? work[0]?.sec ?? 30 : 30) : null
     const replacement = makeSessionExercise(

@@ -1,0 +1,416 @@
+/* The ending before the paywall. Three grounds: paper for the first question,
+   night for the problem, blue once they've started. Words arrive slowly; a tap
+   (.is-told) shows them all. */
+.ink-end {
+  --say: rgb(var(--ink-2));
+  --land: rgb(var(--ink));
+  --edge: rgb(var(--line));
+  --fill: rgb(var(--surface));
+  overflow: hidden;
+}
+.ink-end--dark {
+  --say: #e4e2dc;
+  --land: #9db9ff;
+  --edge: #45474f;
+  --fill: transparent;
+  background: #101114;
+  color: #f7f5f0;
+}
+.ink-end--blue {
+  --say: #e6ecff;
+  --land: #fff;
+  background: #2747b0;
+  color: #fff;
+}
+/* "Now imagine you started tonight." turns the night blue. */
+.ink-end-rise {
+  position: absolute;
+  inset: 0;
+  background: #2747b0;
+  animation: ink-end-up 1.6s 0.9s cubic-bezier(0.7, 0, 0.2, 1) both;
+}
+.ink-end-rise ~ .ink-frame {
+  --say: #e6ecff;
+  --land: #fff;
+  position: relative;
+}
+.ink-end--dark .ink-round,
+.ink-end--blue .ink-round {
+  background: transparent;
+}
+.ink-end .ink-round:first-child {
+  margin-left: -10px;
+}
+.ink-end .ink-round:last-child {
+  margin-right: -10px;
+}
+.ink-end--paper .ink-round:first-child {
+  margin-left: 0;
+}
+
+.ink-end-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: safe center;
+  gap: 18px;
+  min-height: 0;
+  padding-bottom: 12px;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+.ink-end-say {
+  margin: 0;
+  color: var(--say);
+  font-size: clamp(20px, 6.3vw, 25px);
+  font-weight: 500;
+  line-height: 1.3;
+  text-wrap: balance;
+  animation: ink-end-show 0.9s ease-out both;
+}
+.ink-end-big {
+  margin: 0;
+  color: var(--land);
+  font-family: 'Fraunces Variable', Georgia, serif;
+  font-weight: 540;
+  letter-spacing: -0.035em;
+  line-height: 1.02;
+}
+.ink-end-big > span {
+  position: relative;
+  display: block;
+  font-size: 60px;
+  text-wrap: balance;
+}
+.ink-end-big i {
+  display: inline-block;
+  margin-right: 0.24em;
+  font-style: normal;
+}
+.ink-end-big i,
+.ink-end-list span,
+.ink-end-steps p,
+.ink-end-title,
+.ink-end-count {
+  animation: ink-end-word 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.ink-end h1:focus {
+  outline: none;
+}
+.ink-end-list {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  margin: 0;
+  color: var(--land);
+  font: 540 clamp(40px, 13.4vw, 54px) / 1 'Fraunces Variable', Georgia, serif;
+  letter-spacing: -0.035em;
+}
+.ink-end-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.ink-end-steps p {
+  margin: 0;
+  font: 400 clamp(26px, 8.2vw, 33px) / 1.08 'Fraunces Variable', Georgia, serif;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+.ink-end-count {
+  margin: -8px 0 -8px -6px;
+  color: var(--land);
+  font: 540 clamp(104px, 36vw, 150px) / 0.95 'Fraunces Variable', Georgia, serif;
+  letter-spacing: -0.035em;
+  animation-delay: 0.9s;
+}
+.ink-end-missed {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 5px;
+  animation: ink-end-show 1.4s 2.2s ease-out both;
+}
+.ink-end-missed i {
+  height: 12px;
+  border-radius: 3px;
+  background: #3a3c44;
+}
+.ink-end-missed.is-many {
+  grid-template-columns: repeat(26, minmax(0, 1fr));
+  gap: 4px 3px;
+}
+.ink-end-missed.is-many i {
+  height: 8px;
+}
+
+/* Questions */
+.ink-end-title {
+  margin: 10px 0 0;
+  font: 540 clamp(36px, 11.4vw, 46px) / 1.04 'Fraunces Variable', Georgia, serif;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+  animation-delay: 0.3s;
+}
+.ink-end-hint {
+  margin: 10px 0 0;
+  font-size: 17px;
+  opacity: 0.7;
+}
+.ink-end-opts {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 28px;
+}
+.ink-end-opts button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 64px;
+  padding: 0 20px;
+  border: 1.5px solid var(--edge);
+  border-radius: 20px;
+  background: var(--fill);
+  color: inherit;
+  font: 700 18px 'Hanken Grotesk Variable', ui-sans-serif, system-ui, sans-serif;
+  text-align: left;
+  cursor: pointer;
+}
+.ink-end-opts button[aria-checked='true'] {
+  border-color: #f7f5f0;
+  background: #f7f5f0;
+  color: #101114;
+}
+.ink-end-box {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border: 2px solid #6a6d77;
+  border-radius: 8px;
+  color: #fff;
+}
+[aria-checked='true'] > .ink-end-box {
+  border-color: #2747b0;
+  background: #2747b0;
+}
+
+/* The button waits for the line that has to land. */
+.ink-end--dark .ink-cta {
+  background: #f7f5f0;
+  color: #101114;
+}
+.ink-end--blue .ink-cta {
+  background: #fff;
+  color: #101114;
+}
+.ink-end--dark .ink-cta:disabled {
+  opacity: 0.35;
+}
+.ink-end--dark .ink-link {
+  color: #e4e2dc;
+}
+.ink-end-cta {
+  animation: ink-end-show 0.7s ease-out both;
+}
+.ink-end-cta:focus-visible,
+.is-told .ink-end-cta {
+  animation: none;
+}
+
+/* Before and after */
+.ink-end-photos {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.ink-end-photos figure {
+  margin: 0;
+  animation: ink-end-show 0.9s ease-out both;
+}
+.ink-end-photos figure > div {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: min(400px, 46dvh);
+  border: 2px dashed #5b5e68;
+  border-radius: 24px;
+  background: #101114;
+  color: #e4e2dc;
+  font-size: 14px;
+  overflow: hidden;
+}
+.ink-end-photos .is-after > div {
+  border-color: #2747b0;
+  background: #f7f5f0;
+  color: #1b1c1f;
+}
+.ink-end-photos figure > div:has(img) {
+  border: 0;
+}
+.ink-end-photos img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.ink-end-photos figcaption {
+  margin-top: 10px;
+  font-size: 18px;
+  font-weight: 700;
+  text-align: center;
+}
+.ink-end-note {
+  margin: 8px 0 0;
+  font-size: 13px;
+  text-align: center;
+  opacity: 0.78;
+}
+
+/* Paywall */
+.ink-end--pay .ink-end-body {
+  gap: 0;
+  margin: 0 -24px calc(-1 * max(env(safe-area-inset-bottom), 18px));
+  padding: 0;
+}
+.ink-end-pitch {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: safe center;
+  gap: 12px;
+  min-height: 0;
+  padding: 8px 24px 20px;
+}
+.ink-end-sheet {
+  flex: none;
+  padding: 22px 24px max(env(safe-area-inset-bottom), 16px);
+  border-radius: 32px 32px 0 0;
+  background: #f7f5f0;
+  color: #1b1c1f;
+  animation: ink-end-sheet 0.8s 0.1s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+}
+.ink-end-plans {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.ink-end-plans button {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  height: 76px;
+  padding: 0 clamp(8px, 3.4vw, 14px);
+  border: 2px solid #e2ddd2;
+  border-radius: 20px;
+  background: #fff;
+  color: #1b1c1f;
+  font: 500 15px 'Hanken Grotesk Variable', ui-sans-serif, system-ui, sans-serif;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.ink-end-plans button[aria-checked='true'] {
+  border-color: #2747b0;
+}
+.ink-end-plans b {
+  font-size: clamp(14px, 4.5vw, 18px);
+}
+.ink-end-when {
+  margin: 16px 0;
+  font-size: 17px;
+  line-height: 32px;
+}
+.ink-end-when > div {
+  display: flex;
+  gap: 14px;
+}
+.ink-end-when dt {
+  flex: none;
+  width: 72px;
+  font-weight: 700;
+}
+.ink-end-when dd {
+  margin: 0;
+}
+.ink-end-sheet .ink-cta {
+  width: 100%;
+  background: #2747b0;
+  color: #fff;
+}
+
+/* A tap shows everything that's still on its way. */
+.is-told .ink-end-body *,
+.is-told .ink-end-rise {
+  animation-delay: 0s !important;
+  animation-duration: 0.25s !important;
+}
+
+@media (max-height: 720px) {
+  .ink-end-body {
+    gap: 12px;
+  }
+  .ink-end-say {
+    font-size: 20px;
+  }
+  .ink-end-title {
+    font-size: 34px;
+  }
+  .ink-end-hint {
+    margin-top: 6px;
+    font-size: 15px;
+  }
+  .ink-end-opts {
+    gap: 8px;
+    margin-top: 16px;
+  }
+  .ink-end-opts button {
+    min-height: 54px;
+    font-size: 17px;
+  }
+  .ink-end-missed i {
+    height: 8px;
+  }
+  .ink-end-missed.is-many i {
+    height: 5px;
+  }
+  .ink-end-when {
+    margin: 10px 0;
+    font-size: 15px;
+    line-height: 26px;
+  }
+  .ink-end-plans button {
+    height: 62px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ink-end *,
+  .ink-end-rise {
+    animation: none !important;
+  }
+}
+@keyframes ink-end-word {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+@keyframes ink-end-show {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes ink-end-up {
+  from {
+    transform: translateY(100%);
+  }
+}
+@keyframes ink-end-sheet {
+  from {
+    opacity: 0;
+    transform: translateY(80px);
+  }
+}

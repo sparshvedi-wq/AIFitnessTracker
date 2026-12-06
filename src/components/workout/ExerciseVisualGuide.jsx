@@ -20,12 +20,12 @@ export default function ExerciseVisualGuide({ exercise }) {
             className="absolute inset-0 flex items-center justify-center text-[13px] text-[#ECE9E2]"
             role="status"
           >
-            Loading demonstration…
+            Loading
           </div>
         )}
         {failed ? (
           <div className="flex h-full flex-col items-center justify-center gap-3 px-8 text-center text-[#ECE9E2]">
-            <p className="text-[14px]">The illustration couldn’t load. The technique cues are below.</p>
+            <p className="text-[14px]">The picture didn’t load.</p>
             <button
               className="min-h-11 rounded-full border border-white/30 px-5 text-[14px]"
               onClick={() => {
@@ -50,12 +50,6 @@ export default function ExerciseVisualGuide({ exercise }) {
             onError={() => setFailed(true)}
           />
         )}
-        <span
-          className="absolute left-4 top-4 rounded-full bg-black/50 px-3 py-1.5 text-[11px] font-semibold tracking-wider text-white"
-          aria-hidden="true"
-        >
-          {String(frame + 1).padStart(2, '0')} / 02
-        </span>
       </div>
       <figcaption className="bg-surface2 p-3">
         <div className="grid grid-cols-2 gap-2" role="group" aria-label="Demonstration position">
@@ -66,11 +60,6 @@ export default function ExerciseVisualGuide({ exercise }) {
               aria-pressed={frame === index}
               className={`min-h-[60px] rounded-xl px-3 py-2 text-left ${frame === index ? 'bg-surface text-ink shadow-sm' : 'text-muted'}`}
             >
-              <span
-                className={`mb-0.5 block text-[10px] font-bold uppercase tracking-wider ${frame === index ? 'text-accent' : ''}`}
-              >
-                Position {index + 1}
-              </span>
               <span className="block text-[13px] font-medium leading-snug">{caption}</span>
             </button>
           ))}

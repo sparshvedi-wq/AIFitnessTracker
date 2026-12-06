@@ -62,9 +62,9 @@ test('every generated plan satisfies hard constraints, time, laterality and load
         assert.equal(Boolean(item.unilateral), meta.perSide, `seed ${sc.seed}: ${item.exId} laterality`)
       } else assert.ok(item.sec > 0 && !item.reps, `seed ${sc.seed}: time`)
       if (!def.weighted || ['bw', 'band'].includes(meta.load)) assert.ok(!item.weight, `seed ${sc.seed}: ${item.exId} has a load`)
-      if (item.weight && ['hand', 'one'].includes(meta.load) && ctx.caps.has('db')) {
-        const sizes = availableLoads(ctx.p, ctx.place.id)
-        if (sizes.length) assert.ok(sizes.includes(item.weight), `seed ${sc.seed}: ${item.exId} ${item.weight} not a listed dumbbell`)
+      if (item.weight && ['hand', 'one'].includes(meta.load)) {
+        const sizes = availableLoads(ctx.p, ctx.place.id, item.exId)
+        if (sizes.length) assert.ok(sizes.includes(item.weight), `seed ${sc.seed}: ${item.exId} ${item.weight} not a weight listed here`)
       }
     }
   }

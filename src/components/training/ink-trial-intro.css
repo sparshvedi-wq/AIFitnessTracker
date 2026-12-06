@@ -1,207 +1,146 @@
-/* The trial intro carries a single mark across its five pages. */
-.ink-bridge {
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
-}
-.ink-bridge-head {
-  display: grid;
-  grid-template-columns: 44px minmax(0, 1fr) 44px;
-  border-bottom: 1px solid rgb(var(--line));
-  box-sizing: content-box;
-  padding-bottom: 10px;
-}
-.ink-bridge-wordmark {
-  position: relative;
-  justify-self: center;
-  font: 650 32px/1 'Fraunces Variable', Georgia, serif;
-  letter-spacing: -0.065em;
-}
-.ink-bridge-anchor {
-  position: absolute;
-  top: calc(50% - 1.5px);
-  width: 24px;
-  height: 3px;
-  border-radius: 999px;
-}
-.ink-bridge-anchor.is-left { right: calc(100% + 6px); }
-.ink-bridge-anchor.is-right { left: calc(100% + 6px); }
-.ink-bridge-anchor.is-parked {
-  transform: rotate(-45deg);
-  background: rgb(var(--accent));
-}
-.ink-bridge-end {
-  position: relative;
-  display: flex;
-  justify-content: flex-end;
-  align-items: center;
-  height: 44px;
-}
-.ink-bridge-counter {
-  width: 32px;
-  height: auto;
-  position: absolute;
-  right: 2px;
-  opacity: 0;
-  pointer-events: none;
-}
-.ink-bridge-end:has(button) .ink-bridge-counter { right: 32px; }
-.ink-bridge-counter.is-visible { opacity: 1; }
-.ink-bridge-body { position: relative; }
-.ink-bridge-content, .ink-bridge-departing {
-  padding-top: clamp(18px, 4dvh, 34px);
-}
-.ink-bridge-content {
-  display: flex;
-  flex-direction: column;
-  flex: 1;
-  gap: 14px;
-  min-width: 0;
-}
-.ink-bridge-content .ink-title,
-.ink-bridge-departing .ink-title {
-  font-size: clamp(30px, 9vw, 41px);
-  margin: 0;
-  text-wrap: balance;
-}
-.ink-bridge-content .ink-bridge-year { font-size: clamp(25px, 7.8vw, 37px); }
-.ink-bridge-year strong {
-  color: rgb(var(--accent-ink));
-  font-weight: 680;
-  font-variant-numeric: tabular-nums lining-nums;
-}
-.ink-bridge-year-field {
-  position: relative;
-  flex: 1;
-  width: 100%;
-  min-height: 180px;
-}
-/* The canvas fills its frame; its drawing size never feeds back into layout. */
-.ink-bridge-year-field canvas {
+/* The film before the paywall. The marks are drawn on one canvas behind
+   everything; the words below them keep a fixed height so nothing jumps. */
+.ink-film-canvas {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
+  pointer-events: none;
 }
-.ink-bridge-caption {
-  font-size: 16px;
-  font-weight: 750;
-  color: rgb(var(--ink));
+.ink-film {
+  --words: 168px;
+  position: relative;
+}
+.ink-film[data-film='year'] {
+  --words: 206px;
+}
+.ink-film[data-film='seven'] {
+  --words: 336px;
+}
+.ink-film-stage {
+  flex: 1;
+  min-height: 0;
+  margin: 14px 0 20px;
+  touch-action: none;
+}
+.ink-film-words {
+  position: relative;
+  flex: none;
+  height: var(--words);
+}
+.ink-film-copy.is-leaving {
+  position: absolute;
+  inset: 0 0 auto;
+  animation: ink-film-out 0.2s ease-in both;
+  pointer-events: none;
+}
+.ink-film-title {
   margin: 0;
+  font-family: 'Fraunces Variable', Georgia, serif;
+  font-size: clamp(38px, 11.6vw, 48px);
+  font-weight: 560;
+  line-height: 1;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
 }
-.ink-bridge-inputs {
-  display: grid;
-  gap: 9px;
-  margin: 5px 0 0;
+.ink-film-title:focus {
+  outline: none;
+}
+/* Each line rises out of its own baseline. The padding keeps descenders. */
+.ink-film-mask {
+  display: block;
+  overflow: hidden;
+  padding-bottom: 0.16em;
+  margin-bottom: -0.16em;
+}
+.ink-film-mask > span {
+  display: block;
+  animation: ink-film-in 0.75s calc(var(--wait, 0s) + 0.22s) cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.ink-film-count {
+  display: block;
+  font-size: 1.9em;
+  font-variant-numeric: tabular-nums lining-nums;
+  line-height: 0.92;
+}
+.ink-film-line {
+  --wait: 0.12s;
+  margin: 10px 0 0;
+  color: #a9c1ff;
+  font-family: 'Fraunces Variable', Georgia, serif;
+  font-size: 24px;
+  font-style: italic;
+  line-height: 1.2;
+  text-wrap: balance;
+}
+.is-leaving .ink-film-mask > span,
+.is-leaving .ink-film-stops li {
+  animation: none;
+}
+.ink-film-progress > i {
+  transition: background 0.3s;
+}
+.ink .ink-film-progress > b {
+  transform: translate(-50%, -50%) rotate(-30deg) scaleX(0);
+  transition: transform 0.45s 0.15s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.ink .ink-film-progress > b.is-on {
+  transform: translate(-50%, -50%) rotate(-30deg);
+}
+.ink-film-stops {
+  margin: 18px 0 0;
   padding: 0;
   list-style: none;
 }
-.ink-bridge-inputs li,
-.ink-bridge-learn-card > div {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  font-weight: 720;
-  line-height: 1.22;
-}
-.ink-bridge-inputs li {
-  padding: 10px 13px;
-  min-height: 57px;
-  border: 1px solid rgb(var(--line));
-  border-radius: 16px;
-  background: rgb(var(--surface));
-}
-.ink-bridge-inputs li > span {
+.ink-film-stops li {
   display: grid;
-  flex: none;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  border-radius: 10px;
-  background: rgb(var(--accent) / 0.12);
-  color: rgb(var(--accent-ink));
-}
-.ink-bridge-flex, .ink-bridge-endplate {
-  display: grid;
-  align-content: center;
-  justify-items: end;
-  gap: clamp(14px, 2.8dvh, 24px);
-  text-align: right;
-  flex: 1;
-}
-.ink-bridge-places, .ink-bridge-learn-card {
-  width: min(100%, 326px);
-  padding: 3px 15px;
-  border: 1px solid rgb(var(--line));
-  border-radius: 18px;
-  background: rgb(var(--surface));
-}
-.ink-bridge-places > div {
-  display: flex;
-  justify-content: space-between;
+  grid-template-columns: 68px 1fr;
   align-items: baseline;
-  gap: 10px;
   padding: 13px 0;
+  border-top: 1px solid #34353a;
+  font-size: 16px;
+  line-height: 1.35;
+  animation: ink-rise 0.5s calc(0.5s + var(--i) * 0.12s) ease-out both;
 }
-.ink-bridge-places span { color: rgb(var(--muted)); }
-.ink-bridge-places b { font-size: 18px; }
-.ink-bridge-places > div + div,
-.ink-bridge-learn-card > div + div { border-top: 1px solid rgb(var(--line)); }
-.ink-bridge-learn-card { margin-top: 6px; }
-.ink-bridge-learn-card > div { padding: 12px 0; }
-.ink-bridge-learn-card > div > :first-child {
-  flex: none;
-  color: rgb(var(--accent-ink));
-  width: 18px;
-  font-size: 20px;
-  font-weight: 500;
+.ink-film-stops b {
+  color: #a9c1ff;
+  font-weight: 700;
 }
-.ink-bridge-hero {
-  width: min(67%, 206px);
-  height: auto;
+@media (max-height: 740px) {
+  .ink-film {
+    --words: 142px;
+  }
+  .ink-film[data-film='year'] {
+    --words: 178px;
+  }
+  .ink-film[data-film='seven'] {
+    --words: 290px;
+  }
+  .ink-film-stage {
+    margin: 8px 0 12px;
+  }
+  .ink-film-title {
+    font-size: 38px;
+  }
+  .ink-film-line {
+    font-size: 21px;
+  }
+  .ink-film-stops {
+    margin-top: 12px;
+  }
+  .ink-film-stops li {
+    padding: 10px 0;
+    font-size: 15px;
+  }
 }
-.ink-bridge-copy { display: grid; justify-items: end; gap: 10px; }
-.ink-bridge-endplate .ink-title { max-width: 12ch; }
-.ink-bridge-copy p {
-  margin: 0;
-  color: rgb(var(--accent-ink));
-  font-weight: 730;
+@keyframes ink-film-in {
+  from {
+    transform: translateY(112%);
+  }
 }
-.ink-bridge-departing {
-  position: absolute;
-  inset: 0 0 auto;
-  display: grid;
-  gap: 14px;
-  opacity: 0;
-  pointer-events: none;
+@keyframes ink-film-out {
+  to {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
 }
-.ink-bridge-flight-slash,
-.ink-bridge-flight-mark {
-  position: absolute;
-  z-index: 2;
-  opacity: 0;
-  pointer-events: none;
-}
-.ink-bridge-flight-slash {
-  top: -1.5px;
-  left: -12px;
-  width: 24px;
-  height: 3px;
-  border-radius: 999px;
-  background: rgb(var(--accent));
-}
-.ink-bridge-flight-mark {
-  top: 0;
-  left: 0;
-  transform-origin: top left;
-}
-.ink-bridge-flight-mark svg { display: block; width: 100%; }
-@media (max-width: 350px) {
-  .ink-frame.ink-bridge { padding-inline: 16px; }
-}
-@media (max-height: 590px) {
-  .ink-bridge-content, .ink-bridge-departing { padding-top: 14px; }
-  .ink-bridge-year-field { min-height: 140px; }
-  .ink-bridge-hero { max-width: 160px; }
-}
-

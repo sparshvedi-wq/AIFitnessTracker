@@ -16,7 +16,6 @@ import { exerciseThumb } from '../../lib/exercise-thumbs.js'
 import { metaOf } from '../../lib/catalog/index.js'
 import { profileOf } from '../../lib/planner.js'
 import { unlockAudio } from '../../lib/coach.js'
-import { recordPlaceLabel } from '../../lib/places.js'
 import { WEIGHT_STEP, fmtClock, fmtNum, resume, toWorkoutRecord } from '../../lib/workout.js'
 import { BASELINE } from '../../lib/strength/config.js'
 import { startingWeights, strengthBalance } from '../../lib/strength/index.js'
@@ -87,25 +86,15 @@ export default function BaselinePlayer({ session, onMinimize, onSaved }) {
             <span className="floor-glow first-intro-floor" />
             <img src={ONBOARDING_ART.strength} alt="" />
           </div>
-          <p className="first-intro-eyebrow">
-            About {BASELINE_MINUTES} minutes · {session.exercises.length} movements
-          </p>
           <h2 id="baseline-intro-title" className="first-intro-title">
-            Find your starting point.
+            How strong are you?
           </h2>
-          <p className="first-intro-copy">
-            One set of each. Stop with about two reps left, never to failure. Your answers set the weights for
-            everything else.
-          </p>
-          <p className="-mt-4 mb-6 text-[14px] leading-relaxed text-muted">
-            Warm up first: a few easy minutes of walking or light movement.
-          </p>
+          <p className="first-intro-copy">{BASELINE_MINUTES} minutes. Warm up first.</p>
           <button
             className="btn-primary first-intro-start min-h-12 w-full"
             onClick={() => update(beginBaseline)}
           >
             Let’s go
-            <Icon name="arrowRight" size={16} />
           </button>
         </section>
       </Screen>
@@ -127,12 +116,12 @@ export default function BaselinePlayer({ session, onMinimize, onSaved }) {
           <Icon name="chevronDown" size={20} strokeWidth={2.2} />
         </button>
         <div className="min-w-0 flex-1 text-center">
-          <p className="truncate text-[17px] font-semibold">{session.name}</p>
-          <p className="mt-0.5 text-[13px] text-muted">
-            Movement {progress.index} of {progress.total}
-          </p>
+          <p className="truncate text-[17px] font-bold">{session.name}</p>
         </div>
-        <button onClick={() => setEnding(true)} className="min-h-11 min-w-11 px-2 text-[14px] font-semibold text-ink2">
+        <button
+          onClick={() => setEnding(true)}
+          className="min-h-11 min-w-11 px-2 text-[14px] font-semibold text-ink2"
+        >
           End
         </button>
       </header>
@@ -151,11 +140,7 @@ export default function BaselinePlayer({ session, onMinimize, onSaved }) {
       </div>
 
       <section className="mt-7 flex flex-1 flex-col">
-        <p className="text-[14px] font-semibold text-accent">
-          {here.slotLabel}
-          {session.cursor.set > 0 ? ' · one more set' : ''}
-        </p>
-        <h2 className="mt-1 font-display text-[clamp(30px,10vw,44px)] leading-[1.08]">{here.name}</h2>
+        <h2 className="big text-[clamp(34px,11vw,48px)] leading-none">{here.name}</h2>
 
         {step === 'pick' && (
           <Pick
@@ -193,7 +178,6 @@ export default function BaselinePlayer({ session, onMinimize, onSaved }) {
         )}
         {step === 'left' && (
           <Left
-            reps={set.reps}
             onAnswer={(value) => update((s, now) => answerBaselineLeft(s, value, strengthCtx(now), now))}
             onBack={() => update(backBaseline)}
           />
@@ -218,7 +202,7 @@ export default function BaselinePlayer({ session, onMinimize, onSaved }) {
                 className="min-h-11 min-w-11"
                 onClick={() => {
                   update((s) => swapBaselineMove(s, state.customExercises))
-                  toast('Swapped for a similar movement', 'info')
+                  toast('Swapped', 'info')
                 }}
               >
                 Swap it
@@ -236,13 +220,10 @@ export default function BaselinePlayer({ session, onMinimize, onSaved }) {
         onClose={() => setFormOpen(false)}
         exercise={here}
         location={session.location}
-        placeName={session.placeName || recordPlaceLabel(session)}
       />
       <Modal open={ending} onClose={() => setEnding(false)} title="End here?" maxWidth="max-w-sm">
         <p className="text-[15px] leading-relaxed text-ink2">
-          {progress.done > 0
-            ? `You’ve done ${progress.done} of ${progress.total}. What you’ve done is enough to start from; the rest is estimated.`
-            : 'Nothing is logged yet, so there’s nothing to save.'}
+          {progress.done > 0 ? 'We’ll work out the rest.' : 'Nothing is logged yet.'}
         </p>
         <div className="mt-6 space-y-2">
           {progress.done > 0 && (
@@ -253,7 +234,7 @@ export default function BaselinePlayer({ session, onMinimize, onSaved }) {
                 update(endBaseline)
               }}
             >
-              Finish with what I’ve done
+              Finish
             </button>
           )}
           <button className="btn-secondary min-h-12 w-full" onClick={() => setEnding(false)}>
@@ -320,17 +301,15 @@ function Pick({ session, exercise, suffix, strengthCtx, profile, onPick }) {
   const valid =
     Number.isFinite(value) && weight !== '' && (value > 0 || (value === 0 && assisted)) && value <= 2000
   const thumb = exerciseThumb(exercise.exId)
-  const tooHeavy = session.baseline?.tooHeavy
   return (
     <>
       <p className="mt-3 text-[16px] leading-relaxed text-ink2">
-        {assisted
-          ? 'Pick an assistance you could do about 10 reps with. More assistance is easier.'
-          : 'Pick a weight you could lift about 10 times.'}
-        {suffix === ' each' ? ' Per dumbbell.' : ''}
+        {assisted ? 'How much help for 10?' : 'What could you lift 10 times?'}
       </p>
       {thumb && !second && (
-        <img src={thumb} alt="" className="mx-auto mt-4 h-[132px] w-[132px] rounded-[20px] object-cover" />
+        <span className="exercise-thumb mx-auto mt-4 !h-[150px] w-[150px] !flex-none">
+          <img src={thumb} alt="" />
+        </span>
       )}
       {choices.length > 0 && (
         <div className="mt-5 grid grid-cols-4 gap-2" role="group" aria-label={`Weight in ${unit}`}>
@@ -350,13 +329,6 @@ function Pick({ session, exercise, suffix, strengthCtx, profile, onPick }) {
           ))}
         </div>
       )}
-      <p className="mt-3 text-[13px] leading-relaxed text-muted">
-        {Number.isFinite(tooHeavy)
-          ? `${fmtNum(tooHeavy)} ${unit} was too heavy, so these are lighter.`
-          : guess?.informed && guess.source && guess.source !== 'own'
-            ? `Suggested from your ${guess.source.toLowerCase()}. Lighter is fine.`
-            : 'A cautious first guess. Lighter is fine; you can’t get this wrong.'}
-      </p>
       {typing ? (
         <div className="mt-3">
           <SetNumberField
@@ -381,7 +353,7 @@ function Pick({ session, exercise, suffix, strengthCtx, profile, onPick }) {
           disabled={!valid}
           onClick={() => valid && onPick(value)}
         >
-          {valid ? `Use ${fmtNum(value)} ${unit}${suffix}` : 'Choose a weight'}
+          {valid ? `${fmtNum(value)} ${unit}${suffix}` : 'Pick a weight'}
         </button>
       </div>
     </>
@@ -406,8 +378,7 @@ function Do({ exercise, set, mode, unit, suffix, onDone, onTooHeavy, onChange })
           <p className="font-display text-[32px] leading-tight">Bodyweight</p>
         )}
         <p className="mt-6 max-w-[300px] text-[16px] leading-relaxed text-ink2">
-          Do good reps until you have about two left. Stop at {top}
-          {exercise.unilateral ? ' per side' : ''}.
+          Stop when you could do two more, or at {top}.
         </p>
       </div>
       <button className="btn-primary mt-5 h-16 w-full shrink-0 text-[18px]" onClick={guard(onDone)}>
@@ -444,7 +415,7 @@ function Hold({ onLog }) {
           {fmtClock(elapsed)}
         </p>
         <p className="mt-6 max-w-[300px] text-[16px] leading-relaxed text-ink2">
-          Hold with good form. Stop when it starts to slip, not when you collapse.
+          Stop when it starts to slip.
         </p>
       </div>
       {startedAt ? (
@@ -463,7 +434,7 @@ function Hold({ onLog }) {
           }}
         >
           <Icon name="play" size={13} filled strokeWidth={0} />
-          Start the clock
+          Start
         </button>
       )}
     </>
@@ -493,13 +464,10 @@ function Reps({ max, perSide, onPick, onBack }) {
   )
 }
 
-function Left({ reps, onAnswer, onBack }) {
+function Left({ onAnswer, onBack }) {
   return (
     <>
       <p className="mt-6 text-[20px] font-semibold">How many more could you have done?</p>
-      <p className="mt-1 text-[14px] text-muted">
-        After your {reps} {reps === 1 ? 'rep' : 'reps'}, with good form. A rough guess is fine.
-      </p>
       <div className="mt-4 grid grid-cols-2 gap-2" role="group" aria-label="Reps left">
         {LEFT_ANSWERS.map(([value, label]) => (
           <button
@@ -513,7 +481,7 @@ function Left({ reps, onAnswer, onBack }) {
         ))}
       </div>
       <button className="btn-ghost mt-4 min-h-11 w-full text-[14px]" onClick={onBack}>
-        Change the reps
+        Back
       </button>
     </>
   )
@@ -525,23 +493,16 @@ function Again({ second, unit, suffix, onYes, onNo }) {
     <>
       <div className="mt-6 rounded-hero bg-surface p-5">
         <p className="font-display text-[26px] leading-tight">
-          {light ? 'That was light for you.' : 'That was heavy.'}
-        </p>
-        <p className="mt-2 text-[16px] leading-relaxed text-ink2">
-          One more set at{' '}
-          <span className="num text-ink">
-            {fmtNum(second.weight)} {unit}
-            {suffix}
-          </span>{' '}
-          gives a much better read. Rest a minute first.
+          {light ? 'Too light.' : 'Too heavy.'} Try {fmtNum(second.weight)} {unit}
+          {suffix}.
         </p>
       </div>
       <div className="mt-auto pt-6">
         <button className="btn-primary h-16 w-full text-[18px]" onClick={onYes}>
-          Do one more set
+          One more
         </button>
         <button className="btn-ghost mt-2 min-h-12 w-full" onClick={onNo}>
-          That’s enough
+          I’m done
         </button>
       </div>
     </>
@@ -576,7 +537,6 @@ function Results({ session, onMinimize, onSaved }) {
     return (
       <div className="flex min-h-[80vh] flex-col items-center justify-center text-center">
         <h2 className="font-display text-[30px]">Nothing logged</h2>
-        <p className="mt-1 text-[15px] text-muted">There’s nothing to save from this one.</p>
         <button
           className="btn-primary mt-6 h-[52px] w-full max-w-xs"
           onClick={() => dispatch({ type: 'SET_ACTIVE_WORKOUT', session: null })}
@@ -592,11 +552,7 @@ function Results({ session, onMinimize, onSaved }) {
           <Icon name="chevronDown" size={20} strokeWidth={2.2} />
         </button>
       </header>
-      <p className="mt-6 text-[14px] font-semibold text-accent">Done</p>
-      <h2 className="mt-1 font-display text-[clamp(32px,9vw,42px)] leading-[1.06]">Your starting point</h2>
-      <p className="mt-3 text-[15px] leading-relaxed text-ink2">
-        Every related exercise now starts from these. They keep adjusting as you train.
-      </p>
+      <h2 className="big dash-title">Your strength</h2>
       <ul className="mt-5 rounded-tuck bg-surface px-4">
         {rows.map((r, i) => (
           <li
@@ -608,11 +564,10 @@ function Results({ session, onMinimize, onSaved }) {
           </li>
         ))}
       </ul>
-      <h3 className="mt-7 text-[16px] font-semibold">How your areas compare</h3>
-      <StrengthBalance balance={balance} className="mt-3" />
+      <StrengthBalance balance={balance} className="mt-7" />
       <div className="mt-auto pt-7">
         <button className="btn-primary h-14 w-full text-[17px]" onClick={guard(save)}>
-          Save my starting point
+          Save
         </button>
         <button className="btn-danger-ghost mt-2 min-h-11 w-full" onClick={() => setConfirm(true)}>
           Discard
@@ -624,7 +579,7 @@ function Results({ session, onMinimize, onSaved }) {
         title="Discard these results?"
         maxWidth="max-w-sm"
       >
-        <p className="text-[15px] leading-relaxed text-ink2">Nothing from this session will be saved.</p>
+        <p className="text-[15px] leading-relaxed text-ink2">Nothing will be saved.</p>
         <div className="mt-6 grid grid-cols-2 gap-2">
           <button className="btn-secondary" onClick={() => setConfirm(false)}>
             Keep

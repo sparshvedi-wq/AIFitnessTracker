@@ -1,6 +1,6 @@
 import { findExercise } from './exercises.js'
 import { profileOf, readinessOf } from './planner.js'
-import { availableLoads, fitAvailableLoad, DUMBBELL_MOVES } from './preferences.js'
+import { availableLoads, fitAvailableLoad, loadsAt } from './preferences.js'
 import { currentSet, lastPerformance, makeSessionExercise, enterWork, finish, openRest } from './workout.js'
 import { movementAllowed, movementPreferences, movementSummary } from './movement-preferences.js'
 import { sportScheduleContext } from './sport-schedule.js'
@@ -156,12 +156,12 @@ export function adaptRoutineItems(state, items, location, readiness, options = {
         // Always a weight the equipment can hold (plates, a stack step, a listed dumbbell).
         item.weight =
           baseline > 0
-            ? snapLoad({ exId: def.id, weight: baseline * 0.85, unit, sizes: availableLoads(p, location), used: historical ? [historical] : [] })
+            ? snapLoad({ exId: def.id, weight: baseline * 0.85, unit, sizes: loadsAt(p, location), used: historical ? [historical] : [] })
             : null
       }
     }
-    if (DUMBBELL_MOVES.includes(def.id)) {
-      const loads = availableLoads(p, location)
+    const loads = availableLoads(p, location, def.id)
+    if (loads.length) {
       const planned = item.weight
       item.weight = fitAvailableLoad(planned, loads)
       // A lighter day can plan below the lightest dumbbell here. Use the
@@ -228,11 +228,11 @@ export function replaceCurrentExercise(session, def, state, now = Date.now()) {
   const previousWeight =
     lastWeight > 0
       ? session.schedule?.systemic
-        ? snapLoad({ exId: def.id, weight: lastWeight * 0.85, unit: session.unit, sizes: availableLoads(p, location), used: [lastWeight] })
+        ? snapLoad({ exId: def.id, weight: lastWeight * 0.85, unit: session.unit, sizes: loadsAt(p, location), used: [lastWeight] })
         : lastWeight
       : null
   const chosen = adaptive && adaptive.mode !== 'reps' && adaptive.weight != null ? adaptive.weight : previousWeight
-  const weight = DUMBBELL_MOVES.includes(def.id) ? fitAvailableLoad(chosen, availableLoads(p, location)) : chosen
+  const weight = fitAvailableLoad(chosen, availableLoads(p, location, def.id))
   const replacement = makeSessionExercise(
     def,
     { ...item, ...(Array.isArray(adaptive?.choices) ? { startChoices: adaptive.choices } : {}) },
@@ -277,7 +277,7 @@ export function swapTarget(state, session, def, { now = Date.now(), location, pr
     experience: p.experience,
     easy: Boolean(session.schedule?.systemic || r.unwell || r.energy === 'low' || r.intensity === 'easy' || trainsAny(def.id, lighter, def)),
     place: location || session.location || null,
-    sizes: availableLoads(p, location || session.location),
+    sizes: loadsAt(p, location || session.location),
     sets,
     // Today's sets so far: muscles already worked are a little tired.
     live: session,

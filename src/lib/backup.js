@@ -8,6 +8,7 @@ import { buildDailyPlan } from './planner.js'
 import { PHOTO_ANGLES } from './photos.js'
 import { deletePreviews, keptPreviewIds, loadPreviews, savePreviews } from './photo-store.js'
 import { uid } from './id.js'
+import { loadWorkoutPhoto, saveWorkoutPhoto, validMoment } from './workout-photo.js'
 import { photoReviewSlides } from './photo-review.js'
 
 export class BackupTooLargeError extends Error {}
@@ -17,8 +18,19 @@ export async function exportData(state, { includePhotos = true } = {}) {
     ? keptPreviewIds(state.checkins.filter((c) => c.hasPreviews !== false && !c.previews))
     : []
   const previews = await loadPreviews(photoIds)
+  // A teen's first-workout photo travels inline, like check-in previews.
+  const moment = state.settings?.training?.firstWorkoutPhoto
+  const momentImage = includePhotos && moment?.id ? await loadWorkoutPhoto(moment.id).catch(() => null) : null
   const raw = JSON.stringify({
     ...state,
+    ...(momentImage
+      ? {
+          settings: {
+            ...state.settings,
+            training: { ...state.settings.training, firstWorkoutPhoto: { ...moment, image: momentImage } },
+          },
+        }
+      : {}),
     checkins: state.checkins.map(({ previews: inline, ...checkin }) => {
       const images = includePhotos && (inline || previews[checkin.id])
       return images ? { ...checkin, hasPreviews: true, previews: images } : { ...checkin, hasPreviews: false }
@@ -99,6 +111,8 @@ const readableWorkout = (w) =>
  */
 const readableRoutine = (r) => isRecord(r) && id(r.id) && text(r.name) && Array.isArray(r.items) &&
   r.items.every((item) => isRecord(item) && id(item.exId))
+const readableMoment = (m) =>
+  m == null || (isRecord(m) && text(m.id) && /^[\w-]{1,100}$/.test(m.id) && dated(m.date) && (m.image == null || validMoment(m.image)))
 const readableCheckin = (c) => isRecord(c) && id(c.id) && dated(c.date) &&
   (c.previews == null || (isRecord(c.previews) && /^[\w-]{1,100}$/.test(c.id) &&
     PHOTO_ANGLES.every((a) => text(c.previews[a]) && c.previews[a].startsWith('data:image/jpeg;base64,') && c.previews[a].length <= 1_000_000))) &&
@@ -110,10 +124,13 @@ function validProfile(p) {
   if (!isRecord(p)) return false
   const names = ['sports', 'equipment', 'avoidMuscles', 'confirmedFocus', 'excludedExercises', 'onboardingBarriers', 'gymExtras']
   return names.every((key) => listOf(p[key], text)) &&
-    ['homeDumbbells', 'gymDumbbells'].every((key) => listOf(p[key], Number.isFinite)) &&
-    listOf(p.places, (place) => isRecord(place) && listOf(place.equipment, text) && listOf(place.dumbbells, Number.isFinite)) &&
+    ['homeDumbbells', 'gymDumbbells', 'homeKettlebells'].every((key) => listOf(p[key], Number.isFinite)) &&
+    (p.homeBarbellMax == null || Number.isFinite(p.homeBarbellMax)) &&
+    listOf(p.places, (place) => isRecord(place) && listOf(place.equipment, text) && listOf(place.dumbbells, Number.isFinite) &&
+      listOf(place.kettlebells, Number.isFinite) && (place.barbellMax == null || Number.isFinite(place.barbellMax))) &&
     listOf(p.sportSchedule, (event) => isRecord(event) && listOf(event.skippedDates, dated)) &&
     listOf(p.lifeEvents, isRecord) &&
+    readableMoment(p.firstWorkoutPhoto) &&
     (!p.onboardingDraft || (isRecord(p.onboardingDraft) && !p.onboardingDraft.profile?.onboardingDraft && validProfile(p.onboardingDraft.profile)))
 }
 export function validateBackup(data) {
@@ -160,6 +177,9 @@ export async function prepareBackupRestore(data, currentCheckins) {
       await savePreviews(id, checkin.previews)
       previews[id] = checkin.previews
     }
+    // The first-workout photo keeps its id: it belongs to the settings being restored.
+    const moment = state.settings.training?.firstWorkoutPhoto
+    if (moment?.image) await saveWorkoutPhoto(moment.id, moment.image)
   } catch (error) {
     await deletePreviews(Object.keys(previews)).catch(() => {})
     throw error
@@ -167,6 +187,10 @@ export async function prepareBackupRestore(data, currentCheckins) {
   const recast = (profile) => {
     if (!profile) return profile
     const next = { ...profile }
+    if (profile.firstWorkoutPhoto?.image) {
+      const { image: _image, ...photo } = profile.firstWorkoutPhoto
+      next.firstWorkoutPhoto = photo
+    }
     for (const key of ['focusCheckinId', 'baselinePhotoId']) {
       if (rekeyed.has(profile[key])) next[key] = rekeyed.get(profile[key])
     }

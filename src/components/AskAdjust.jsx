@@ -147,9 +147,7 @@ export default function AskAdjust({ nav, plan }) {
       setUndo(result.undo)
       setOutcome((o) => ({ ...o, applied: true }))
       toast(
-        preview.target === 'workout'
-          ? 'Workout adjusted · logged sets kept'
-          : 'Today’s plan updated · just for today',
+        'Changed',
         'info',
       )
     } finally {
@@ -161,7 +159,7 @@ export default function AskAdjust({ nav, plan }) {
     return (
       <button ref={toggle} className="ask-entry" onClick={() => setOpen(true)} aria-expanded="false">
         <Icon name="search" size={16} />
-        Ask or adjust…
+        Ask for a change
       </button>
     )
   return (
@@ -178,7 +176,7 @@ export default function AskAdjust({ nav, plan }) {
           value={text}
           maxLength={200}
           autoComplete="off"
-          placeholder="Ask about your training…"
+          placeholder="Make it shorter"
           onChange={(e) => {
             setText(e.target.value)
             abort.current?.abort()
@@ -216,7 +214,7 @@ export default function AskAdjust({ nav, plan }) {
         )}
         {outcome?.kind === 'unknown' && (
           <p className="text-[14px] text-muted">
-            {outcome.note || 'I didn’t catch that.'} Try “Replace lunges” or “How has my squat improved?”
+            {outcome.note || 'I didn’t catch that.'} Try “Replace lunges”.
           </p>
         )}
         {outcome?.kind === 'cancelled' && <p className="text-[14px] text-muted">Cancelled.</p>}
@@ -239,7 +237,7 @@ export default function AskAdjust({ nav, plan }) {
                 ))}
               </div>
             ) : (
-              <p className="mt-1 text-[13px] text-muted">Name the exercise, for example “Replace lunges”.</p>
+              <p className="mt-1 text-[13px] text-muted">Try “Replace lunges”.</p>
             )}
           </div>
         )}
@@ -260,7 +258,7 @@ export default function AskAdjust({ nav, plan }) {
                     ? () => {
                         const result = undoChange(state, undo)
                         if (result.status === 'stale')
-                          toast('Can’t undo: the workout has changed since', 'info')
+                          toast('Too late to undo', 'info')
                         else {
                           result.actions.forEach(dispatch)
                           toast('Undone', 'info')
@@ -283,23 +281,9 @@ function ResultCard({ read, nav, onClose }) {
   if (read.kind === 'history')
     return (
       <div className="rounded-2xl bg-surface2 p-4">
-        <p className="text-[12px] text-muted">
-          {read.label} · {shortLabel(read.from)}–{shortLabel(read.to)}
+        <p className="text-[17px] font-bold">
+          {read.trainingSessions} {read.trainingSessions === 1 ? 'workout' : 'workouts'}
         </p>
-        <p className="mt-2 text-[15px]">
-          <span className="font-semibold">{read.trainingSessions}</span> training{' '}
-          {read.trainingSessions === 1 ? 'session' : 'sessions'} on{' '}
-          <span className="font-semibold">{read.trainingDays}</span>{' '}
-          {read.trainingDays === 1 ? 'day' : 'days'} ·{' '}
-          <span className="font-semibold">{read.workingSets}</span> working{' '}
-          {read.workingSets === 1 ? 'set' : 'sets'}
-        </p>
-        {(read.warmups > 0 || read.activities > 0) && (
-          <p className="mt-1 text-[13px] text-muted">
-            Plus {read.warmups} warm-up{read.warmups === 1 ? '' : 's'} and {read.activities} activit
-            {read.activities === 1 ? 'y' : 'ies'}, counted separately.
-          </p>
-        )}
         {read.recent.length > 0 && (
           <ul className="mt-2 text-[13px] text-ink2">
             {read.recent.map((r) => (
@@ -313,10 +297,10 @@ function ResultCard({ read, nav, onClose }) {
           className="text-link mt-2 min-h-11"
           onClick={() => {
             onClose()
-            nav.go('history')
+            nav.go('progress', 'workouts')
           }}
         >
-          Open History
+          See workouts
         </button>
       </div>
     )
@@ -326,14 +310,11 @@ function ResultCard({ read, nav, onClose }) {
         <p className="text-[15px] font-semibold">{read.name}</p>
         {read.enough ? (
           <p className="mt-1 text-[14px] text-ink2">
-            Best set {read.from.text} ({shortLabel(read.from.date)}) → {read.to.text} (
-            {shortLabel(read.to.date)}), across {read.sessions} logged sessions
-            {read.direction === 'same' ? '. About the same so far.' : '.'}
+            {read.from.text} → {read.to.text}
           </p>
         ) : (
           <p className="mt-1 text-[14px] text-muted">
-            {read.sessions ? 'Only one logged session so far' : 'No logged sessions yet'}, so there’s no
-            change to show.
+            {read.sessions ? 'You’ve done it once so far.' : 'You haven’t done it yet.'}
           </p>
         )}
       </div>
@@ -359,7 +340,7 @@ function ResultCard({ read, nav, onClose }) {
             nav.openEvents('add')
           }}
         >
-          Add a one-off activity
+          Add an event
         </button>
       </div>
     )
@@ -368,7 +349,7 @@ function ResultCard({ read, nav, onClose }) {
   if (read.kind === 'tomorrow')
     return (
       <p className="rounded-2xl bg-surface2 p-4 text-[14px] text-ink2">
-        Tally plans each day from what you’ve done by then. Open it tomorrow and that day’s session is ready.
+        Tomorrow’s workout will be ready in the morning.
       </p>
     )
   return null
@@ -379,10 +360,7 @@ function PreviewCard({ preview, stale, applied, scope, onApply, onUndo }) {
   const d = preview.diff
   return (
     <div className="rounded-2xl border border-line p-4">
-      <p className="text-[12px] text-muted">
-        {preview.target === 'workout' ? 'Workout in progress · logged sets stay' : 'Today only'}
-      </p>
-      <ul className="mt-2 space-y-1 text-[14px]">
+      <ul className="space-y-1 text-[14px]">
         {d.minutes && (
           <li>
             Time:{' '}
@@ -408,10 +386,10 @@ function PreviewCard({ preview, stale, applied, scope, onApply, onUndo }) {
       {d.painReported && (
         <p className="mt-2 text-[13px] text-muted">If the pain is sharp, or doesn’t ease in a few days, get it checked.</p>
       )}
-      {stale && <p className="mt-2 text-[13px]">Your workout changed, so this preview was updated.</p>}
+      {stale && <p className="mt-2 text-[13px]">Your workout changed. Check it again.</p>}
       {scope === 'persistent-requested' && (
         <p className="mt-2 text-[12px] text-muted">
-          This changes today only. Your usual setup stays in Training preferences.
+          Just for today
         </p>
       )}
       <div className="mt-3 flex gap-2">

@@ -3,7 +3,6 @@
 import Modal from './Modal.jsx'
 import Icon from './Icon.jsx'
 import AskAdjust from './AskAdjust.jsx'
-import { ONBOARDING_ART } from '../lib/onboarding-art.js'
 
 const TIMES = [10, 15, 20, 30, 45, 60, 75, 90]
 const ENERGY = [
@@ -34,34 +33,21 @@ export default function AdjustSheet({
   places,
   readiness,
   onChange,
+  onMovement,
   nav,
-  scene,
 }) {
   const unwell = Boolean(readiness.unwell)
   return (
     <Modal
       open={open}
       onClose={onClose}
-      title="Today"
+      title="Change today"
       footer={
         <button className="btn-primary w-full" onClick={onClose}>
           Done
         </button>
       }
     >
-      <div className="adjust-preview" aria-live="polite">
-        <span className="adjust-preview-art" aria-hidden="true">
-          <img src={ONBOARDING_ART[scene] || ONBOARDING_ART.neutral} alt="" decoding="async" />
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="block truncate font-display text-[21px] leading-tight">{plan.name}</span>
-          <span className="mt-1 block truncate text-[14px] font-semibold text-ink2">
-            {plan.items.length} {plan.items.length === 1 ? 'exercise' : 'exercises'} · {minutes} min ·{' '}
-            {places.find((p) => p.id === location)?.name}
-          </span>
-        </span>
-      </div>
-
       <fieldset className="adjust-group">
         <legend>Time</legend>
         <div className="grid grid-cols-4 gap-2">
@@ -128,9 +114,45 @@ export default function AdjustSheet({
         </div>
       </fieldset>
 
+      <div className="adjust-group grid grid-cols-2 gap-2">
+        {onMovement && (
+          <button
+            type="button"
+            className="btn-secondary"
+            onClick={() => {
+              onClose()
+              onMovement()
+            }}
+          >
+            Easy movement
+          </button>
+        )}
+        <button
+          type="button"
+          className={`btn-secondary ${onMovement ? '' : 'col-span-2'}`}
+          onClick={() => {
+            onChange({ rest: true })
+            onClose()
+          }}
+        >
+          Rest today
+        </button>
+      </div>
       <div className="adjust-group">
-        <p className="adjust-legend">Anything else?</p>
-        <AskAdjust nav={nav} plan={plan} />
+        <AskAdjust
+          plan={plan}
+          nav={{
+            ...nav,
+            go: (...args) => {
+              onClose()
+              nav.go(...args)
+            },
+            openEvents: (...args) => {
+              onClose()
+              nav.openEvents(...args)
+            },
+          }}
+        />
       </div>
     </Modal>
   )

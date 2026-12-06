@@ -209,7 +209,7 @@ test('a short balanced recommendation includes upper and lower body when both ar
 test('custom routine progression respects the actual available dumbbell sizes', () => {
   const session = buildSession(
     { id: 'custom', items: [{ exId: 'db-bench', sets: 3, reps: 10 }] },
-    { workouts: [record('2026-10-20', 'db-bench', 20)], dumbbellWeights: [5, 10, 15], now },
+    { workouts: [record('2026-10-20', 'db-bench', 20)], loads: [5, 10, 15], now },
   )
   const [warmup, ...work] = session.exercises[0].sets
   assert.equal(warmup.kind, 'warmup')

@@ -8,7 +8,7 @@ import Modal from '../Modal.jsx'
 import Icon from '../Icon.jsx'
 import { exerciseThumb } from '../../lib/exercise-thumbs.js'
 import Select from '../Select.jsx'
-import { MuscleTag, Toggle } from './Controls.jsx'
+import { Toggle } from './Controls.jsx'
 import { matchesExercise } from '../../lib/exercise-search.js'
 import { MOVEMENTS, availableMovement } from '../../lib/planner.js'
 import { metaOf } from '../../lib/catalog/index.js'
@@ -88,7 +88,7 @@ export default function ExercisePicker({ open, onClose, onPick, filterExercise, 
     <Modal
       open={open}
       onClose={close}
-      title={creating ? 'New exercise' : browse ? 'Exercise library' : 'Add exercise'}
+      title={creating ? 'New exercise' : browse ? 'Exercises' : 'Add exercise'}
       headerAction={
         !creating && !filterExercise ? (
           <button className="icon-btn" aria-label="Create custom exercise" onClick={() => setCreating(true)}>
@@ -121,7 +121,7 @@ export default function ExercisePicker({ open, onClose, onPick, filterExercise, 
                 value={query}
                 aria-label="Search exercises by name or muscle"
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search exercises"
+                placeholder="Search"
                 className="input pl-10 pr-12"
                 autoFocus={!browse}
               />
@@ -141,7 +141,7 @@ export default function ExercisePicker({ open, onClose, onPick, filterExercise, 
             <div className="segmented mt-3 !bg-surface2" role="group" aria-label="Exercise collections">
               {[
                 ['all', 'All'],
-                ['favorites', 'Saved'],
+                ['favorites', 'Favorites'],
                 ['recent', 'Recent'],
                 ['home', 'At home'],
               ].map(([id, label]) => (
@@ -155,8 +155,8 @@ export default function ExercisePicker({ open, onClose, onPick, filterExercise, 
                 </button>
               ))}
             </div>
-            <div className="mt-3 flex items-center justify-between gap-2 pb-2">
-              <p className="text-[13px] text-muted" role="status">
+            <div className="mt-3 flex justify-end pb-2">
+              <p className="sr-only" role="status">
                 {count(list.length, 'exercise')}
               </p>
               <Select
@@ -187,10 +187,7 @@ export default function ExercisePicker({ open, onClose, onPick, filterExercise, 
                   )}
                   <div className="min-w-0 flex-1">
                     <p className="text-[16px] font-semibold leading-snug text-ink">{e.name}</p>
-                    <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-muted">
-                      <MuscleTag muscle={e.muscle} />
-                      {e.type === 'time' ? 'Timed' : e.weighted ? 'Weight × reps' : 'Reps'}
-                    </div>
+                    <p className="mt-0.5 text-[14px] text-muted">{e.muscle}</p>
                   </div>
                   <Icon name={browse ? 'chevronRight' : 'plus'} size={20} className="shrink-0 text-accent" />
                 </button>
@@ -206,21 +203,8 @@ export default function ExercisePicker({ open, onClose, onPick, filterExercise, 
                 />
               </span>
               <h3 className="text-[17px] font-semibold">
-                {query || muscle
-                  ? 'No matches for those filters'
-                  : scope === 'favorites'
-                    ? 'Your saved exercises go here'
-                    : scope === 'recent'
-                      ? 'Your recent exercises go here'
-                      : 'No exercises fit this setup'}
+                {query || muscle ? 'No match' : 'Nothing here yet'}
               </h3>
-              <p className="mt-2 text-[14px] leading-relaxed text-muted">
-                {scope === 'favorites' && !query && !muscle
-                  ? 'Save one from its exercise guide.'
-                  : scope === 'recent' && !query && !muscle
-                    ? 'They appear after you log a session.'
-                    : 'Try another muscle group or search term.'}
-              </p>
               <button
                 className="btn-secondary mt-4"
                 onClick={() => {
@@ -229,7 +213,7 @@ export default function ExercisePicker({ open, onClose, onPick, filterExercise, 
                   setScope('all')
                 }}
               >
-                Browse all exercises
+                See all
               </button>
             </div>
           )}
@@ -237,7 +221,7 @@ export default function ExercisePicker({ open, onClose, onPick, filterExercise, 
           {!filterExercise && (
             <button onClick={() => setCreating(true)} className="btn-secondary mt-3 w-full">
               <Icon name="pencil" size={17} />
-              Create your own exercise
+              Make your own
             </button>
           )}
         </>
@@ -261,12 +245,12 @@ function NewExerciseForm({ initialName, onSave, onCancel }) {
           value={name}
           onChange={(e) => setName(e.target.value)}
           className="input"
-          placeholder="e.g. Hip thrust"
+          placeholder="Hip thrust"
           autoFocus
         />
       </label>
       <div>
-        <span className="field-label">Muscle group</span>
+        <span className="field-label">Muscle</span>
         <div className="flex flex-wrap gap-2">
           {MUSCLES.map((m) => (
             <button
@@ -280,7 +264,7 @@ function NewExerciseForm({ initialName, onSave, onCancel }) {
         </div>
       </div>
       <div>
-        <span className="field-label">Tracked by</span>
+        <span className="field-label">Count</span>
         <div className="segmented">
           <button
             onClick={() => setType('reps')}
@@ -303,12 +287,11 @@ function NewExerciseForm({ initialName, onSave, onCancel }) {
         </div>
       )}
       <label className="block">
-        <span className="field-label">Form tip (optional)</span>
+        <span className="field-label">Tip</span>
         <input
           value={cue}
           onChange={(e) => setCue(e.target.value)}
           className="input"
-          placeholder="Shown during the set"
         />
       </label>
       <div className="grid grid-cols-2 gap-2 pt-1">
@@ -330,7 +313,7 @@ function NewExerciseForm({ initialName, onSave, onCancel }) {
           }
           className="btn-primary"
         >
-          Add exercise
+          Add
         </button>
       </div>
     </div>

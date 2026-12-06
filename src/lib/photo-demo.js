@@ -31,6 +31,20 @@ export const demoReview = () => ({
     { area: 'shoulders', reason: 'A small, balanced shoulder emphasis within your usual training time.' },
     { area: 'back', reason: 'Keep pulling work in the rotation, adjusted using your logged performance.' },
   ],
+  // Sample levels so the onboarding look-over can be tried with test photos.
+  areaPriorities: {
+    shoulders: 'most',
+    chest: 'steady',
+    upperBack: 'most',
+    biceps: 'more',
+    triceps: 'steady',
+    core: 'more',
+    lowerBack: 'steady',
+    glutes: 'more',
+    quads: 'steady',
+    hamstrings: 'more',
+    calves: 'steady',
+  },
   limitations: [
     'Illustrative sample findings, not an analysis of these fixtures or your body.',
     'Lighting, clothing and pose affect visible outlines.',

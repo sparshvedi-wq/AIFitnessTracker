@@ -184,14 +184,34 @@
   --accent-ink: 216 212 202;
 }
 
-/* Lettering: the big serif lines get lighter and larger-cut with age. */
-.ink[data-letters='fine'] :is(.ink-title, .ink-end-title, .ink-end-big, h1) {
-  font-weight: 520;
-  font-variation-settings: 'opsz' 144;
-  letter-spacing: -0.025em;
+/* Lettering: age sets the cut, gender how soft the letters are, sport and
+   experience how heavy, wanting variety how playful (lib/look.js voiceOf). */
+.ink {
+  --v-base: 560;
+  --v-opsz: 'opsz' 60;
+  --v-space: -0.03em;
+  --v-soft: 50;
+  --v-wonk: 0;
+  --v-tone: 0;
+  --v-energy: 0;
+  --v-tight: 0em;
+  --v-family: 'Fraunces Variable', Georgia, serif;
 }
-.ink[data-letters='clear'] :is(.ink-title, .ink-end-title, .ink-end-big, h1) {
-  font-weight: 580;
-  font-variation-settings: 'opsz' 24;
-  letter-spacing: -0.015em;
+.ink[data-letters='fine'] { --v-base: 520; --v-opsz: 'opsz' 144; --v-space: -0.025em; }
+.ink[data-letters='clear'] { --v-base: 580; --v-opsz: 'opsz' 24; --v-space: -0.015em; }
+.ink[data-tone='soft'] { --v-soft: 100; --v-tone: -20; }
+.ink[data-tone='sharp'] { --v-soft: 0; --v-tone: 40; --v-tight: -0.008em; }
+.ink[data-energy='strong'] { --v-energy: 60; }
+.ink[data-energy='easy'] { --v-energy: -40; }
+.ink[data-play='on'] { --v-wonk: 1; }
+.ink[data-energy='athletic'] {
+  --v-family: 'Hanken Grotesk Variable', system-ui, sans-serif;
+  --v-base: 780;
+  --v-space: -0.045em;
+}
+.ink :is(.ink-title, .ink-end-title, .ink-end-big, h1) {
+  font-family: var(--v-family);
+  font-weight: calc(var(--v-base) + var(--v-tone) + var(--v-energy));
+  font-variation-settings: var(--v-opsz), 'SOFT' var(--v-soft), 'WONK' var(--v-wonk);
+  letter-spacing: calc(var(--v-space) + var(--v-tight));
 }

@@ -222,7 +222,24 @@
 .dark[data-letters='clear'] {
   --muted: 198 195 187;
 }
+/* The voice from their answers (lib/look.js voiceOf) shifts weight, softness and family. */
+:root {
+  --v-soft: 100;
+  --v-wonk: 0;
+  --v-tone: 0;
+  --v-energy: 0;
+}
+:root[data-tone='sharp'] { --v-soft: 0; --v-tone: 40; }
+:root[data-tone='soft'] { --v-tone: -20; }
+:root[data-energy='strong'] { --v-energy: 60; }
+:root[data-energy='easy'] { --v-energy: -40; }
+:root[data-play='on'] { --v-wonk: 1; }
 :root[data-letters] :is(.font-display, .h-page, .section-title, .num, .big) {
-  font-weight: var(--big-weight);
-  font-variation-settings: var(--big-size);
+  font-weight: calc(var(--big-weight) + var(--v-tone) + var(--v-energy));
+  font-variation-settings: var(--big-size), 'SOFT' var(--v-soft), 'WONK' var(--v-wonk);
+}
+:root[data-energy='athletic'] :is(.font-display, .h-page, .section-title) {
+  font-family: 'Hanken Grotesk Variable', system-ui, sans-serif;
+  font-weight: calc(780 + var(--v-tone));
+  letter-spacing: -0.04em;
 }

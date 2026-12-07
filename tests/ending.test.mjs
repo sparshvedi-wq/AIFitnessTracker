@@ -204,6 +204,13 @@ test('the first outfit they picked sets the scene, and only adults see the momen
   }
 })
 
+test('“Whatever feels comfortable” is no longer offered, but an old pick still works', () => {
+  for (const gender of ['Woman', 'Man', 'Non-binary'])
+    assert.ok(!wearOptions(adult(24, { gender })).some(([id]) => id === 'comfort'))
+  const old = endingStory(adult(24, { story: { wear: ['comfort'] } }))
+  assert.match(old['end-wear-dream'].say[0], /anything at all/)
+})
+
 test('locked capsule photos get their own imagine scene, adults only', () => {
   const photoCapsule = { photos: ['front'], opensOn: '2027-03-07' }
   const withPhotos = adult(30, { photoCapsule })

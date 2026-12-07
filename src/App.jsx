@@ -112,11 +112,17 @@ export default function App() {
     if (firstRun) return undefined
     root.look = look.color
     root.letters = look.letters
+    root.tone = look.tone
+    root.energy = look.energy
+    root.play = look.play
     return () => {
       delete root.look
       delete root.letters
+      delete root.tone
+      delete root.energy
+      delete root.play
     }
-  }, [firstRun, look.color, look.letters])
+  }, [firstRun, look.color, look.letters, look.tone, look.energy, look.play])
   // Reopen the player after a reload if a workout was in progress.
   const [playerOpen, setPlayerOpen] = useState(() => Boolean(state.activeWorkout))
 

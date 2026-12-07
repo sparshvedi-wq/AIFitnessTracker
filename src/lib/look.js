@@ -35,17 +35,34 @@ export function answersLook(profile = {}) {
   const adult = confirmed && profile.ageGroup === '18+'
   const teen = confirmed && profile.ageGroup === '13-17'
   const band = adult ? (profile.exactAge ? bandOf(profile.exactAge) : profile.ageBand) : teen ? 18 : null
-  return {
-    color: BY_ANSWERS[profile.gender]?.[band] || 'tally',
-    letters: (adult && { 30: 'fine', 45: 'clear', 60: 'clear' }[band]) || 'bold',
-  }
+  const letters = (adult && { 30: 'fine', 45: 'clear', 60: 'clear' }[band]) || 'bold'
+  return { color: BY_ANSWERS[profile.gender]?.[band] || 'tally', letters, ...voiceOf(profile, letters) }
+}
+/** How the headlines sound, on top of the age cut: gender sets how soft the
+ *  letters are, sport and experience how heavy, wanting variety how playful. */
+export function voiceOf(profile = {}, letters = 'bold') {
+  const tone = { Woman: 'soft', Man: 'sharp' }[profile.gender] || 'even'
+  const lifter = ['Build muscle', 'Get stronger'].includes(profile.goal)
+  const energy =
+    profile.sports?.length && profile.sportPriority === 'sport'
+      ? 'athletic'
+      : profile.experience === 'Experienced' || (lifter && profile.experience === 'Some experience')
+        ? 'strong'
+        : profile.experience === 'Starting out'
+          ? 'easy'
+          : 'steady'
+  const play = profile.variety === 'more' || (tone === 'soft' && letters === 'bold') ? 'on' : 'off'
+  return { tone, energy, play }
 }
 /** What's on screen: their own picks first, then what their answers point to. */
 export function lookOf(settings) {
   const auto = answersLook(settings?.training)
   const own = settings?.display || {}
+  // Lettering they picked themselves is shown exactly as picked, with no voice on top.
+  const picked = isLookLetters(own.letters)
   return {
     color: isLookColor(own.color) ? own.color : auto.color,
-    letters: isLookLetters(own.letters) ? own.letters : auto.letters,
+    letters: picked ? own.letters : auto.letters,
+    ...(picked ? { tone: 'even', energy: 'steady', play: 'off' } : voiceOf(settings?.training, auto.letters)),
   }
 }

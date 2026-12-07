@@ -81,10 +81,10 @@ export const WEAR_NEUTRAL = [
 export const WEAR = [
   ['everyday', 'An everyday outfit I love', 'an everyday outfit you love'],
   ['occasion', 'Something for a special day', 'something you picked for a special day'],
-  ['comfort', 'Whatever feels comfortable', 'something comfortable'],
 ]
 
 export const PREVIOUS_WEAR = [
+  ['comfort', 'Whatever feels comfortable', 'something comfortable'],
   ['training', 'My favorite workout clothes', 'your favorite workout clothes'],
   ['team', 'My team kit', 'your team kit'],
 ]

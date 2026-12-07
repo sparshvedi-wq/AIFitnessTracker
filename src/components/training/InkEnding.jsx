@@ -230,6 +230,9 @@ export default function InkEnding({
     <div
       data-look={look.color}
       data-letters={look.letters}
+      data-tone={look.tone}
+      data-energy={look.energy}
+      data-play={look.play}
       className={'ink ink-end ink-end--' + theme + (pay ? ' ink-end--pay' : '') + (told === step ? ' is-told' : '')}
     >
       <div className="ink-frame">

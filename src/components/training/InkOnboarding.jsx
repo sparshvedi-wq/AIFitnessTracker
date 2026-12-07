@@ -1362,7 +1362,7 @@ export default function InkOnboarding(props) {
   // The colors and lettering follow their answers as they give them.
   const look = answersLook(profile)
   return (
-    <div className={`ink ${dark ? 'ink--dark' : ''}`} data-look={look.color} data-letters={look.letters}>
+    <div className={`ink ${dark ? 'ink--dark' : ''}`} data-look={look.color} data-letters={look.letters} data-tone={look.tone} data-energy={look.energy} data-play={look.play}>
       <div className="ink-frame">
         {step !== 'welcome' && (
           <div className="ink-head">

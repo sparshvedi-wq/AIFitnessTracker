@@ -415,12 +415,13 @@ export default function TrainingProfile({ onClose, onStart, initialGroup = null 
         completed: true,
         onboardingVersion: ONBOARDING_VERSION,
         onboardingDraft: undefined,
-        ...(p.ageGroup !== '18+' ? { weakerSide: '', sideTestConfirmed: false, confirmedFocus: [] } : {}),
+        ...(answers.ageGroup !== '18+' ? { weakerSide: '', sideTestConfirmed: false, confirmedFocus: [] } : {}),
       },
       workout: { ...state.settings.workout, weeklyGoal, goalMode },
     }
     dispatch({ type: 'UPDATE_SETTINGS', patch })
-    const baselineMetric = initialBaselineMetric(state, p, today)
+    // An answer edited from You arrives here before the profile state updates.
+    const baselineMetric = initialBaselineMetric(state, answers, today)
     if (baselineMetric) dispatch({ type: 'SET_METRIC', date: today, patch: baselineMetric })
     if (returning) toast('Saved')
     onClose()

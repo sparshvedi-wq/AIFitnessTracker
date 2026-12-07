@@ -194,6 +194,9 @@ export async function prepareBackupRestore(data, currentCheckins) {
     for (const key of ['focusCheckinId', 'baselinePhotoId']) {
       if (rekeyed.has(profile[key])) next[key] = rekeyed.get(profile[key])
     }
+    // The time capsule points at its sealed check-in too.
+    if (rekeyed.has(profile.photoCapsule?.checkinId))
+      next.photoCapsule = { ...profile.photoCapsule, checkinId: rekeyed.get(profile.photoCapsule.checkinId) }
     if (profile.onboardingDraft?.profile)
       next.onboardingDraft = { ...profile.onboardingDraft, profile: recast(profile.onboardingDraft.profile) }
     return next

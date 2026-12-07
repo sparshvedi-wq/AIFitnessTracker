@@ -126,3 +126,27 @@ test('a backup carries the photo, and a restore puts it back on the phone', asyn
   bad.settings.training.firstWorkoutPhoto = { id: '../x', date: '2026-12-06' }
   assert.throws(() => validateBackup(bad))
 })
+
+test('restoring on the same phone keeps the time capsule pointing at its sealed photos', async () => {
+  const previews = { front: jpeg, side: jpeg, back: jpeg }
+  const capsule = { sealedOn: '2026-12-06', opensOn: '2027-03-06' }
+  const data = {
+    ...defaultState(),
+    settings: {
+      ...defaultState().settings,
+      training: {
+        ...adult,
+        baselinePhotoId: 'cap1',
+        photoCapsule: { want: true, checkinId: 'cap1', ai: 'no', ...capsule },
+      },
+    },
+    checkins: [{ id: 'cap1', date: '2026-12-06', createdAt: 1, previews, capsule }],
+  }
+  // The same check-in is already on this phone, so the restored copy gets a new id.
+  const restored = await prepareBackupRestore(data, [{ id: 'cap1' }])
+  const [checkin] = restored.state.checkins
+  assert.notEqual(checkin.id, 'cap1')
+  assert.equal(restored.state.settings.training.photoCapsule.checkinId, checkin.id)
+  assert.equal(restored.state.settings.training.baselinePhotoId, checkin.id)
+  assert.deepEqual(restored.previews[checkin.id], previews)
+})

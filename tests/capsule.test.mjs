@@ -5,6 +5,8 @@ import { capsuleOf, capsuleOpensOn, daysBetween, isSealed } from '../src/lib/cap
 import { keptPreviewIds } from '../src/lib/photo-store.js'
 import { endingStory, targetMoment, weeksToSummer } from '../src/lib/ending.js'
 import { onboardingSteps } from '../src/lib/onboarding.js'
+import { historyTimeline } from '../src/lib/history-insights.js'
+import { defaultState } from '../src/lib/storage.js'
 
 const adult = (more = {}) => ({
   onboardingAgeConfirmed: true,
@@ -77,4 +79,21 @@ test('who it’s for talks about the people, never about sharing the outfit', ()
   for (const who of ['partner', 'friends', 'family', 'kids', 'me'])
     assert.doesNotMatch(story(who).say.join(' '), /share/i)
   assert.equal(story('me').say[0], 'You’re proud of yourself.')
+})
+
+test('history leaves a sealed capsule out until it opens', () => {
+  const state = defaultState()
+  state.settings.training = { ...state.settings.training, ...adult() }
+  const capsule = { sealedOn: '2026-12-07', opensOn: '2027-03-07' }
+  state.checkins = [
+    { id: 'cap', date: '2026-12-07', createdAt: 1, capsule },
+    { id: 'later', date: '2026-12-20', createdAt: 2 },
+  ]
+  const ids = (today) => historyTimeline(state, today, { days: 0 }).rows.map((r) => r.id)
+  assert.deepEqual(ids('2027-01-01'), ['later'])
+  assert.equal(historyTimeline(state, '2027-01-01').photos, 1)
+  // On its date, or opened early, it shows like any other check-in.
+  assert.deepEqual(ids('2027-03-07'), ['later', 'cap'])
+  state.checkins[0] = { ...state.checkins[0], capsule: { ...capsule, openedOn: '2027-01-01' } }
+  assert.deepEqual(ids('2027-01-01'), ['later', 'cap'])
 })

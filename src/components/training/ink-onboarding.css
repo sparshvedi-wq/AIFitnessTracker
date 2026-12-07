@@ -82,7 +82,11 @@
   border-radius: 29px;
   background: rgb(var(--ink));
   color: rgb(var(--bg));
-  font: 700 17px 'Hanken Grotesk Variable', ui-sans-serif, system-ui, sans-serif;
+  font:
+    700 17px 'Hanken Grotesk Variable',
+    ui-sans-serif,
+    system-ui,
+    sans-serif;
   cursor: pointer;
   transition: transform 0.12s ease;
 }
@@ -103,7 +107,11 @@
   border: 0;
   background: transparent;
   color: rgb(var(--ink-2));
-  font: 700 16px 'Hanken Grotesk Variable', ui-sans-serif, system-ui, sans-serif;
+  font:
+    700 16px 'Hanken Grotesk Variable',
+    ui-sans-serif,
+    system-ui,
+    sans-serif;
   cursor: pointer;
 }
 
@@ -223,6 +231,34 @@
 .ink--dark .ink-hint {
   color: #b2aea5;
 }
+/* "You picked Under 13. Is that right?" before the app locks. */
+.ink-ageask {
+  display: flex;
+  flex-direction: column;
+  margin-top: 28px;
+  padding: 26px 22px 12px;
+  border: 1.5px solid rgb(var(--line));
+  border-radius: 28px;
+  background: rgb(var(--surface));
+}
+.ink-ageask-q {
+  margin: 0;
+  font:
+    640 30px/1.08 'Fraunces Variable',
+    Georgia,
+    serif;
+  letter-spacing: -0.03em;
+  outline: none;
+}
+.ink-ageask-sub {
+  margin: 8px 0 26px;
+  color: rgb(var(--muted));
+  font-size: 18px;
+  font-weight: 500;
+}
+.ink-ageask .ink-link {
+  margin-top: 6px;
+}
 .ink-rise {
   animation: ink-rise 0.45s ease-out both;
 }
@@ -280,7 +316,11 @@
   border-radius: 20px;
   background: rgb(var(--surface));
   color: rgb(var(--ink));
-  font: 700 18px 'Hanken Grotesk Variable', ui-sans-serif, system-ui, sans-serif;
+  font:
+    700 18px 'Hanken Grotesk Variable',
+    ui-sans-serif,
+    system-ui,
+    sans-serif;
   text-align: left;
   cursor: pointer;
 }
@@ -439,7 +479,11 @@
   border-radius: 25px;
   background: rgb(var(--surface));
   color: rgb(var(--ink));
-  font: 700 16px 'Hanken Grotesk Variable', ui-sans-serif, system-ui, sans-serif;
+  font:
+    700 16px 'Hanken Grotesk Variable',
+    ui-sans-serif,
+    system-ui,
+    sans-serif;
   cursor: pointer;
 }
 .ink-pill.is-on {
@@ -729,7 +773,11 @@
   border-radius: 20px;
   background: rgb(var(--surface));
   color: rgb(var(--ink));
-  font: 700 15px 'Hanken Grotesk Variable', ui-sans-serif, system-ui, sans-serif;
+  font:
+    700 15px 'Hanken Grotesk Variable',
+    ui-sans-serif,
+    system-ui,
+    sans-serif;
   cursor: pointer;
 }
 .ink-kit button.is-on,
@@ -767,7 +815,11 @@
   border-radius: 16px;
   background: rgb(var(--surface));
   color: rgb(var(--ink));
-  font: 700 19px/53px 'Hanken Grotesk Variable', ui-sans-serif, system-ui, sans-serif;
+  font:
+    700 19px/53px 'Hanken Grotesk Variable',
+    ui-sans-serif,
+    system-ui,
+    sans-serif;
   font-variant-numeric: tabular-nums;
   cursor: pointer;
 }
@@ -807,7 +859,11 @@
   outline: none;
   background: none;
   color: inherit;
-  font: 600 16px 'Hanken Grotesk Variable', ui-sans-serif, system-ui, sans-serif;
+  font:
+    600 16px 'Hanken Grotesk Variable',
+    ui-sans-serif,
+    system-ui,
+    sans-serif;
 }
 .ink-size-add button {
   min-width: 60px;
@@ -815,7 +871,11 @@
   border: 0;
   background: none;
   color: rgb(var(--accent-ink));
-  font: 700 16px 'Hanken Grotesk Variable', ui-sans-serif, system-ui, sans-serif;
+  font:
+    700 16px 'Hanken Grotesk Variable',
+    ui-sans-serif,
+    system-ui,
+    sans-serif;
   cursor: pointer;
 }
 .ink-size-add button:disabled {
@@ -898,7 +958,11 @@
   border-radius: 24px;
   background: rgb(var(--surface));
   color: rgb(var(--ink));
-  font: 700 18px 'Hanken Grotesk Variable', ui-sans-serif, system-ui, sans-serif;
+  font:
+    700 18px 'Hanken Grotesk Variable',
+    ui-sans-serif,
+    system-ui,
+    sans-serif;
   cursor: pointer;
 }
 .ink-sun button.is-on {
@@ -1107,7 +1171,11 @@
   border: 0;
   background: none;
   color: rgb(var(--muted));
-  font: 700 14px 'Hanken Grotesk Variable', ui-sans-serif, system-ui, sans-serif;
+  font:
+    700 14px 'Hanken Grotesk Variable',
+    ui-sans-serif,
+    system-ui,
+    sans-serif;
   cursor: pointer;
 }
 .ink-sign-foot {
@@ -1451,7 +1519,10 @@
   border: 0;
   background: none;
   color: rgb(var(--muted));
-  font: 560 34px / 60px 'Fraunces Variable', Georgia, serif;
+  font:
+    560 34px / 60px 'Fraunces Variable',
+    Georgia,
+    serif;
   scroll-snap-align: center;
   cursor: pointer;
   transition: font-size 0.15s;

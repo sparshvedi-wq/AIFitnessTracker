@@ -55,3 +55,14 @@ test('the app checks the block before anything else renders', () => {
   ])
     assert.match(read(file), /ageBlocked: true/)
 })
+
+test('a tap on Under 13 asks first: only "Yes, I’m under 13" locks the app', () => {
+  const age = read('src/components/training/InkTarget.jsx')
+  // The option opens the question; it never calls pickAge itself.
+  assert.match(age, /group === 'under-13' \? setAsking\(true\) : pickAge\(group, id\)/)
+  assert.match(age, /You picked Under 13\./)
+  assert.match(age, /onClick=\{fresh\(\(\) => pickAge\('under-13', 'under-13'\)\)\}/)
+  assert.match(age, /No, go back/)
+  // Editing a profile later doesn't offer Under 13 at all.
+  assert.match(read('src/components/training/TrainingProfile.jsx'), /options=\{SETTINGS_AGE_OPTIONS\.map/)
+})

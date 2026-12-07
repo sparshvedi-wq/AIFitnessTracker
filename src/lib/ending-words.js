@@ -18,6 +18,7 @@ Asking for help | It’s moving day. You can’t lift your own boxes. | You wait
 * The free weights | You pick up a weight. It’s too heavy, and someone’s watching. | You pretend to check your phone. | They saw the whole thing. | You stop touching the weights. | You stop going to the gym. | o | Same gym. Same weight. | Someone’s watching again. You take one breath and lift. | This time, it goes up. | Phone or weights?
 * Trying new things | Your friends go climbing. You’re stuck two feet off the ground. | You say your shoes hurt. | They keep climbing without you. | You stop trying new things. | You stop saying yes. | f | Same wall. Same friends. | Your hands don’t slip. Your friends are screaming your name. | This time, you reach the top. | Excuses or the top?
 = w 18 weight
+Crop tops | The crop top’s been in your closet since spring. The tag’s still on. | You reach for the baggy tee. | “You never wear that top.” | You stop buying cute tops. | You stop going out. | p | Same closet. Same top. | You pull it on and turn to the side. You can’t stop looking. | This time, you wear it out. | Baggy tee or crop top?
 Wearing a bikini | On vacation, your friends run into the water in their bikinis. | You keep your cover-up on. | “Aren’t you coming in?” | You stop wearing bikinis. | You stop going to the beach. | p | Same beach. Same bikini. | You untie your cover-up and let it fall. The whole beach turns around. | This time, you run in first. | Cover-up or bikini?
 * Being in photos | Everyone squeezes in for a photo. You pick your spot carefully. | You hide behind your friend. | “Move up, we can’t see you!” | You stop being in photos. | You stop going to parties. | o | Same friends. Same photo. | They pull you into the middle. You throw your head back and laugh. | This time, you’re up front. | Behind them or up front?
 * Going out | You’ve tried on five outfits. Your bed is covered in clothes. | You text them you’re sick. | They post the photos without you. | You stop going out. | You stop texting back. | q | Same closet. Same night out. | You try on one outfit. You can’t believe that’s you. | This time, you just go. | Stay in or go out?
@@ -52,6 +53,7 @@ Being in photos | Your friend tags you in a photo. You see your arms before your
 Carrying my kids | Your kid falls asleep in the car. The front door looks miles away. | You wake them up to walk. | “Why can’t you carry me?” | You stop carrying them. | You stop picking them up. | f | Same car. Same sleepy kid. | You lift them out of the car. Their head drops onto your shoulder. | This time, they stay asleep. | Wake them or carry them?
 * Moving furniture | You want the couch by the window. You’ve wanted it there for months. | You leave it where it is. | “You still haven’t moved it?” | You stop moving things. | You stop doing it yourself. | s | Same room. Same couch. | You can already see it: coffee, sunlight, your feet up. | This time, you just move it. | Leave it or move it?
 = w 30 weight
+Crop tops | The crop top’s been in your closet since spring. The tag’s still on. | You reach for the baggy tee. | “You never wear that top.” | You stop buying cute tops. | You stop going out. | p | Same closet. Same top. | You pull it on and turn to the side. You can’t stop looking. | This time, you wear it out. | Baggy tee or crop top?
 Swimsuits | Everyone’s in the pool. They keep asking why you’re not. | You say you forgot your suit. | “You forgot it again?” | You stop wearing swimsuits. | You stop going swimming. | o | Same pool. Same people. | You drop your towel on the chair. Heads turn, and you don’t care. | This time, you’re already in. | Dry towel or wet hair?
 My favorite jeans | You kept the jeans. They’re still at the back of the closet. | You buy leggings instead. | “I loved you in those jeans.” | You stop trying them on. | You stop dressing up. | s | Same closet. Same jeans. | One leg, then the other. You don’t even have to hold your breath. | This time, they zip up. | Leggings or the jeans?
 * Being in photos | You scroll through the whole vacation. You’re in two photos. | You were holding the camera. | “Where were you?” | You stop being in photos. | You stop going on trips. | q | Same trip. Same people. | You hand the camera to someone else and step into the sun. | This time, you’re in them all. | Holding it or in it?
@@ -328,3 +330,143 @@ prom | Prom. Your song comes on. | Your friends grab your hands. | One song turn
 trip | The school trip. It’s a long way to the top. | Everyone looks up. | You talk and laugh the whole way. Then you see the view. | You made it up there.
 other | The big day. It’s finally here. | Everyone’s waiting for you. | You slept well. You feel strong. You know you can do this. | You’re ready.
 `
+
+/**
+ * Adults: the fear, said straight but kindly, right after they pick what they avoid.
+ * `goal|answer` (or `answer`) → what they’re scared of. l = about looks, w = being watched.
+ */
+export const FEARS = {
+  'Crop tops': ['skipping the crop top because you think you’ll look fat', 'l'],
+  'Wearing a bikini': ['keeping your cover-up on because you think you’ll look fat', 'l'],
+  'weight|Being in photos': ['hiding at the back of every photo because you think you look fat', 'l'],
+  'Being in photos': ['hiding from photos because you don’t like how you look', 'l'],
+  'Going out': ['changing outfits five times because you feel fat in all of them', 'l'],
+  'weight|Taking my shirt off': ['keeping your shirt on at the pool because you think you look fat', 'l'],
+  'Taking my shirt off': ['keeping your shirt on because you think you look skinny', 'l'],
+  Dating: ['hiding behind old photos because you don’t like how you look now', 'l'],
+  'Buying clothes': ['putting the shirt back because you think it makes you look fat', 'l'],
+  Swimsuits: ['skipping the pool because you think you’ll look fat in a swimsuit', 'l'],
+  'Going swimming': ['skipping the pool because you think you’ll look fat in a swimsuit', 'l'],
+  Swimming: ['skipping the pool because you think you’ll look fat in a swimsuit', 'l'],
+  'My favorite jeans': ['leaving your favorite jeans in the closet because they don’t fit', 'l'],
+  'Dress shirts': ['keeping your jacket closed because your shirt won’t stay buttoned', 'l'],
+  'Shopping for clothes': ['buying black again because you think it hides more', 'l'],
+  'My old clothes': ['buying a longer belt instead of wearing the one you love', 'l'],
+  Reunions: ['skipping the reunion because of how you think you look', 'l'],
+  'Family photos': ['not liking how you look in the family photo', 'l'],
+  'Sleeveless tops': ['reaching for a sweater because you don’t like how your arms look', 'l'],
+  'Sleeveless dresses': ['bringing a cardigan because you don’t like how your arms look', 'l'],
+  'Short sleeves': ['wearing a hoodie in the heat because you think you look skinny', 'l'],
+  'Fitted shirts': ['keeping your jacket on because your shirt hangs off you', 'l'],
+  'T-shirts': ['wearing a jacket because your t-shirt just hangs there', 'l'],
+  Mirrors: ['walking a little faster past every mirror', 'l'],
+  'Old photos': ['hoping nobody compares you to your old photos', 'l'],
+  'New photos': ['hoping nobody compares you to your old photos', 'l'],
+  'Seeing old friends': ['hoping old friends don’t notice how much you’ve changed', 'l'],
+  'The gym': ['walking into the gym feeling like you don’t belong', 'w'],
+  'The weights at the gym': ['walking up to the weights and every guy turning around', 'w'],
+  'The free weights': ['picking up a weight that won’t budge while someone watches', 'w'],
+  'Lifting with friends': ['your friends taking weight off the bar for you', 'w'],
+  'Helping people move': ['dropping your end of the couch', 'w'],
+  'Trying new things': ['being stuck two feet up the wall while your friends climb', 'w'],
+  'Asking for help': ['waiting for someone else to carry your boxes', 'w'],
+  'Running with friends': ['telling your friends to go on without you', 'w'],
+  'Workout classes': ['being the only one who stopped halfway', 'w'],
+  'Taking the stairs': ['being out of breath by the second floor', 'w'],
+  'Pickup games': ['subbing yourself out after ten minutes', 'w'],
+  Hiking: ['being the last one up the trail', 'w'],
+  'Nights out': ['sitting down after one song', 'w'],
+  'None of these': ['watching a friend get in shape while you keep saying “Monday”', 'w'],
+  muscle: ['holding back because you don’t like how you look', 'l'],
+  weight: ['holding back because you don’t like how you look', 'l'],
+  strength: ['needing help with something you used to do alone', 'w'],
+  fit: ['running out of breath before everyone else', 'w'],
+}
+
+/** Adults: the dream body, after the moment goes right. `gender goal` → the line. */
+export const DREAMS = {
+  'w muscle': 'Toned arms. Strong legs. A back you want to show off.',
+  'w weight': 'The crop top you saved. Jeans that zip without a fight.',
+  'w weight older': 'The red dress. The swimsuit with the tag still on.',
+  'w strength': 'Strong arms, strong legs, and nothing you can’t carry.',
+  'w fit': 'Light on your feet. Never the first one out of breath.',
+  'm muscle': 'Wide shoulders. Arms that fill your sleeves.',
+  'm muscle older': 'Filling out a t-shirt again. Shoulders people notice.',
+  'm weight': 'A flat stomach. Shirts that fit the way they should.',
+  'm strength': 'Heavier lifts. Always taking the heavy end.',
+  'm fit': 'Last one running. First one up the stairs.',
+  'a muscle': 'Stronger arms. Clothes that fit the way you want.',
+  'a weight': 'Clothes that fit. Photos you keep.',
+  'a strength': 'Lifting what you used to ask help with.',
+  'a fit': 'Keeping up, and then some.',
+}
+
+/** Teens: no problem, only the dream. What they’d love to wear → [answer, scene, next beat, the line that lands]. */
+export const WEAR = {
+  w: [
+    [
+      'Crop tops',
+      'Saturday. You pull on the crop top and go.',
+      'Your friends want a photo before you’re out the door.',
+      'You love how you look in it.',
+    ],
+    [
+      'Leggings',
+      'Practice. Your favorite leggings.',
+      'No tugging, no second thoughts.',
+      'You feel unstoppable.',
+    ],
+    [
+      'A bikini',
+      'The pool party. Your new bikini.',
+      'You jump straight in, laughing.',
+      'You don’t think twice.',
+    ],
+  ],
+  m: [
+    [
+      'T-shirts',
+      'First day back. Your favorite t-shirt.',
+      'It fits just right. Your friends see it right away.',
+      'You walk in like you own it.',
+    ],
+    [
+      'Tank tops',
+      'Game day. A tank top for warm-ups.',
+      'Your team’s hyped, and so are you.',
+      'You feel strong in it.',
+    ],
+    [
+      'Swim trunks',
+      'The pool party. Everyone’s heading in.',
+      'Cannonball. First one in.',
+      'You don’t think twice.',
+    ],
+  ],
+  a: [
+    [
+      'Short sleeves',
+      'First warm day. Short sleeves.',
+      'No hoodie. You don’t need one.',
+      'You love how you look in it.',
+    ],
+    [
+      'Swimsuits',
+      'The pool party. Your new swimsuit.',
+      'You jump straight in, laughing.',
+      'You don’t think twice.',
+    ],
+    [
+      'Leggings',
+      'Practice. Your favorite leggings.',
+      'No tugging, no second thoughts.',
+      'You feel unstoppable.',
+    ],
+  ],
+  any: [
+    'Anything I want',
+    'You open your closet and grab whatever you want.',
+    'One outfit. No changing three times.',
+    'You just feel good.',
+  ],
+}

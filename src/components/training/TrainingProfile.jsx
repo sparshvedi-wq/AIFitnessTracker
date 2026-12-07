@@ -30,7 +30,7 @@ import { reducedMotion } from './story-kit.jsx'
 import './onboarding-paper.css'
 import { baselineDue, buildBaselineSession, preferShortFirstSession } from '../../lib/baseline.js'
 import { startingSessionPreview } from '../../lib/onboarding-story.js'
-import { AGE_OPTIONS, ageProfile, canUseAI, checkAgeChoice } from '../../lib/ai-privacy.js'
+import { SETTINGS_AGE_OPTIONS, ageProfile, canUseAI, checkAgeChoice } from '../../lib/ai-privacy.js'
 import { HEALTH_NOTICE, InfoButton } from '../AppInformation.jsx'
 import {
   initialBaselineMetric,
@@ -769,7 +769,9 @@ export default function TrainingProfile({ onClose, onStart, initialGroup = null 
                 <StoryOptions
                   label="Age group"
                   layout="grid"
-                  options={AGE_OPTIONS.map(([id, title]) => ({ id, title }))}
+                  // Editing later never offers Under 13: a stray tap would lock the
+                  // app. First run asks, then confirms, on the Ink age screen.
+                  options={SETTINGS_AGE_OPTIONS.map(([id, title]) => ({ id, title }))}
                   value={p.onboardingAgeConfirmed ? p.ageGroup : null}
                   onSelect={pickAge}
                 />

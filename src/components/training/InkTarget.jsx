@@ -1,13 +1,54 @@
 // Their exact age, the date they're doing this for, and what's happening then.
 // The ending before the paywall uses all three.
-import { useEffect, useLayoutEffect, useRef } from 'react'
-import { AGE_BANDS, TARGET_OPTIONS, ageChoices, chosenBand, eventOf, eventOptions, targetQuestion } from '../../lib/ending.js'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import useFreshTapGuard from '../useFreshTapGuard.js'
+import {
+  AGE_BANDS,
+  TARGET_OPTIONS,
+  ageChoices,
+  chosenBand,
+  eventOf,
+  eventOptions,
+  targetQuestion,
+} from '../../lib/ending.js'
 import { Kicker, Option, Text, Title } from './ink-kit.jsx'
 
 const ROW = 60
 
 export function Age({ headingRef, profile, pickAge, checkingAge }) {
   const band = chosenBand(profile)
+  // Under 13 locks the app on this phone, so a tap alone isn't enough: they
+  // confirm it first. The question stays neutral, as an age screen should.
+  const [asking, setAsking] = useState(false)
+  const askRef = useRef(null)
+  const fresh = useFreshTapGuard(asking)
+  useEffect(() => {
+    if (asking) askRef.current?.focus()
+  }, [asking])
+  if (asking)
+    return (
+      <>
+        <Kicker>You</Kicker>
+        <Title headingRef={headingRef}>How old are you?</Title>
+        <div className="ink-ageask ink-rise" role="group" aria-labelledby="ink-ageask-q">
+          <p id="ink-ageask-q" ref={askRef} tabIndex={-1} className="ink-ageask-q">
+            You picked Under 13.
+          </p>
+          <p className="ink-ageask-sub">Is that right?</p>
+          <button
+            type="button"
+            className="ink-cta ink-ageask-yes"
+            disabled={checkingAge}
+            onClick={fresh(() => pickAge('under-13', 'under-13'))}
+          >
+            Yes, I’m under 13
+          </button>
+          <button type="button" className="ink-link" disabled={checkingAge} onClick={() => setAsking(false)}>
+            No, go back
+          </button>
+        </div>
+      </>
+    )
   return (
     <>
       <Kicker>You</Kicker>
@@ -15,7 +56,11 @@ export function Age({ headingRef, profile, pickAge, checkingAge }) {
       <fieldset disabled={checkingAge} style={{ border: 0, margin: 0, padding: 0 }}>
         <div className="ink-opts ink-opts--two" role="radiogroup" aria-label="Age group">
           {AGE_BANDS.map(([id, label, group]) => (
-            <Option key={id} on={band === id} onClick={() => pickAge(group, id)}>
+            <Option
+              key={id}
+              on={band === id}
+              onClick={() => (group === 'under-13' ? setAsking(true) : pickAge(group, id))}
+            >
               <Text title={label} />
             </Option>
           ))}
@@ -26,7 +71,9 @@ export function Age({ headingRef, profile, pickAge, checkingAge }) {
           Checking age range…
         </p>
       )}
-      <p className="ink-hint">So your first week starts at the right pace. AI features are for adults only.</p>
+      <p className="ink-hint">
+        So your first week starts at the right pace. AI features are for adults only.
+      </p>
     </>
   )
 }
@@ -38,7 +85,8 @@ export function ExactAge({ headingRef, profile, set }) {
   const wheel = useRef(null)
   const timer = useRef(null)
   const pick = (age) => age !== profile.exactAge && set({ exactAge: age })
-  const roll = (age, behavior = 'smooth') => wheel.current.scrollTo({ top: ages.indexOf(age) * ROW, behavior })
+  const roll = (age, behavior = 'smooth') =>
+    wheel.current.scrollTo({ top: ages.indexOf(age) * ROW, behavior })
   const start = useRef({ value, set })
   useLayoutEffect(() => {
     wheel.current.scrollTop = ages.indexOf(start.current.value) * ROW
@@ -78,7 +126,14 @@ export function ExactAge({ headingRef, profile, set }) {
           }}
         >
           {ages.map((age) => (
-            <button key={age} type="button" tabIndex={-1} aria-hidden="true" className={age === value ? 'is-on' : ''} onClick={() => roll(age)}>
+            <button
+              key={age}
+              type="button"
+              tabIndex={-1}
+              aria-hidden="true"
+              className={age === value ? 'is-on' : ''}
+              onClick={() => roll(age)}
+            >
               {age}
             </button>
           ))}

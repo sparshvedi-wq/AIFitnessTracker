@@ -1531,3 +1531,194 @@
   color: rgb(var(--ink));
   font-size: 46px;
 }
+
+/* The opening: the Tally mark grows into a graph, then what they've tried,
+   what one-size plans cost and how Tally fixes it. */
+.ink-open-mark {
+  position: relative;
+  flex: 1;
+  min-height: 200px;
+  max-height: 320px;
+  width: 240px;
+  align-self: center;
+  margin-top: 12px;
+}
+.ink-open-mark > * {
+  --fly: 7s;
+}
+.ink-open-bar {
+  position: absolute;
+  bottom: 30px;
+  width: 18px;
+  height: 150px;
+  border-radius: 9px;
+  background: #f7f5f0;
+  transform-origin: bottom;
+  animation: ink-open-bar var(--fly) cubic-bezier(0.6, 0, 0.2, 1) infinite both;
+}
+.ink-open-base {
+  position: absolute;
+  right: 6px;
+  bottom: 20px;
+  left: 6px;
+  height: 6px;
+  border-radius: 3px;
+  background: #f7f5f0;
+  transform: scaleX(0);
+  animation: ink-open-base var(--fly) cubic-bezier(0.6, 0, 0.2, 1) infinite both;
+}
+.ink-open-slash {
+  position: absolute;
+  bottom: 96px;
+  left: 5px;
+  width: 230px;
+  height: 14px;
+  border-radius: 7px;
+  background: #93b1ff;
+  box-shadow: 0 0 30px 4px rgba(147, 177, 255, 0.35);
+  transform: rotate(-24deg) scaleX(0);
+  animation: ink-open-slash var(--fly) cubic-bezier(0.6, 0, 0.2, 1) infinite both;
+}
+.ink-open-slash > i {
+  position: absolute;
+  top: 50%;
+  right: -6px;
+  width: 30px;
+  height: 30px;
+  margin-top: -15px;
+  border-top: 14px solid #93b1ff;
+  border-right: 14px solid #93b1ff;
+  border-radius: 4px;
+  transform: rotate(45deg);
+  opacity: 0;
+  animation: ink-open-head var(--fly) infinite both;
+}
+@keyframes ink-open-bar {
+  0% { transform: scaleY(0); height: 150px; }
+  8% { transform: scaleY(1); height: 150px; }
+  30% { height: 150px; }
+  44%, 100% { height: var(--h); }
+}
+@keyframes ink-open-base {
+  0%, 32% { transform: scaleX(0); }
+  44%, 100% { transform: scaleX(1); }
+}
+@keyframes ink-open-slash {
+  0%, 10% { bottom: 96px; left: 5px; width: 230px; transform: rotate(-24deg) scaleX(0); }
+  17%, 30% { bottom: 96px; left: 5px; width: 230px; transform: rotate(-24deg) scaleX(1); }
+  46%, 100% { bottom: 165px; left: 2px; width: 246px; transform: rotate(-31deg) scaleX(1); }
+}
+@keyframes ink-open-head {
+  0%, 42% { opacity: 0; }
+  48%, 100% { opacity: 1; }
+}
+.ink-open-title {
+  margin-top: 8px;
+  font-size: 52px !important;
+  line-height: 0.96;
+  letter-spacing: -0.045em;
+}
+.ink-open-sub {
+  margin: 14px 0 0;
+  color: #b9b7b0;
+  font-size: 19px;
+  font-weight: 500;
+}
+.ink-open-box {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin-left: auto;
+  border: 2px solid rgb(var(--line));
+  border-radius: 8px;
+}
+.ink-opt.is-on .ink-open-box {
+  border-color: currentColor;
+}
+.ink-open-bars {
+  display: grid;
+  gap: 14px;
+  margin-top: 30px;
+}
+.ink-open-row {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  align-items: center;
+}
+.ink-open-row span {
+  color: rgb(var(--muted));
+  font-size: 15px;
+  font-weight: 700;
+}
+.ink--dark .ink-open-row span {
+  color: #b9b7b0;
+}
+.ink-open-row div {
+  height: 12px;
+  border-radius: 6px;
+  background: rgb(var(--line));
+}
+.ink--dark .ink-open-row div {
+  background: #2a2b30;
+}
+.ink-open-row b {
+  display: block;
+  height: 100%;
+  border-radius: 6px;
+  background: #6f6c66;
+  transform-origin: left;
+  animation: ink-open-fill 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.ink-open-row b.is-lit {
+  background: #f7f5f0;
+}
+.ink-open-bars.is-even b {
+  background: rgb(var(--accent));
+  animation: ink-open-even 1.4s 0.5s cubic-bezier(0.6, 0, 0.2, 1) both;
+}
+@keyframes ink-open-fill {
+  from { transform: scaleX(0); }
+}
+@keyframes ink-open-even {
+  from { width: var(--from); background: #9c978d; }
+}
+.ink-open-costs {
+  margin: 24px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.ink-open-costs li {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 0;
+  font: 600 26px/1 'Fraunces Variable', Georgia, serif;
+  letter-spacing: -0.03em;
+  animation: ink-rise 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.ink-open-costs i {
+  flex: none;
+  width: 22px;
+  height: 4px;
+  border-radius: 2px;
+  background: #ff8a6b;
+}
+.ink-open-note {
+  margin: 10px 0 0;
+  color: #b9b7b0;
+  font-size: 13px;
+}
+.ink-open-line {
+  margin: 34px 0 0;
+  font: 600 26px/1.15 'Fraunces Variable', Georgia, serif;
+  letter-spacing: -0.025em;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ink-open-bar { height: var(--h); animation: none; }
+  .ink-open-base { transform: none; animation: none; }
+  .ink-open-slash { bottom: 165px; left: 2px; width: 246px; transform: rotate(-31deg); animation: none; }
+  .ink-open-slash > i { opacity: 1; animation: none; }
+  .ink-open-row b, .ink-open-bars.is-even b, .ink-open-costs li { animation: none; }
+}

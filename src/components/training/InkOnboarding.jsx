@@ -4,6 +4,8 @@
 // training will feel like. TrainingProfile owns the answers and the step.
 import { useEffect, useState } from 'react'
 import './ink-onboarding.css'
+import './ink-look.css'
+import { answersLook } from '../../lib/look.js'
 import { ONBOARDING_ART } from '../../lib/onboarding-art.js'
 import { PHOTO_AI_STEPS, REASON_OPTIONS, REASON_BARRIERS } from '../../lib/onboarding.js'
 import { EXPERIENCE_OPTIONS, TIME_OPTIONS, VARIETY_OPTIONS } from '../../lib/onboarding-questions.js'
@@ -14,7 +16,6 @@ import { SPORTS } from '../../lib/sports.js'
 import { BASELINE_MINUTES, preferShortFirstSession } from '../../lib/baseline.js'
 import {
   INK_DARK_STEPS,
-  INK_CHAPTER_LABELS,
   INK_PAGES,
   areasPhrase,
   inkProgress,
@@ -101,32 +102,116 @@ function Week({ days, height = 120, missed = -1 }) {
 }
 /* ── I · You ──────────────────────────────────────────────────────── */
 
+/* The opening: the hook, what they've tried, what that costs, and the fix. */
+
+/** The Tally mark becomes a rising graph: strokes grow into bars, a baseline draws in, the slash lifts into the arrow. */
 function Hook({ headingRef }) {
   return (
     <>
-      <div className="ink-head">
-        <span className="ink-brand">Tally</span>
-      </div>
-      <Stage src={ART.welcome} height="min(300px, calc(40dvh - 90px))" style={{ marginTop: 8 }} />
-      <Title headingRef={headingRef} big className="ink-rise" style={{ marginTop: 18, fontSize: 38 }}>
-        Walk in knowing exactly what to do.
-      </Title>
-      <p className="ink-hint" style={{ margin: '12px 0 0', fontSize: 17 }}>
-        Answer a few easy questions. Leave with a plan that’s yours.
-      </p>
-      <div className="ink-chapters" aria-label="Four short chapters">
-        {INK_CHAPTER_LABELS.map((label) => (
-          <div key={label}>
-            <div className="ink-group" aria-hidden="true">
-              <i />
-              <i />
-              <i />
-              <i />
-            </div>
-            {label}
-          </div>
+      <div className="ink-open-mark" role="img" aria-label="The Tally mark turns into a rising graph">
+        {[60, 95, 130, 175].map((h, i) => (
+          <i key={h} className="ink-open-bar" style={{ left: 30 + i * 50, '--h': `${h}px`, animationDelay: `${i * 0.1}s` }} />
         ))}
+        <i className="ink-open-base" />
+        <div className="ink-open-slash">
+          <i />
+        </div>
       </div>
+      <Title headingRef={headingRef} big className="ink-rise ink-open-title">
+        Build the body you want.
+      </Title>
+      <p className="ink-open-sub">A plan that adapts to you.</p>
+    </>
+  )
+}
+
+export const TRIED_OPTIONS = [
+  ['random', 'Random workouts'],
+  ['videos', 'Videos and online plans'],
+  ['friend', 'A friend’s routine'],
+  ['app', 'Another app'],
+  ['classes', 'Classes'],
+  ['none', 'Nothing yet'],
+]
+function Tried({ headingRef, profile, set }) {
+  const picked = profile.triedBefore || []
+  const flip = (id) => {
+    if (id === 'none') return set({ triedBefore: picked.includes('none') ? [] : ['none'] })
+    const rest = picked.filter((x) => x !== 'none')
+    set({ triedBefore: rest.includes(id) ? rest.filter((x) => x !== id) : [...rest, id] })
+  }
+  return (
+    <>
+      <Title headingRef={headingRef} big className="ink-rise" style={{ marginTop: 18 }}>
+        What have you tried?
+      </Title>
+      <div className="ink-opts" role="group" aria-label="What have you tried?" style={{ marginTop: 24 }}>
+        {TRIED_OPTIONS.map(([id, label]) => {
+          const on = picked.includes(id)
+          return (
+            <button key={id} type="button" role="checkbox" aria-checked={on} className={`ink-opt ${on ? 'is-on' : ''}`} onClick={() => flip(id)}>
+              <Text title={label} />
+              <span className="ink-open-box" aria-hidden="true">
+                {on && <Svg d={CHECK} size={14} width={3.4} />}
+              </span>
+            </button>
+          )
+        })}
+      </div>
+    </>
+  )
+}
+
+const UNEVEN = [
+  ['Chest', 92, 1],
+  ['Arms', 86, 1],
+  ['Shoulders', 64, 1],
+  ['Back', 30, 0],
+  ['Core', 26, 0],
+  ['Legs', 18, 0],
+]
+const EVEN = [84, 80, 82, 86, 80, 88]
+function Bars({ even, label }) {
+  return (
+    <div className={`ink-open-bars ${even ? 'is-even' : ''}`} role="img" aria-label={label}>
+      {UNEVEN.map(([name, width, lit], i) => (
+        <div key={name} className="ink-open-row">
+          <span>{name}</span>
+          <div>
+            <b className={lit ? 'is-lit' : ''} style={even ? { width: `${EVEN[i]}%`, '--from': `${width}%` } : { width: `${width}%`, animationDelay: `${0.3 + i * 0.1}s` }} />
+          </div>
+        </div>
+      ))}
+    </div>
+  )
+}
+function Stakes({ headingRef }) {
+  return (
+    <>
+      <Title headingRef={headingRef} big className="ink-rise" style={{ marginTop: 18 }}>
+        One-size plans train you unevenly.
+      </Title>
+      <Bars label="Illustration: chest and arms get most of the work, while back, core and legs get little" />
+      <ul className="ink-open-costs">
+        {['Disproportionate', 'Long plateaus', 'Slower to your goals'].map((line, i) => (
+          <li key={line} style={{ animationDelay: `${1.3 + i * 0.3}s` }}>
+            <i />
+            {line}
+          </li>
+        ))}
+      </ul>
+      <p className="ink-open-note">An illustration.</p>
+    </>
+  )
+}
+function Adapts({ headingRef }) {
+  return (
+    <>
+      <Title headingRef={headingRef} big className="ink-rise" style={{ marginTop: 18 }}>
+        Tally trains all of you.
+      </Title>
+      <Bars even label="The same muscle groups, now trained evenly" />
+      <p className="ink-open-line">It adapts every workout, so you hit your goals faster.</p>
     </>
   )
 }
@@ -1171,6 +1256,9 @@ function DayOne({ headingRef, profile, name, startsNow }) {
 
 const SCREENS = {
   welcome: Hook,
+  tried: Tried,
+  stakes: Stakes,
+  adapts: Adapts,
   reason: Reason,
   'reason-moment': ReasonMoment,
   about: About,
@@ -1233,15 +1321,15 @@ const SCREENS = {
 }
 /** Screens with their own main button, or none at all. */
 const OWN_CTA = ['building-demo', 'sign', 'photo-choice', 'photo-teen', ...PHOTO_AI_STEPS]
-const CTA = { welcome: 'Write my plan' }
+const CTA = { welcome: 'Get started', adapts: 'Build my plan' }
 /** Steps that show no tally in the header (the hook, the pages). */
-const NO_TALLY = ['welcome', 'page-one', 'page-two', 'page-three', 'signed']
+const NO_TALLY = ['welcome', 'tried', 'stakes', 'adapts', 'page-one', 'page-two', 'page-three', 'signed']
 
 export default function InkOnboarding(props) {
   const { step, steps, profile, onPrimary, onBack, onExit, checkingAge, environmentValid, manualValid, startsNow } = props
   if (isEndingScreen(step)) return <InkEnding {...props} />
   const Screen = SCREENS[step]
-  const dark = INK_DARK_STEPS.includes(step)
+  const dark = INK_DARK_STEPS.includes(step) || ['welcome', 'stakes'].includes(step)
   const { chapter, marks } = inkProgress(step, steps)
   const disabled =
     (step === 'reason' && !profile.onboardingReason) ||
@@ -1263,8 +1351,10 @@ export default function InkOnboarding(props) {
           ? 'Start my first workout'
           : 'Go to my plan'
         : CTA[step] || 'Continue'
+  // The colors and lettering follow their answers as they give them.
+  const look = answersLook(profile)
   return (
-    <div className={`ink ${dark ? 'ink--dark' : ''}`}>
+    <div className={`ink ${dark ? 'ink--dark' : ''}`} data-look={look.color} data-letters={look.letters}>
       <div className="ink-frame">
         {step !== 'welcome' && (
           <div className="ink-head">

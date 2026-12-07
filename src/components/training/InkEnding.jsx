@@ -16,6 +16,8 @@ import {
 import { OFFER_PRICES, offerPricing } from '../../lib/onboarding-demo.js'
 import { CHECK, Svg } from './ink-kit.jsx'
 import './ink-ending.css'
+import './ink-look.css'
+import { answersLook } from '../../lib/look.js'
 
 // Before and after pictures go in src/assets/before-after, named like
 // woman-18-before.jpg and woman-18-after.jpg. Ages: 18, 30, 45, 60.
@@ -456,6 +458,8 @@ export default function InkEnding({
   const close = pay ? (isTeen(profile) || !story.leave ? onNext : () => setLeaving(true)) : onExit
   return (
     <div
+      data-look={answersLook(profile).color}
+      data-letters={answersLook(profile).letters}
       className={`ink ink-end ink-end--${theme} ${pay && !leaving ? 'ink-end--pay' : ''} ${told === key ? 'is-told' : ''}`}
     >
       {rise && <div key={key} className="ink-end-rise" aria-hidden="true" />}

@@ -131,7 +131,7 @@ test('why they came is asked once, answered at once, and never asked again', () 
   for (const reason of Object.keys(REASON_DEMO)) {
     const profile = { ...base, onboardingReason: reason, onboardingBarriers: REASON_BARRIERS[reason] }
     const steps = onboardingSteps(profile)
-    assert.deepEqual(steps.slice(0, 3), ['welcome', 'reason', 'reason-moment'])
+    assert.deepEqual(steps.slice(0, 6), ['welcome', 'tried', 'stakes', 'adapts', 'reason', 'reason-moment'])
     // The reason doubles as the obstacle, so the obstacle question is gone.
     assert.ok(!steps.includes('barriers') && !steps.includes('fix-demo'))
     assert.deepEqual(pickedBarriers(profile), REASON_BARRIERS[reason])

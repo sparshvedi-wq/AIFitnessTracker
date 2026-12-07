@@ -13,6 +13,7 @@ import {
   shouldShowOnboardingResponse,
   restoredOnboardingResponse,
   ONBOARDING_VERSION,
+  OPENING,
 } from '../src/lib/onboarding.js'
 import { ONBOARDING_ART, onboardingScene } from '../src/lib/onboarding-art.js'
 
@@ -25,8 +26,8 @@ test('onboarding chapters stay ordered across optional branches', () => {
           for (const baselineMode of ['photos', 'manual']) {
             const p = { ...base, location, hasHomeSetup, sports, equipment, baselineMode, onboardingReason: 'consistency' }
             const steps = onboardingSteps(p)
-            // The hook, why they came and its answer, their name, age and gender, then the goal.
-            assert.deepEqual(steps.slice(0, 8), ['welcome', 'reason', 'reason-moment', 'about', 'age', 'gender', 'hello', 'goal'])
+            // The opening, why they came and its answer, their name, age and gender, then the goal.
+            assert.deepEqual(steps.slice(0, 11), [...OPENING, 'reason', 'reason-moment', 'about', 'age', 'gender', 'hello', 'goal'])
             // Chapters only ever move forward, whatever branches an answer adds.
             assert.ok(
               steps.every((s, i) => !i || onboardingStage(s).index >= onboardingStage(steps[i - 1]).index),
@@ -76,7 +77,7 @@ test('the chapter segments fill in order and never run backwards', () => {
       baselineMode: 'manual',
     },
   ]) {
-    const steps = onboardingSteps(p).filter((s) => s !== 'welcome')
+    const steps = onboardingSteps(p).filter((s) => !OPENING.includes(s))
     let before = -1
     for (const step of steps) {
       const fills = chapterFills(step, p)

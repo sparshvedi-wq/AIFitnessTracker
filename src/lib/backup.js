@@ -122,7 +122,7 @@ const readableCheckin = (c) => isRecord(c) && id(c.id) && dated(c.date) &&
 function validProfile(p) {
   if (p == null) return true
   if (!isRecord(p)) return false
-  const names = ['sports', 'equipment', 'avoidMuscles', 'confirmedFocus', 'excludedExercises', 'onboardingBarriers', 'gymExtras']
+  const names = ['sports', 'equipment', 'avoidMuscles', 'confirmedFocus', 'excludedExercises', 'onboardingBarriers', 'gymExtras', 'triedBefore']
   return names.every((key) => listOf(p[key], text)) &&
     ['homeDumbbells', 'gymDumbbells', 'homeKettlebells'].every((key) => listOf(p[key], Number.isFinite)) &&
     (p.homeBarbellMax == null || Number.isFinite(p.homeBarbellMax)) &&

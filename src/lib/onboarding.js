@@ -78,8 +78,12 @@ const photoSteps = (p, firstRun = false) => [
 function firstRunSteps(p, previewPaywall) {
   const sport = p.wantsSport || p.sports.length
   return [
-    // I · You
+    // The opening: the hook, what they've tried, what that costs, the fix.
     'welcome',
+    'tried',
+    'stakes',
+    'adapts',
+    // I · You
     'reason',
     'reason-moment',
     'about',
@@ -177,6 +181,9 @@ export const PAYWALL_STEPS = ['paywall-plans']
 const CHAPTERS = [
   [
     'welcome',
+    'tried',
+    'stakes',
+    'adapts',
     'reason',
     'reason-moment',
     'about',
@@ -289,13 +296,15 @@ export function onboardingStage(step) {
   )
   return { index, label: CHAPTER_LABELS[index], total: CHAPTERS.length }
 }
+/** The opening screens before the first chapter starts. */
+export const OPENING = ['welcome', 'tried', 'stakes', 'adapts']
 /**
  * How full each chapter's segment of the progress bar is (0–1). Earlier
  * chapters are full, later ones empty; the current one fills as its own
  * questions are answered and completes on its recap (`done`).
  */
 export function chapterFills(step, p, done = false) {
-  const steps = onboardingSteps(p).filter((s) => s !== 'welcome')
+  const steps = onboardingSteps(p).filter((s) => !OPENING.includes(s))
   const here = onboardingStage(step).index
   return CHAPTERS.map((_, i) => {
     if (i < here) return 1

@@ -1,0 +1,197 @@
+/* First-run setup follows the answers as they are given: the color from
+   gender and age (lib/look.js answersLook), the lettering from age. The
+   values are the same as look.css, scoped to the setup screens, which set
+   their own palette and so do not inherit the page's look. */
+
+.ink[data-look='cobalt'] {
+  --panel: 29 63 209;
+  --accent: 52 85 227;
+  --accent-2: 29 63 209;
+  --brand-soft: 229 233 251;
+  --lit: 229 233 251;
+  --lit-edge: 174 187 244;
+  --accent-ink: 38 62 167;
+}
+.dark .ink[data-look='cobalt'] {
+  --panel: 29 63 209;
+  --accent: 145 163 240;
+  --accent-2: 107 120 174;
+  --brand-soft: 37 40 52;
+  --lit: 37 40 52;
+  --lit-edge: 72 80 113;
+  --accent-ink: 184 195 245;
+}
+.ink[data-look='tally'] {
+  --panel: 39 71 176;
+  --accent: 53 90 210;
+  --accent-2: 39 71 176;
+  --brand-soft: 229 234 249;
+  --lit: 229 234 249;
+  --lit-edge: 174 189 237;
+  --accent-ink: 41 70 163;
+}
+.dark .ink[data-look='tally'] {
+  --panel: 39 71 176;
+  --accent: 144 164 230;
+  --accent-2: 107 121 168;
+  --brand-soft: 37 40 51;
+  --lit: 37 40 51;
+  --lit-edge: 72 81 110;
+  --accent-ink: 183 196 239;
+}
+.ink[data-look='steel'] {
+  --panel: 31 74 140;
+  --accent: 41 98 186;
+  --accent-2: 31 74 140;
+  --brand-soft: 227 235 246;
+  --lit: 227 235 246;
+  --lit-edge: 169 192 227;
+  --accent-ink: 30 72 137;
+}
+.dark .ink[data-look='steel'] {
+  --panel: 31 74 140;
+  --accent: 130 168 227;
+  --accent-2: 97 124 166;
+  --brand-soft: 35 41 51;
+  --lit: 35 41 51;
+  --lit-edge: 66 82 108;
+  --accent-ink: 179 202 238;
+}
+.ink[data-look='sea'] {
+  --panel: 31 69 98;
+  --accent: 47 104 148;
+  --accent-2: 31 69 98;
+  --brand-soft: 228 235 241;
+  --lit: 228 235 241;
+  --lit-edge: 172 195 212;
+  --accent-ink: 36 81 115;
+}
+.dark .ink[data-look='sea'] {
+  --panel: 31 69 98;
+  --accent: 119 172 212;
+  --accent-2: 89 126 155;
+  --brand-soft: 33 41 49;
+  --lit: 33 41 49;
+  --lit-edge: 61 84 102;
+  --accent-ink: 172 204 229;
+}
+.ink[data-look='forest'] {
+  --panel: 31 90 65;
+  --accent: 39 113 81;
+  --accent-2: 31 90 65;
+  --brand-soft: 227 237 232;
+  --lit: 227 237 232;
+  --lit-edge: 169 198 186;
+  --accent-ink: 29 83 60;
+}
+.dark .ink[data-look='forest'] {
+  --panel: 31 90 65;
+  --accent: 103 203 161;
+  --accent-2: 78 148 119;
+  --brand-soft: 31 46 41;
+  --lit: 31 46 41;
+  --lit-edge: 54 97 80;
+  --accent-ink: 144 217 186;
+}
+.ink[data-look='violet'] {
+  --panel: 95 53 163;
+  --accent: 120 74 196;
+  --accent-2: 95 53 163;
+  --brand-soft: 237 231 247;
+  --lit: 237 231 247;
+  --lit-edge: 201 182 231;
+  --accent-ink: 88 54 144;
+}
+.dark .ink[data-look='violet'] {
+  --panel: 95 53 163;
+  --accent: 181 155 222;
+  --accent-2: 132 114 162;
+  --brand-soft: 42 39 50;
+  --lit: 42 39 50;
+  --lit-edge: 87 77 106;
+  --accent-ink: 207 190 234;
+}
+.ink[data-look='plum'] {
+  --panel: 114 44 120;
+  --accent: 155 60 163;
+  --accent-2: 114 44 120;
+  --brand-soft: 242 230 243;
+  --lit: 242 230 243;
+  --lit-edge: 215 177 218;
+  --accent-ink: 114 44 120;
+}
+.dark .ink[data-look='plum'] {
+  --panel: 114 44 120;
+  --accent: 209 145 215;
+  --accent-2: 152 107 157;
+  --brand-soft: 46 37 49;
+  --lit: 46 37 49;
+  --lit-edge: 99 72 103;
+  --accent-ink: 225 184 229;
+}
+.ink[data-look='wine'] {
+  --panel: 114 48 79;
+  --accent: 161 68 111;
+  --accent-2: 114 48 79;
+  --brand-soft: 243 231 236;
+  --lit: 243 231 236;
+  --lit-edge: 217 180 198;
+  --accent-ink: 118 50 82;
+}
+.dark .ink[data-look='wine'] {
+  --panel: 114 48 79;
+  --accent: 214 148 179;
+  --accent-2: 156 109 132;
+  --brand-soft: 46 38 44;
+  --lit: 46 38 44;
+  --lit-edge: 101 74 88;
+  --accent-ink: 229 185 206;
+}
+.ink[data-look='rust'] {
+  --panel: 147 64 31;
+  --accent: 166 72 35;
+  --accent-2: 147 64 31;
+  --brand-soft: 243 231 226;
+  --lit: 243 231 226;
+  --lit-edge: 219 182 167;
+  --accent-ink: 122 53 26;
+}
+.dark .ink[data-look='rust'] {
+  --panel: 147 64 31;
+  --accent: 226 147 116;
+  --accent-2: 164 109 88;
+  --brand-soft: 48 38 35;
+  --lit: 48 38 35;
+  --lit-edge: 106 73 61;
+  --accent-ink: 237 189 170;
+}
+.ink[data-look='black'] {
+  --panel: 27 28 31;
+  --accent: 66 64 59;
+  --accent-2: 27 28 31;
+  --brand-soft: 230 230 230;
+  --lit: 230 230 230;
+  --lit-edge: 179 179 177;
+  --accent-ink: 66 64 59;
+}
+.dark .ink[data-look='black'] {
+  --panel: 52 53 58;
+  --accent: 216 212 202;
+  --accent-2: 157 154 148;
+  --brand-soft: 47 47 47;
+  --lit: 47 47 47;
+  --lit-edge: 102 101 98;
+  --accent-ink: 216 212 202;
+}
+
+/* Lettering: the big serif lines get lighter and larger-cut with age. */
+.ink[data-letters='fine'] :is(.ink-title, .ink-end-title, .ink-end-big, h1) {
+  font-weight: 520;
+  font-variation-settings: 'opsz' 144;
+  letter-spacing: -0.025em;
+}
+.ink[data-letters='clear'] :is(.ink-title, .ink-end-title, .ink-end-big, h1) {
+  font-weight: 580;
+  font-variation-settings: 'opsz' 24;
+  letter-spacing: -0.015em;
+}

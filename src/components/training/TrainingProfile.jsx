@@ -592,7 +592,6 @@ export default function TrainingProfile({ onClose, onStart, initialGroup = null 
         onBack={() => move(editingGroup === 'photos' ? 'review' : capsuleRun ? 'capsule' : 'photo-choice')}
         onManual={() => move(capsuleRun ? nextOnboardingStep('capsule', { ...p, photoCapsule: null }, null, ONBOARDING_OPTIONS) : 'manual', { ...p, baselineMode: 'manual', manualEntry, ...(capsuleRun ? { photoCapsule: null } : {}) })}
         captureOnly={capsuleRun}
-        captureLabel={capsuleRun ? 'Seal it' : 'Continue'}
         // First run: adults are asked about the AI on its own screens after the
         // photos are taken.
         onCaptured={capsuleRun ? sealCapsule : !returning && !editingGroup ? () => move('photo-ai', { ...p, baselineMode: 'photos', baselinePhotoId: null, baselineReviewed: false }) : undefined}

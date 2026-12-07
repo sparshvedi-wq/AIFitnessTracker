@@ -1,5 +1,5 @@
 /* The photo time capsule. The box takes the answer colour (--panel) so it
-   matches the rest of their setup; the dark screens are ink in both themes. */
+   matches the rest of their setup; the capsule screens are ink in both themes. */
 
 .cap-screen {
   display: flex;
@@ -12,8 +12,8 @@
   flex: 1;
   flex-direction: column;
   justify-content: center;
-  gap: 22px;
-  padding-top: 8px;
+  gap: 18px;
+  padding-top: 4px;
 }
 .cap-foot {
   margin-top: auto;
@@ -22,6 +22,9 @@
   height: 36px;
   font-size: 14px;
   opacity: 0.75;
+}
+.cap-line {
+  animation-delay: 0.3s;
 }
 .cap-sub {
   margin: 12px 0 0;
@@ -42,96 +45,333 @@
   text-align: left;
 }
 
-/* The box */
-.cap-box {
+/* ---------- The keepsake box, drawn in 3D ----------
+   Floor centre is the origin. Box: 190 wide, 110 deep, 130 tall. The lid is
+   hinged on the back top edge: rotateX(100deg) is open, 0 is shut. */
+.cbx-scene {
+  --cbx: rgb(var(--panel, 39 71 176));
+  --cbx-in: color-mix(in srgb, var(--cbx) 30%, #0b0c0f);
+  --cbx-side: color-mix(in srgb, var(--cbx) 70%, #000);
+  --cbx-top: color-mix(in srgb, var(--cbx) 84%, #fff);
+  --paper: #f5f0e6;
   position: relative;
-  display: grid;
-  place-items: center;
   align-self: center;
-  width: 200px;
-  height: 220px;
-  border-radius: 34px;
-  background: color-mix(in srgb, rgb(var(--panel, 39 71 176)) 35%, #101114);
-  color: var(--ink-accent-on-dark);
+  width: min(100%, 300px);
+  height: 296px;
+  flex-shrink: 0;
+  perspective: 950px;
+  perspective-origin: 50% 20%;
 }
-.cap-box.is-glow {
-  animation: cap-glow 3s ease-in-out infinite alternate both;
-}
-.cap-band {
+.cbx-shadow {
   position: absolute;
-  top: 34px;
-  width: 150px;
-  height: 22px;
-  border-radius: 11px;
-  background: rgb(var(--panel, 39 71 176));
+  left: 50%;
+  top: 262px;
+  width: 270px;
+  height: 46px;
+  margin-left: -135px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(0 0 0 / 0.6), transparent);
 }
-.cap-box small {
+.cbx-sway {
   position: absolute;
-  bottom: 22px;
-  font-size: 13px;
-  font-weight: 800;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  inset: 0;
+  transform-style: preserve-3d;
+  transform-origin: 50% 88%;
+  animation: cbx-sway 7s ease-in-out infinite alternate;
+}
+.cbx {
+  position: absolute;
+  left: 50%;
+  top: 262px;
+  transform-style: preserve-3d;
+  transform: rotateX(-16deg) rotateY(-28deg);
+}
+.cbx-face {
+  position: absolute;
+  display: block;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.07);
+}
+.cbx-floor {
+  left: -95px;
+  top: -55px;
+  width: 190px;
+  height: 110px;
+  background: color-mix(in srgb, var(--cbx-in) 80%, #000);
+  transform: rotateX(90deg);
+}
+.cbx-back,
+.cbx-front {
+  left: -95px;
+  top: -65px;
+  width: 190px;
+  height: 130px;
+}
+.cbx-back {
+  background: linear-gradient(to bottom, var(--cbx-in), color-mix(in srgb, var(--cbx-in) 60%, #000));
+  transform: translate3d(0, -65px, -55px);
+}
+.cbx-front {
+  border-radius: 0 0 4px 4px;
+  background: linear-gradient(165deg, color-mix(in srgb, var(--cbx) 86%, #fff) 0%, var(--cbx) 55%);
+  box-shadow:
+    inset 0 2px 0 rgb(255 255 255 / 0.18),
+    inset 0 0 0 1px rgb(255 255 255 / 0.07);
+  transform: translate3d(0, -65px, 55px);
+}
+.cbx-left,
+.cbx-right {
+  left: -55px;
+  top: -65px;
+  width: 110px;
+  height: 130px;
+}
+.cbx-left {
+  background: linear-gradient(to bottom, var(--cbx-in), color-mix(in srgb, var(--cbx-in) 60%, #000));
+  transform: translate3d(-95px, -65px, 0) rotateY(90deg);
+}
+.cbx-right {
+  background: var(--cbx-side);
+  transform: translate3d(95px, -65px, 0) rotateY(90deg);
 }
 
-/* Sealing */
-.cap-seal {
-  position: relative;
-  align-self: center;
-  width: 220px;
-  height: 250px;
-}
-.cap-photo {
+/* The lid */
+.cbx-lid {
   position: absolute;
-  left: 50px;
-  top: 40px;
-  width: 120px;
-  height: 150px;
-  overflow: hidden;
-  border-radius: 14px;
-  background: #f4f1ea;
-  animation: cap-drop 1.2s cubic-bezier(0.6, 0, 0.2, 1) both;
+  left: 0;
+  top: 0;
+  transform-style: preserve-3d;
+  transform: translate3d(0, -130px, -55px) rotateX(var(--lid, 118deg));
+  transition: transform 0.72s cubic-bezier(0.55, 0, 0.85, 0.5);
 }
-.cap-photo img {
+.cbx-lid-top {
+  left: -98px;
+  top: -58px;
+  width: 196px;
+  height: 116px;
+  border-radius: 3px;
+  background: linear-gradient(140deg, var(--cbx-top), var(--cbx));
+  transform: translate3d(0, -1px, 55px) rotateX(90deg);
+}
+.cbx-lid-back {
+  left: -98px;
+  top: -11px;
+  width: 196px;
+  height: 22px;
+  background: color-mix(in srgb, var(--cbx-in) 70%, var(--cbx));
+  transform: translate3d(0, 10px, -3px);
+}
+.cbx-lid-front {
+  left: -98px;
+  top: -11px;
+  width: 196px;
+  height: 22px;
+  border-radius: 0 0 3px 3px;
+  background: var(--cbx-top);
+  transform: translate3d(0, 10px, 113px);
+}
+.cbx-lid-side {
+  left: -58px;
+  top: -11px;
+  width: 116px;
+  height: 22px;
+  background: var(--cbx-side);
+}
+.cbx-lid-l {
+  transform: translate3d(-98px, 10px, 55px) rotateY(90deg);
+}
+.cbx-lid-r {
+  transform: translate3d(98px, 10px, 55px) rotateY(90deg);
+}
+
+/* The cards stand on the floor; open, they ride up and fan out. Positions
+   use the separate translate/rotate properties so they can transition while
+   transform keeps each card's depth. */
+.cbx-card {
+  position: absolute;
+  left: -46px;
+  top: -122px;
+  width: 92px;
+  height: 122px;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 5px 5px 0;
+  border-radius: 3px;
+  background: var(--paper);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.28);
+  transform-origin: 50% 100%;
+  transform: translateZ(var(--z));
+  translate: var(--sx) -4px;
+  rotate: var(--sr);
+  transition:
+    translate 0.6s cubic-bezier(0.55, 0, 0.3, 1) calc(var(--i) * 0.16s),
+    rotate 0.6s cubic-bezier(0.55, 0, 0.3, 1) calc(var(--i) * 0.16s);
+}
+.cbx-card:nth-of-type(1) {
+  --z: 16px;
+  --ox: -30px;
+  --oy: -86px;
+  --or: -14deg;
+  --sx: -26px;
+  --sr: -3deg;
+}
+.cbx-card:nth-of-type(2) {
+  --z: 2px;
+  --ox: 0px;
+  --oy: -100px;
+  --or: 0deg;
+  --sx: 0px;
+  --sr: 0deg;
+}
+.cbx-card:nth-of-type(3) {
+  --z: -12px;
+  --ox: 30px;
+  --oy: -88px;
+  --or: 13deg;
+  --sx: 26px;
+  --sr: 3deg;
+}
+.cbx-card span {
+  display: block;
+  height: 96px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: linear-gradient(to bottom, #e7e1d5, #d9d2c4);
+}
+.cbx-card img {
+  display: block;
   width: 100%;
   height: 100%;
+  object-fit: contain;
+}
+.cbx-card .is-photo img {
   object-fit: cover;
 }
-.cap-base {
-  position: absolute;
-  inset: auto 0 0;
-  height: 150px;
-  border-radius: 0 0 34px 34px;
-  background: color-mix(in srgb, rgb(var(--panel, 39 71 176)) 35%, #101114);
+.cbx-card figcaption {
+  color: #6d6a63;
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  line-height: 21px;
+  text-align: center;
+  text-transform: uppercase;
 }
-.cap-lid {
-  position: absolute;
-  left: -6px;
-  right: -6px;
-  top: 84px;
-  height: 26px;
-  border-radius: 13px;
-  background: rgb(var(--panel, 39 71 176));
-  transform-origin: 50% 100%;
-  animation: cap-lid 0.7s 0.9s cubic-bezier(0.6, 0, 0.2, 1) both;
+.is-rise .cbx-card {
+  translate: var(--ox) var(--oy);
+  rotate: var(--or);
+  animation: cbx-rise 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) calc(0.25s + var(--i) * 0.12s) backwards;
 }
-.cap-lock {
+.is-sink .cbx-card {
+  translate: var(--sx) -4px;
+  rotate: var(--sr);
+}
+.is-lid .cbx-lid {
+  --lid: 0deg;
+}
+.is-lid .cbx {
+  animation: cbx-thud 0.4s 0.68s ease-out;
+}
+
+/* The sticker, the stamp and the lock, on the front */
+.cbx-sticker {
   position: absolute;
-  left: 80px;
-  bottom: 34px;
+  left: 13px;
+  top: 44px;
+  padding: 6px 11px 7px;
+  transition: padding-right 0.25s ease;
+  border-radius: 3px;
+  background: var(--paper);
+  color: #17181b;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.3);
+  font:
+    600 19px/1 'Fraunces Variable',
+    Georgia,
+    serif;
+  letter-spacing: -0.02em;
+  rotate: -4deg;
+}
+.cbx-sticker small {
+  display: block;
+  margin-bottom: 3px;
+  color: #6d6a63;
+  font:
+    800 8px 'Hanken Grotesk Variable',
+    system-ui,
+    sans-serif;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+.cbx-stamp {
+  position: absolute;
+  right: 5px;
+  top: 50%;
   display: grid;
   place-items: center;
-  width: 60px;
-  height: 60px;
-  border-radius: 30px;
-  background: var(--ink-accent-on-dark);
-  color: #101114;
-  animation: cap-lock 0.45s 1.45s cubic-bezier(0.3, 1.6, 0.5, 1) both;
+  width: 36px;
+  height: 36px;
+  margin-top: -18px;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+  outline: 1px solid currentColor;
+  outline-offset: -5px;
+  color: #c8392c;
+  font:
+    900 6.5px 'Hanken Grotesk Variable',
+    system-ui,
+    sans-serif;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  opacity: 0;
+  rotate: -16deg;
+}
+.is-stamp .cbx-sticker {
+  padding-right: 46px;
+}
+.is-stamp .cbx-stamp {
+  opacity: 0.94;
+  animation: cbx-stamp 0.34s cubic-bezier(0.2, 1.3, 0.4, 1) backwards;
+}
+.cbx-lock {
+  position: absolute;
+  right: 13px;
+  top: 50px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--paper);
+  box-shadow: 0 2px 4px rgb(0 0 0 / 0.35);
+  color: #17181b;
+  opacity: 0;
+}
+.cbx-lock path:last-child {
+  transform: translateY(-3px);
+  transition: transform 0.18s ease-in 0.3s;
+}
+.is-lock .cbx-lock {
+  opacity: 1;
+  animation: cbx-lock 0.5s cubic-bezier(0.3, 1.5, 0.5, 1) backwards;
+}
+.is-lock .cbx-lock path:last-child {
+  transform: none;
+}
+
+/* After the seal */
+.cap-after {
+  opacity: 0;
+  translate: 0 10px;
+  transition:
+    opacity 0.5s ease,
+    translate 0.5s ease;
+}
+.cap-after.is-on {
+  opacity: 1;
+  translate: 0 0;
 }
 .cap-days {
   margin: 0;
   font:
-    600 96px/0.9 'Fraunces Variable',
+    600 88px/0.9 'Fraunces Variable',
     Georgia,
     serif;
   letter-spacing: -0.05em;
@@ -146,7 +386,7 @@
   letter-spacing: 0;
 }
 .ink .cap-sealed-title {
-  margin: 0;
+  margin: 10px 0 0;
   color: #b9b7b0;
   font:
     600 18px 'Hanken Grotesk Variable',
@@ -156,124 +396,226 @@
   text-align: center;
 }
 
-/* Lining up the checks */
-.cap-ring {
+/* ---------- The look-over, area by area ---------- */
+.scan-center {
+  gap: 14px;
+}
+.scan-bed {
   position: relative;
+  display: flex;
+  justify-content: center;
   align-self: center;
-  border-radius: 40px;
+  width: min(100%, 320px);
+  padding-bottom: 18px;
 }
-.cap-ring .cap-box {
-  width: 150px;
-  height: 165px;
-  border-radius: 28px;
-}
-.cap-ring .cap-band {
-  top: 24px;
-  width: 110px;
-  height: 16px;
-}
-.cap-ring .cap-box small {
-  bottom: 14px;
-  font-size: 11px;
-}
-.cap-sweep {
-  position: absolute;
-  left: 8px;
-  right: 8px;
-  height: 3px;
-  border-radius: 2px;
-  background: var(--ink-accent-on-dark);
-  box-shadow: 0 0 18px 4px color-mix(in srgb, var(--ink-accent-on-dark) 60%, transparent);
-  animation: cap-sweep 1.4s ease-in-out infinite alternate;
-}
-.cap-ring.is-done .cap-box {
-  box-shadow: 0 0 50px 8px color-mix(in srgb, var(--ink-accent-on-dark) 35%, transparent);
-  transition: box-shadow 0.6s ease;
-}
-.cap-count {
+/* The renders have wide empty sides: overlap them so the bodies read bigger. */
+.scan-body {
+  position: relative;
+  flex: 0 0 56%;
   margin: 0;
-  color: var(--ink-accent-on-dark);
-  font-size: 14px;
+  aspect-ratio: 1024 / 1536;
+}
+.scan-body + .scan-body {
+  margin-left: -12%;
+}
+.scan-body img,
+.scan-body svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.scan-body img {
+  filter: brightness(0.38) saturate(0.3);
+  transition: filter 0.9s ease;
+}
+.scan-bed.is-done .scan-body img {
+  filter: brightness(0.55) saturate(0.4);
+}
+.scan-body path {
+  fill: var(--ink-accent-on-dark);
+  opacity: 0;
+}
+.scan-body .is-on path {
+  opacity: 0.6;
+  animation: scan-paint 0.9s ease-out backwards;
+}
+.scan-body figcaption {
+  position: absolute;
+  inset: auto 0 -16px;
+  color: #77756f;
+  font-size: 10px;
   font-weight: 800;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.18em;
   text-align: center;
   text-transform: uppercase;
 }
-.cap-areas {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 6px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.cap-areas li {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 5px 10px;
-  border-radius: 14px;
-  background: #26272c;
-  color: #6f6d68;
-  font-size: 13px;
-  font-weight: 700;
+.scan-beam {
+  position: absolute;
+  left: 6%;
+  right: 6%;
+  height: 2px;
+  margin-top: -1px;
+  background: var(--ink-accent-on-dark);
+  opacity: 0;
   transition:
-    background 0.25s ease,
-    color 0.25s ease;
+    top 0.3s cubic-bezier(0.5, 0, 0.2, 1),
+    opacity 0.35s ease;
 }
-.cap-areas li.is-on {
-  background: color-mix(in srgb, var(--ink-accent-on-dark) 22%, #1b1c1f);
+.scan-beam::before,
+.scan-beam::after {
+  content: '';
+  position: absolute;
+  top: -5px;
+  width: 2px;
+  height: 12px;
+  background: inherit;
+}
+.scan-beam::before {
+  left: 0;
+}
+.scan-beam::after {
+  right: 0;
+}
+.scan-bed.is-going .scan-beam {
+  opacity: 1;
+}
+.scan-bed.is-done .scan-beam {
+  opacity: 0;
+}
+.scan-read {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  align-self: center;
+  width: min(100%, 300px);
+  padding-top: 12px;
+  border-top: 1px solid #2a2b30;
+}
+.scan-marks {
+  width: 128px;
+  height: 30px;
+}
+.scan-marks line {
+  fill: none;
+  stroke: #f4f1ea;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  stroke-linecap: round;
+  stroke-width: 2.6;
+  transition: stroke-dashoffset 0.22s ease-out;
+}
+.scan-marks line.is-strike {
+  stroke: var(--ink-accent-on-dark);
+}
+.scan-marks line.is-on {
+  stroke-dashoffset: 0;
+}
+.scan-marks .scan-ghost line {
+  stroke: #2c2d33;
+  stroke-dashoffset: 0;
+}
+.scan-count {
+  font:
+    600 26px/1 'Fraunces Variable',
+    Georgia,
+    serif;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+.scan-count small {
+  color: #77756f;
+  font:
+    700 14px 'Hanken Grotesk Variable',
+    system-ui,
+    sans-serif;
+}
+.scan-slot {
+  display: grid;
+  min-height: 120px;
+}
+.scan-slot > * {
+  grid-area: 1 / 1;
+}
+.scan-area {
+  margin: 0;
   color: #f4f1ea;
+  font:
+    600 36px/1.1 'Fraunces Variable',
+    Georgia,
+    serif;
+  letter-spacing: -0.03em;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+.scan-area.is-on {
+  opacity: 1;
+}
+.scan-word {
+  display: inline-block;
+  animation: scan-word 0.3s ease-out both;
+}
+.scan-done .ink-title {
+  margin: 0;
+}
+.scan-next {
+  animation-delay: 0.25s;
 }
 
-@keyframes cap-glow {
+@keyframes cbx-sway {
   from {
-    box-shadow: 0 0 0 0 transparent;
+    transform: rotateY(-6deg);
   }
   to {
-    box-shadow: 0 0 60px 10px color-mix(in srgb, var(--ink-accent-on-dark) 35%, transparent);
+    transform: rotateY(6deg);
   }
 }
-@keyframes cap-drop {
+@keyframes cbx-rise {
   from {
-    transform: translateY(-150px);
-    opacity: 0;
-  }
-  to {
-    transform: none;
-    opacity: 1;
+    translate: var(--sx) -4px;
+    rotate: var(--sr);
   }
 }
-@keyframes cap-lid {
-  from {
-    transform: translateY(-70px) rotate(-8deg);
-  }
-  to {
-    transform: none;
+@keyframes cbx-thud {
+  40% {
+    translate: 0 3px;
   }
 }
-@keyframes cap-lock {
+@keyframes cbx-lock {
   from {
     opacity: 0;
-    transform: scale(0.5);
-  }
-  to {
-    opacity: 1;
-    transform: none;
+    transform: translateY(-46px) scale(0.7);
   }
 }
-@keyframes cap-sweep {
+@keyframes cbx-stamp {
   from {
-    top: 18%;
+    opacity: 0;
+    transform: scale(1.9);
   }
-  to {
-    top: 80%;
+}
+@keyframes scan-paint {
+  from {
+    opacity: 0;
+  }
+  35% {
+    opacity: 0.95;
+  }
+}
+@keyframes scan-word {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
   }
 }
 @media (prefers-reduced-motion: reduce) {
   .cap-screen *,
   .cap-screen {
     animation: none !important;
+    transition: none !important;
   }
+}
+.tally-reduce-motion .cap-screen *,
+.tally-reduce-motion .cap-screen {
+  animation: none !important;
+  transition: none !important;
 }

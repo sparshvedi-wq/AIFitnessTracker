@@ -1,7 +1,7 @@
 // Development only (flow-demo.html): play the whole first run, or just the
 // ending, as anyone. These are the real screens with a throwaway profile;
 // nothing is read from or saved to anyone's Tally data. Two stand-ins: the
-// camera (a "Seal it" button) and the AI look-over, which needs real photos.
+// camera (a "Continue" button) and the AI look-over, which needs real photos.
 import { useEffect, useMemo, useState } from 'react'
 import ReactDOM from 'react-dom/client'
 import '@fontsource-variable/fraunces/full.css'
@@ -52,7 +52,7 @@ const NAMES = {
   'sport-moment': 'Sport moment', variety: 'Variety', 'variety-moment': 'Variety moment', 'building-demo': 'Writing the plan',
   'plan-ready': 'Week one', handled: 'Off your mind', projection: 'Where it goes', pledge: 'First workout', sign: 'Sign',
   signed: 'Signed', capsule: 'Time capsule', photos: 'Photos', 'capsule-sealed': 'Sealed', 'capsule-ai': 'AI question',
-  'capsule-scan': 'Checks lined up', 'end-why': 'Why it matters', 'end-who': 'Who it’s for', 'end-hide': 'What’s in the way',
+  'capsule-scan': 'Areas checked', 'end-why': 'Why it matters', 'end-who': 'Who it’s for', 'end-hide': 'What’s in the way',
   'end-long': 'How long it’s mattered', 'end-heard': 'Heard', 'end-wear': 'What they’d wear', 'end-wear-fear': 'That feeling',
   'end-wear-dream': 'Imagine: wearing it', 'end-capsule': 'Imagine: the capsule', 'end-day': 'Imagine: the day',
   'end-them': 'Imagine: who it’s for', 'end-feel': 'Hold on to that', 'end-regret': 'First session',
@@ -155,11 +155,11 @@ function CameraStandIn({ onSeal, onBack }) {
               </span>
             ))}
           </div>
-          <p className="flow-note">The real app opens the camera here. In this demo, sealing uses no photos.</p>
+          <p className="flow-note">The real app opens the camera here. In this demo, the capsule seals stand-in photos.</p>
         </div>
         <div className="ink-foot">
           <button type="button" className="ink-cta" onClick={onSeal}>
-            Seal it
+            Continue
           </button>
         </div>
       </div>
@@ -357,6 +357,25 @@ const DEMO_APP = {
   toast: () => {},
   dispatch: () => {},
 }
+
+// As in main.jsx: images shimmer until they load, so mark them once they have.
+document.addEventListener('load', (e) => e.target instanceof HTMLImageElement && (e.target.dataset.loaded = 'load'), true)
+document.addEventListener('error', (e) => e.target instanceof HTMLImageElement && (e.target.dataset.loaded = 'error'), true)
+const settle = (img) => img.complete && img.naturalWidth && (img.dataset.loaded = 'load')
+new MutationObserver((records) => {
+  for (const record of records) {
+    if (record.type === 'attributes' && record.target instanceof HTMLImageElement) {
+      delete record.target.dataset.loaded
+      settle(record.target)
+      continue
+    }
+    for (const node of record.addedNodes) {
+      if (node instanceof HTMLImageElement) settle(node)
+      else if (node instanceof Element) node.querySelectorAll('img:not([data-loaded])').forEach(settle)
+    }
+  }
+}).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['src'] })
+
 ReactDOM.createRoot(document.getElementById('root')).render(
   <AppContext.Provider value={DEMO_APP}>
     <Demo />

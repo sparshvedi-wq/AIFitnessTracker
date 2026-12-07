@@ -22,7 +22,7 @@ import './ink-look.css'
 import { answersLook } from '../../lib/look.js'
 
 const PRIVATE_QUESTIONS = ['end-why', 'end-who', 'end-wear', 'end-hide', 'end-long']
-const COLORED = ['end-wear-dream', 'end-day', 'end-them', 'end-feel', 'end-regret', 'paywall-plans']
+const COLORED = ['end-wear-dream', 'end-capsule', 'end-day', 'end-them', 'end-feel', 'end-regret', 'paywall-plans']
 export const isEndingScreen = (step) =>
   step === 'target-moment' || step === 'paywall-plans' || step.startsWith('end-')
 const themeOf = (step) =>

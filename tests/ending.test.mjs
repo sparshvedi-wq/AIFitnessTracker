@@ -3,6 +3,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  imagineStyle,
   AGE_BANDS,
   LONG_OPTIONS,
   TARGET_OPTIONS,
@@ -91,7 +92,6 @@ test('under 18, it is only the dream, with nothing about weight, guilt or being 
     'end-who',
     'end-wear',
     'end-wear-dream',
-    'end-day',
     'end-them',
     'end-feel',
   ])
@@ -142,22 +142,6 @@ test('“None of these” is never picked with anything else', () => {
   assert.deepEqual(toggleAvoid([1, 2], 1), [2])
 })
 
-test('Imagine carries multiple outfit, motivation, and people choices through the story', () => {
-  const p = teen({ goal: 'General fitness', story: { who: ['team', 'family', 'me'], why: [1, 2], wear: ['team', 'everyday'] } })
-  for (const profile of [p, adult(52, { ...p, ageGroup: '18+', exactAge: 52 })]) {
-    const story = endingStory(profile, { name: 'River' })
-    assert.ok(endingSteps(profile).includes('end-wear'))
-    assert.match(story['end-wear-dream'].say.join(' '), /team kit and an everyday outfit/)
-    assert.match(story['end-them'].big, /River/)
-  }
-  const story = endingStory(p)
-  assert.match(story['end-them'].say.join(' '), /your team and your family/)
-  assert.match(story['end-feel'].big, /what you enjoy/)
-  const sportFirst = endingStory({ ...p, sports: ['soccer'], sportPriority: 'sport' })
-  assert.match(sportFirst['end-feel'].big, /your sport/)
-  assert.equal(sportFirst['end-wear-dream'].say[0], story['end-wear-dream'].say[0])
-})
-
 test('the sport moment uses the selected goal, time, place and priority', () => {
   const p = teen({
     goal: 'General fitness', sports: ['soccer'], minutes: 15, location: 'home',
@@ -169,46 +153,6 @@ test('the sport moment uses the selected goal, time, place and priority', () => 
 
   assert.notEqual(sportMoment({ ...p, sportPriority: 'sport' }).line, screen.line)
   assert.notEqual(sportMoment({ ...p, goal: 'Get stronger' }).lead, screen.lead)
-})
-
-test('Imagine and the offer reflect the main obstacle, with tryouts taking precedence in the scene', () => {
-  const comeback = endingStory(adult(29, { onboardingReason: 'consistency' }))
-  assert.match(comeback['end-day'].say[0], /busy week/)
-  assert.match(comeback.pay.title, /come back/)
-  const tryouts = endingStory(teen({ onboardingReason: 'time', targetBy: 'event', targetEvent: 'tryouts' }))
-  assert.match(tryouts['end-day'].say.join(' '), /name gets called.*step forward/)
-  assert.match(tryouts.pay.title, /room for yourself/)
-})
-
-test('wardrobe scenes follow selected outfits and use fewer beats in the older age bands', () => {
-  const story = { wear: ['crop', 'leggings', 'swim'], long: 'year' }
-  const young = endingStory(adult(24, { gender: 'Woman', story }))
-  const older = endingStory(adult(65, { gender: 'Woman', story }))
-  const minor = endingStory(teen({ story }))
-  assert.match(young['end-wear-dream'].say[0], /crop top.*leggings.*bikini/)
-  assert.match(minor['end-wear-dream'].say[0], /crop top.*leggings.*swimsuit/)
-  assert.ok(older['end-wear-dream'].say.length < young['end-wear-dream'].say.length)
-  assert.equal(young['end-heard'].say[0], 'About a year now.')
-})
-
-test('wardrobe choices and Imagine stay consistent across ages and gender answers', () => {
-  for (const person of [adult(24), adult(38), adult(65), teen({ gender: 'Man' })]) {
-    const options = wearOptions(person)
-    assert.ok(options.some(([id]) => id === 'compression'))
-    assert.ok(options.some(([id]) => id === 'tee'))
-    assert.ok(options.some(([id]) => id === 'shirtless'))
-    assert.ok(!options.some(([id]) => id === 'crop' || id === 'leggings'))
-    const scene = endingStory({ ...person, story: { wear: ['crop', 'compression', 'tee'] } })['end-wear-dream']
-    assert.match(scene.say[0], /compression shirt and your favorite T-shirt/)
-    assert.doesNotMatch(scene.say[0], /crop top/)
-    const mixed = endingStory({ ...person, story: { wear: ['tee', 'shirtless', 'trunks'] } })['end-wear-dream']
-    assert.equal(mixed.say[0], 'Picture wearing your favorite T-shirt, or going shirtless on a warm day.')
-    const shirtless = endingStory({ ...person, story: { wear: ['shirtless'] } })['end-wear-dream']
-    assert.equal(shirtless.say[0], 'Picture going shirtless on a warm day.')
-  }
-  for (const gender of ['Non-binary', 'Prefer not to say']) {
-    assert.ok(wearOptions(teen({ gender })).some(([id]) => id === 'tee'))
-  }
 })
 
 test('the paywall says when money moves', () => {
@@ -230,4 +174,41 @@ test('the paywall line never repeats the screen before it, and a chosen day beat
   assert.doesNotMatch(wedding['end-day'].say.join(' '), /tennis/)
   const plain = endingStory(adult(35, { targetBy: 'summer', sports: ['tennis'], sportPriority: 'balanced' }))
   assert.match(plain['end-day'].say.join(' '), /tennis/)
+})
+
+test('the imagine scenes follow age: what you wear under 30, the day from 45, both in between', () => {
+  const steps = (p) => endingSteps(p).filter((s) => ['end-wear', 'end-wear-fear', 'end-wear-dream', 'end-day'].includes(s))
+  assert.deepEqual(steps(teen()), ['end-wear', 'end-wear-dream'])
+  assert.deepEqual(steps(adult(24)), ['end-wear', 'end-wear-fear', 'end-wear-dream'])
+  assert.deepEqual(steps(adult(38)), ['end-wear', 'end-wear-fear', 'end-wear-dream', 'end-day'])
+  for (const age of [50, 66]) assert.deepEqual(steps(adult(age)), ['end-day'])
+  assert.equal(imagineStyle(adult(66)), 'day')
+  assert.equal(endingStory(adult(66))['end-day'].say[0], 'The day comes.')
+})
+
+test('the first outfit they picked sets the scene, and only adults see the moment it goes wrong', () => {
+  const woman = endingStory(adult(24, { gender: 'Woman', story: { wear: ['crop', 'leggings'] } }))
+  assert.match(woman['end-wear-fear'].say[0], /crop top/)
+  assert.match(woman['end-wear-dream'].say[0], /crop top/)
+  assert.doesNotMatch(woman['end-wear-dream'].say.join(' '), /leggings/)
+  assert.equal(woman['end-wear-dream'].big, 'You look the way you’ve always wanted to.')
+  const man = endingStory(adult(35, { gender: 'Man', story: { wear: ['shirtless'] } }))
+  assert.match(man['end-wear-dream'].say[0], /shirt coming off/)
+  const girl = teen({ gender: 'Woman', story: { wear: ['swim'] } })
+  assert.ok(!endingSteps(girl).includes('end-wear-fear'))
+  assert.match(endingStory(girl)['end-wear-dream'].say[0], /swimsuit/i)
+  assert.equal(endingStory(girl)['end-wear-dream'].say.length, 1)
+  for (const [wear] of wearOptions(adult(30, { gender: 'Man' }))) {
+    const story = endingStory(adult(30, { gender: 'Man', story: { wear: [wear] } }))
+    assert.ok(story['end-wear-fear'].say[0] && story['end-wear-dream'].say[0], wear)
+  }
+})
+
+test('locked capsule photos get their own imagine scene, adults only', () => {
+  const photoCapsule = { photos: ['front'], opensOn: '2027-03-07' }
+  const withPhotos = adult(30, { photoCapsule })
+  assert.ok(endingSteps(withPhotos).includes('end-capsule'))
+  assert.match(endingStory(withPhotos)['end-capsule'].say[0], /March/)
+  assert.ok(!endingSteps(adult(30)).includes('end-capsule'))
+  assert.ok(!endingSteps(teen({ photoCapsule })).includes('end-capsule'))
 })

@@ -2,7 +2,7 @@ import { addDays, fromKey, shortLabel, toKey } from './date.js'
 import { isAdult, isTeen } from './ai-privacy.js'
 import { TRIAL_DAYS, offerPricing } from './onboarding-demo.js'
 import { SPORTS } from './sports.js'
-import { BARRIERS, GOALS, PREVIOUS_WEAR, WEAR, WEAR_FEMININE, WEAR_MASCULINE, WEAR_NEUTRAL } from './ending-words.js'
+import { BARRIERS, GOALS, PREVIOUS_WEAR, WEAR, WEAR_DREAM, WEAR_FEAR, WEAR_FEMININE, WEAR_MASCULINE, WEAR_NEUTRAL } from './ending-words.js'
 
 export { isAdult, isTeen }
 export const STORY_VERSION = 2
@@ -183,13 +183,28 @@ export const LONG_OPTIONS = [
 ]
 
 export const ENDING_STEPS = [
-  'end-why', 'end-who', 'end-hide', 'end-long', 'end-heard', 'end-wear',
-  'end-wear-dream', 'end-day', 'end-them', 'end-feel', 'end-regret',
+  'end-why', 'end-who', 'end-hide', 'end-long', 'end-heard', 'end-wear', 'end-wear-fear',
+  'end-wear-dream', 'end-capsule', 'end-day', 'end-them', 'end-feel', 'end-regret',
 ]
-const ADULT_ONLY = ['end-hide', 'end-long', 'end-heard', 'end-regret']
+const ADULT_ONLY = ['end-hide', 'end-long', 'end-heard', 'end-wear-fear', 'end-capsule', 'end-regret']
+const WEAR_STEPS = ['end-wear', 'end-wear-fear', 'end-wear-dream']
+/** The photos they locked away before the paywall, if they did. */
+export const capsuleDate = (p) => (isAdult(p) && p.photoCapsule?.photos?.length && p.photoCapsule.opensOn) || null
+/** Which imagine scenes land for each age: what you wear for under 30s, the day for 30 and over. */
+export function imagineStyle(p) {
+  if (isTeen(p)) return 'wear'
+  return { 18: 'wear', 30: 'both', 45: 'day', 60: 'day' }[ageBand(p)] || 'wear'
+}
 export function endingSteps(p) {
   if (p.ageGroup === 'under-13') return []
-  return isTeen(p) ? ENDING_STEPS.filter((step) => !ADULT_ONLY.includes(step)) : ENDING_STEPS
+  const style = imagineStyle(p)
+  return ENDING_STEPS.filter((step) => {
+    if (isTeen(p) && ADULT_ONLY.includes(step)) return false
+    if (style === 'day' && WEAR_STEPS.includes(step)) return false
+    if (style === 'wear' && step === 'end-day') return false
+    if (step === 'end-capsule') return Boolean(capsuleDate(p))
+    return true
+  })
 }
 
 const values = (answer) => Array.isArray(answer) ? answer : answer == null ? [] : [answer]
@@ -247,11 +262,12 @@ export function endingStory(p, { name = '' } = {}) {
   const who = values(story.who).filter((id) => whoOptions(p).some(([option]) => option === id))
   const outfits = wearOptions(p)
   const selectedOutfits = values(story.wear).map((id) => outfits.find(([key]) => key === id)).filter(Boolean)
-  const wear = selectedOutfits.map(([, , description]) => description).filter(Boolean)
-  const shirtless = selectedOutfits.some(([id]) => id === 'shirtless')
-  const wearScene = shirtless
-    ? `Picture ${wear.length ? `wearing ${wordList(wear)}, or ` : ''}going shirtless on a warm day.`
-    : wear.length ? `Picture picking out ${wordList(wear)}.` : 'Picture getting ready for a day that matters to you.'
+  // The first thing they picked to wear sets the scene; the rest stay unsaid.
+  const outfit = selectedOutfits[0]?.[0]
+  const dream = WEAR_DREAM[outfit === 'swim' && isTeen(p) ? 'swimsuit' : outfit] || WEAR_DREAM.everyday
+  const fear = WEAR_FEAR[outfit] || WEAR_FEAR.everyday
+  const capsuleOpens = capsuleDate(p)
+  const capsuleMonth = capsuleOpens ? fromKey(capsuleOpens).toLocaleDateString('en-US', { month: 'long' }) : ''
   const selectedBarriers = values(story.hide).filter((i) => BARRIERS[i]?.reflection)
   const matchingBarrier = { time: 1, places: 1, consistency: 1, lift: 2 }[p.onboardingReason]
   const barrier = BARRIERS[selectedBarriers.includes(matchingBarrier) ? matchingBarrier : selectedBarriers[0]]?.reflection
@@ -274,7 +290,6 @@ export function endingStory(p, { name = '' } = {}) {
   const audience = wordList(people)
   const thread = PLAN_THREAD[p.onboardingReason]
   const sharedMoment = who.length === 1 ? SHARED_MOMENTS[who[0]] : null
-  const tryouts = teen && p.targetBy === 'event' && eventOf(p)?.[0] === 'tryouts'
 
   return {
     'end-why': { title: teen ? 'What are you most excited about?' : 'Why does this goal matter to you?', options: reasons },
@@ -286,15 +301,21 @@ export function endingStory(p, { name = '' } = {}) {
       big: duration?.[1] || goal.pay,
     },
     'end-wear': { title: p.gender === 'Man' ? 'What would feeling more confident look like?' : 'What would you love to wear with confidence?' },
+    'end-wear-fear': {
+      say: [fear, 'Like everyone’s looking.'],
+      big: 'You know that feeling.',
+    },
     'end-wear-dream': {
-      say: [wearScene,
-        !concise && 'You catch your reflection and smile.'].filter(Boolean),
-      big: 'You feel like yourself.',
+      say: teen ? [dream[0]] : [dream[0], dream[1]],
+      big: teen ? 'You feel unstoppable.' : 'You look the way you’ve always wanted to.',
+    },
+    'end-capsule': {
+      say: ['Picture opening your time capsule in ' + capsuleMonth + '.', 'Today’s photos, next to you.'],
+      big: 'You won’t believe it’s you.',
     },
     'end-day': {
-      say: [milestone ? day.place : thread?.[0] || day.place, !concise || milestone ? day.hold : null,
-        tryouts ? 'You take a breath and step forward.' : null].filter(Boolean),
-      big: tryouts ? 'You gave yourself a chance.' : 'You’re ready for it.',
+      say: [milestone ? day.place : 'The day comes.', milestone ? day.hold : null].filter(Boolean),
+      big: 'You’re ready for it.',
     },
     'end-them': {
       say: [sharedMoment || (audience ? 'You get to share it with ' + audience + '.' : ownReason || 'You’re glad you started.')],

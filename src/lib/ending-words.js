@@ -88,3 +88,36 @@ export const PREVIOUS_WEAR = [
   ['training', 'My favorite workout clothes', 'your favorite workout clothes'],
   ['team', 'My team kit', 'your team kit'],
 ]
+
+// The imagine scenes for what they picked to wear: the moment it goes right.
+// [scene, adult beat]. Teens get the scene alone.
+export const WEAR_DREAM = {
+  crop: ['Picture yourself in that crop top, out in the sun.', 'No adjusting it. No second thoughts.'],
+  leggings: ['Picture walking out in just your leggings.', 'Nothing tied around your waist.'],
+  swim: ['Picture the beach. The bikini. You.', 'You don’t reach for a towel once.'],
+  swimsuit: ['Picture the pool day. Swimsuit on, straight in.'],
+  compression: ['Picture that compression shirt fitting just right.', 'Shoulders filling it out.'],
+  tee: ['Picture your favorite T-shirt fitting the way it should.', 'Snug in the arms.'],
+  shirtless: ['Picture the shirt coming off at the beach.', 'No hesitation.'],
+  swimwear: ['Picture the pool, in swimwear you love.', 'No cover-up.'],
+  everyday: ['Picture an outfit you love, fitting just right.', 'You don’t change twice.'],
+  occasion: ['Picture the outfit for the big day.', 'It fits like it was made for you.'],
+  comfort: ['Picture pulling on anything at all.', 'And liking what you see.'],
+  training: ['Picture your favorite workout clothes fitting right.', 'You walk in like you own the place.'],
+  team: ['Picture pulling on your team kit before the game.', 'It fits like it should.'],
+}
+// Adults 18–44 see the moment it goes wrong first. Never shown to anyone under 18.
+export const WEAR_FEAR = {
+  crop: 'Imagine putting on that crop top, then reaching for something to cover up.',
+  leggings: 'Imagine wearing leggings with a shirt tied around your waist.',
+  swim: 'Imagine the beach, with a towel around you all day.',
+  compression: 'Imagine a compression shirt you won’t wear without a hoodie.',
+  tee: 'Imagine checking twice before you leave in a T-shirt.',
+  shirtless: 'Imagine being the only one at the pool who keeps a shirt on.',
+  swimwear: 'Imagine the pool, and staying under the water.',
+  everyday: 'Imagine trying on outfit after outfit, then changing back.',
+  occasion: 'Imagine the photos from the big day, and not wanting to see them.',
+  comfort: 'Imagine picking clothes just to hide in.',
+  training: 'Imagine picking the baggiest thing you own for the gym.',
+  team: 'Imagine your team kit feeling a size too tight.',
+}

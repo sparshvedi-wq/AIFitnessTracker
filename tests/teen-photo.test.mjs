@@ -70,7 +70,7 @@ test('adults, returning teens and under-13s never see the teen photo steps', () 
     { ...DEFAULT_PROFILE },
   ])
     assert.ok(!onboardingSteps(p).some((s) => TEEN_PHOTO_STEPS.includes(s)))
-  assert.ok(onboardingSteps(adult).includes('photo-choice'))
+  assert.ok(onboardingSteps(adult).includes('capsule'))
 })
 
 test('the screens say what the design says, and nothing in them reaches a server', () => {

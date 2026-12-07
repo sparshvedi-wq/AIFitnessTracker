@@ -52,7 +52,7 @@ test('settings offer only the ages Tally is for, and AI stays adult only', () =>
 test('renamed draft screens still stop at age confirmation', () => {
   const profile = defaultState().settings.training
   const steps = onboardingSteps(profile)
-  assert.equal(firstRunStep('photo-demo'), 'page-three')
+  assert.equal(firstRunStep('photo-demo'), 'building-demo')
   assert.equal(beforeAgeConfirmation(firstRunStep('photo-demo'), steps, profile), 'age')
   assert.equal(beforeAgeConfirmation('reason', steps, profile), 'reason')
 })

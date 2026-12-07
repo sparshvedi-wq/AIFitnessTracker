@@ -23,12 +23,14 @@ const profiles = [
   { ...base, location: 'on-the-go', baselineMode: 'none' },
 ]
 
-test('four chapters, each closed by a page, in order', () => {
+test('four chapters in order, with no recap pages between them', () => {
   for (const p of profiles) {
     const steps = onboardingSteps(p)
-    const pages = ['page-one', 'page-two', 'page-three', 'signed']
-    const at = pages.map((s) => steps.indexOf(s))
+    const starts = ['reason', 'rhythm', 'comfort', 'building-demo', 'signed']
+    const at = starts.map((s) => steps.indexOf(s))
     assert.ok(at.every((i, k) => i > -1 && (!k || i > at[k - 1])), String(at))
+    assert.ok(!steps.some((s) => s.startsWith('page-')))
+    assert.ok(!steps.includes('experience-moment') && !steps.includes('learns-moment'))
     assert.equal(new Set(steps).size, steps.length)
   }
 })
@@ -74,7 +76,7 @@ test('pages say the answers back in words, never numbers, and each answer opens 
   const steps = onboardingSteps(p)
   for (const page of ['page-one', 'page-two', 'page-three'])
     for (const { step, lead, answer } of pageRows(page, p, target)) {
-      assert.ok(steps.indexOf(step) > -1 && steps.indexOf(step) < steps.indexOf(page), step)
+      assert.ok(steps.indexOf(step) > -1 && steps.indexOf(step) < steps.indexOf('building-demo'), step)
       assert.ok(!/\d/.test(lead + answer), answer)
     }
   for (const line of writingLines(p, target)) assert.ok(!/\d/.test(line), line)
@@ -107,6 +109,7 @@ test('drafts saved on a retired screen resume on one that exists', () => {
     'reason-demo', 'solution-demo', 'goal-demo', 'year-demo', 'equipment-demo', 'recent-demo', 'photo-demo', 'review',
     'feel-demo', 'midworkout-demo', 'path-demo', 'paywall', 'value-demo', 'barrier-time-demo',
     'trial-one', 'trial-name', 'paywall-reminder', 'chapter-two', 'chapter-three', 'chapter-four',
+    'page-one', 'page-two', 'page-three', 'experience-moment', 'learns-moment',
   ])
     assert.ok(steps.includes(firstRunStep(old)), `${old} → ${firstRunStep(old)}`)
   assert.equal(firstRunStep('goal'), 'goal')

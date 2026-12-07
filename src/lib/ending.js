@@ -82,6 +82,29 @@ export function targetPhrase(p) {
 
 export const targetQuestion = () => 'Got a date in mind?'
 
+/** Whole weeks from today to the first day of the coming summer (June 21). */
+export function weeksToSummer(today) {
+  const now = fromKey(today)
+  let summer = new Date(now.getFullYear(), 5, 21)
+  if (now >= summer) summer = new Date(now.getFullYear() + 1, 5, 21)
+  return Math.max(1, Math.round((summer - now) / (7 * 86400000)))
+}
+/**
+ * The first imagine: name the day once and count the weeks to it. Only summer
+ * has a date we know, so only summer gets a number.
+ */
+export function targetMoment(p, today) {
+  const event = p.targetBy === 'event' ? eventOf(p) : null
+  if (p.targetBy === 'summer') {
+    const weeks = weeksToSummer(today)
+    return { name: 'Summer', line: weeks + (weeks === 1 ? ' week' : ' weeks') + ' of training', weeks }
+  }
+  if (event && event[0] !== 'other') return { name: event[1], line: 'Every week until then counts.', weeks: 0 }
+  if (p.targetBy === 'birthday') return { name: 'Your birthday', line: 'Every week until then counts.', weeks: 0 }
+  if (event) return { name: 'The big day', line: 'Every week until then counts.', weeks: 0 }
+  return { name: 'Week one', line: 'It starts now.', weeks: 0 }
+}
+
 function sportNames(p) {
   return (p.sports || []).map((id) => SPORTS.find((sport) => sport.id === id)?.name.split(' / ')[0]).filter(Boolean)
 }
@@ -212,14 +235,6 @@ const PEOPLE = {
   team: 'your team', friends: 'your friends', family: 'your family', partner: 'your partner',
   kids: 'your kids', grandkids: 'your grandkids',
 }
-const SHARED_MOMENTS = {
-  team: 'A teammate waves you over.',
-  friends: 'A friend calls your name. You’re glad you came.',
-  partner: 'You catch your partner’s eye and smile.',
-  family: 'Your family is laughing. You go join them.',
-  kids: 'The kids ask you to come along. You do.',
-  grandkids: 'Your grandkids ask if you’re coming. You are.',
-}
 const OPENING = {
   lift: 'You want to know what to do when you get there.',
   time: 'It has to work on the days when time is short.',
@@ -289,7 +304,6 @@ export function endingStory(p, { name = '' } = {}) {
   }[story.long]
   const audience = wordList(people)
   const thread = PLAN_THREAD[p.onboardingReason]
-  const sharedMoment = who.length === 1 ? SHARED_MOMENTS[who[0]] : null
 
   return {
     'end-why': { title: teen ? 'What are you most excited about?' : 'Why does this goal matter to you?', options: reasons },
@@ -318,8 +332,12 @@ export function endingStory(p, { name = '' } = {}) {
       big: 'You’re ready for it.',
     },
     'end-them': {
-      say: [sharedMoment || (audience ? 'You get to share it with ' + audience + '.' : ownReason || 'You’re glad you started.')],
-      big: firstName ? 'This is yours, ' + firstName + '.' : 'This is yours.',
+      // About the people, never "share it": right after the outfit scene that reads as sharing the outfit.
+      // No made-up scene about them either; their initial sits beside whoever they chose.
+      say: [audience ? audience[0].toUpperCase() + audience.slice(1) + (people.length > 1 ? ' are' : ' is') + ' right there with you.' : ownReason || 'You’re glad you started.'],
+      big: firstName ? 'This one’s yours, ' + firstName + '.' : 'This one’s yours.',
+      initial: firstName ? firstName[0].toUpperCase() : '',
+      people: people.map((who) => who[0].toUpperCase() + who.slice(1)),
     },
     'end-feel': {
       say: concise ? [] : ['Hold on to that.'],

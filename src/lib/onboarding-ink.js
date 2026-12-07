@@ -8,7 +8,7 @@ import { targetPhrase } from './ending.js'
 export const INK_CHAPTER_LABELS = ['You', 'Your week', 'Your body', 'Your plan']
 
 /** Steps with a dark background. */
-export const INK_DARK_STEPS = ['time-moment', 'busy-moment', 'variety-moment', 'building-demo', 'handled', 'signed', 'photo-read']
+export const INK_DARK_STEPS = ['time-moment', 'busy-moment', 'variety-moment', 'building-demo', 'handled', 'signed', 'photo-read', 'capsule', 'capsule-sealed', 'capsule-scan']
 /** The page that closes each chapter. */
 export const INK_PAGES = ['page-one', 'page-two', 'page-three']
 
@@ -42,14 +42,20 @@ const FIRST_RUN_MOVES = {
   'fix-demo': 'variety',
   'why-demo': 'variety',
   'barrier-demo': 'variety',
-  'photo-demo': 'page-three',
+  'photo-demo': 'building-demo',
+  // Chapter recaps and the moments folded into their questions.
+  'page-one': 'rhythm',
+  'page-two': 'comfort',
+  'page-three': 'building-demo',
+  'experience-moment': 'rhythm',
+  'learns-moment': 'projection',
   review: 'plan-ready',
   'sport-demo': 'plan-ready',
   'squeeze-demo': 'handled',
   'feel-demo': 'handled',
   'midworkout-demo': 'handled',
-  'rollover-demo': 'learns-moment',
-  'tally-demo': 'learns-moment',
+  'rollover-demo': 'projection',
+  'tally-demo': 'projection',
   'path-demo': 'projection',
   'proof-demo': 'pledge',
   'value-demo': 'signed',
@@ -69,19 +75,17 @@ export function firstRunStep(step) {
  * done) and `marks` 0–4, the strokes inked in that chapter's tally.
  */
 export function inkProgress(step, steps) {
-  const bounds = ['page-one', 'page-two', 'page-three', 'signed']
   const at = steps.indexOf(step)
   if (at === -1) return { chapter: 1, marks: 0 }
-  let chapter = 1
-  let start = 0
-  for (const page of bounds) {
-    const end = steps.indexOf(page)
-    if (end === -1) break
-    if (at <= end) {
-      return { chapter, marks: Math.min(4, Math.ceil(((at - start) / Math.max(1, end - start)) * 4)) }
+  // Each chapter runs from its first question to the step before the next one.
+  const starts = ['reason', 'rhythm', 'comfort', 'building-demo'].map((id) => steps.indexOf(id))
+  const ends = [starts[1] - 1, starts[2] - 1, starts[3] - 1, steps.indexOf('signed')]
+  if (starts.some((i) => i === -1) || ends[3] === -1 || at < starts[0]) return { chapter: 1, marks: 0 }
+  for (let c = 0; c < 4; c += 1) {
+    if (at <= ends[c]) {
+      const span = ends[c] - starts[c] + 1
+      return { chapter: c + 1, marks: Math.min(4, Math.ceil(((at - starts[c]) / span) * 4)) }
     }
-    chapter += 1
-    start = end + 1
   }
   return { chapter: 5, marks: 0 }
 }

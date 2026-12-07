@@ -36,6 +36,7 @@ import Sign from './InkSignature.jsx'
 import { Age, ExactAge, Target, TargetEvent } from './InkTarget.jsx'
 import { PhotoAllow, PhotoAsk, PhotoNext, PhotoOffer, PhotoRead, PhotoRest, PhotoTop } from './InkPhotoAI.jsx'
 import { TeenPhoto, TeenSaved } from './InkTeenPhoto.jsx'
+import { Capsule, CapsuleAI, CapsuleScan, CapsuleSealed } from './InkCapsule.jsx'
 import { reducedMotion } from './story-kit.jsx'
 import { CHECK, Kicker, Option, Svg, Text, Title, delay, firstName } from './ink-kit.jsx'
 
@@ -420,66 +421,52 @@ function Physique({ headingRef, profile, set, choose }) {
   )
 }
 
+const LIFTED = { 'Starting out': 'New to it', 'Some experience': 'A little', Experienced: 'A lot' }
+const LIFTED_LINE = {
+  'Starting out': 'Everyone starts somewhere.',
+  'Some experience': 'You know more than you think.',
+  Experienced: 'The hard part’s behind you.',
+}
+/** Three words, no sub-lines. The reassurance that had its own screen appears under the pick. */
 function Experience({ headingRef, profile, set }) {
   return (
     <>
-      <Kicker>You</Kicker>
-      <Title headingRef={headingRef}>How much have you lifted before?</Title>
+      <Title headingRef={headingRef} style={{ marginTop: 18 }}>Lifted before?</Title>
       <div className="ink-opts" role="radiogroup" aria-label="Experience">
-        {EXPERIENCE_OPTIONS.map(([id, sub], i) => (
+        {EXPERIENCE_OPTIONS.map(([id], i) => (
           <Option
             key={id}
-            on={profile.experience === id}
-            onClick={() => set({ experience: id })}
-            className="ink-opt--tall"
+            on={Boolean(profile.picked?.experience) && profile.experience === id}
+            onClick={() => set({ experience: id, picked: { ...profile.picked, experience: true } })}
             icon={
               <span style={{ display: 'flex', gap: 5, width: 40, justifyContent: 'center' }} aria-hidden="true">
                 {Array.from({ length: i + 1 }, (_, k) => (
-                  <i key={k} style={{ width: 4, height: 30, borderRadius: 2, background: 'currentColor' }} />
+                  <i key={k} style={{ width: 4, height: 26, borderRadius: 2, background: 'currentColor' }} />
                 ))}
               </span>
             }
           >
-            <Text title={id} sub={sub} />
+            <Text title={LIFTED[id] || id} />
           </Option>
         ))}
       </div>
+      {profile.picked?.experience && LIFTED_LINE[profile.experience] && (
+        <p key={profile.experience} className="ink-line ink-rise" style={{ marginTop: 18 }}>
+          {LIFTED_LINE[profile.experience]}
+        </p>
+      )}
     </>
   )
 }
 
+/** Retired from the first run; an older saved draft can still land here. */
 function ExperienceMoment({ headingRef, profile }) {
-  const fresh = profile.experience === 'Starting out' || !profile.experience
-  // Where they are on the path today.
-  const here = fresh ? 0 : 1
   return (
     <>
       <Stage src={ART.experience} height="min(280px, 32dvh)" style={{ marginTop: 18 }} />
-      <div className="ink-path" role="img" aria-label="From learning the moves to getting strong">
-        <svg width="100%" height="70" viewBox="0 0 342 70" preserveAspectRatio="none" fill="none" aria-hidden="true">
-          <path d="M20 58 C 90 58, 110 34, 171 34 S 260 12, 322 12" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeDasharray="6 9" />
-        </svg>
-        {[
-          { left: '3%', top: 50 },
-          { left: 'calc(50% - 8px)', top: 26 },
-          { right: '3%', top: 4 },
-        ].map((spot, i) => (
-          <span key={i} className="ink-dot" style={{ ...spot, ...delay(i * 0.4), ...(i === here ? { background: 'rgb(var(--accent))' } : {}) }} />
-        ))}
-        <div className="ink-path-labels">
-          {['Learn the moves', 'Feel at home', 'Get strong'].map((label, i) => (
-            <span key={label} style={{ textAlign: ['left', 'center', 'right'][i], ...(i === here ? { color: 'rgb(var(--accent-ink))' } : {}) }}>
-              {label}
-            </span>
-          ))}
-        </div>
-      </div>
       <Title headingRef={headingRef} big className="ink-rise" style={{ marginTop: 14 }}>
-        {fresh ? 'Everyone starts somewhere.' : 'The hard part’s behind you.'}
+        {LIFTED_LINE[profile.experience] || LIFTED_LINE['Starting out']}
       </Title>
-      <p className="ink-line ink-rise" style={delay(0.3)}>
-        {fresh ? 'You’ll never feel lost in there.' : 'You know more than you think.'}
-      </p>
     </>
   )
 }
@@ -620,27 +607,28 @@ function Time({ headingRef, profile, set }) {
   )
 }
 
-const TIME_TITLE = {
-  15: 'Fifteen minutes is enough.',
-  30: 'Half an hour is plenty.',
-  45: 'Forty-five minutes, well spent.',
-  60: 'A full hour, fully used.',
-}
+/** How a session's minutes split: warm-up, the work, the finish. */
+const SPLIT = { 15: [3, 10, 2], 30: [5, 21, 4], 45: [7, 32, 6], 60: [8, 45, 7] }
 function TimeMoment({ headingRef, profile }) {
-  const share = profile.flexibleTime ? 0.75 : Math.min(1, (profile.minutes || 30) / 60)
+  const minutes = profile.flexibleTime ? 30 : SPLIT[profile.minutes] ? profile.minutes : 30
+  const parts = SPLIT[minutes]
   return (
     <>
-      <div style={{ position: 'relative', width: 'min(290px, 34dvh)', aspectRatio: '1', margin: '40px auto 0' }}>
-        <svg width="100%" height="100%" viewBox="0 0 300 300" aria-hidden="true" style={{ position: 'absolute', inset: 0 }}>
-          <circle cx="150" cy="150" r="130" fill="none" stroke="#2A2B30" strokeWidth="16" />
-          <circle cx="150" cy="150" r="130" fill="none" stroke="var(--ink-accent-on-dark)" strokeWidth="16" strokeLinecap="round" strokeDasharray="817" strokeDashoffset={817 * (1 - share)} transform="rotate(-90 150 150)" style={{ animation: 'ink-arc 1.6s .2s cubic-bezier(.2,.7,.2,1) both' }} />
-        </svg>
-        <div className="ink-stage" style={{ position: 'absolute', inset: '11%', borderRadius: '50%', background: '#F4F1EA' }}>
-          <img src={ART.goal} alt="" className="is-cover" />
-        </div>
+      <p className="ink-time-big ink-rise" style={{ marginTop: 'min(70px, 8dvh)' }}>
+        {profile.flexibleTime ? 'Any' : minutes}
+        <small>{profile.flexibleTime ? ' time' : ' min'}</small>
+      </p>
+      <div className="ink-split" role="img" aria-label={`${parts[0]} minutes warming up, ${parts[1]} on strength, ${parts[2]} to finish`}>
+        {['Warm', 'Strength', 'Finish'].map((label, i) => (
+          <div key={label} style={{ flexGrow: parts[i], ...delay(0.3 + i * 0.35) }} className={i === 1 ? 'is-main' : ''}>
+            <i />
+            <span>{label}</span>
+            <small>{parts[i]}m</small>
+          </div>
+        ))}
       </div>
-      <Title headingRef={headingRef} big className="ink-rise" style={{ marginTop: 40 }}>
-        {profile.flexibleTime ? 'Any amount of time works.' : TIME_TITLE[profile.minutes] || 'Every minute counts.'}
+      <Title headingRef={headingRef} big className="ink-rise" style={{ marginTop: 44, ...delay(1.3) }}>
+        Every minute counts.
       </Title>
     </>
   )
@@ -759,25 +747,27 @@ function When({ headingRef, profile, set }) {
   )
 }
 
+/** A missed day: its session slides to the next open day, on a loop. */
 function BusyMoment({ headingRef, goalMode, weeklyGoal }) {
   const days = weekDays(goalMode === 'target' ? weeklyGoal : 3)
-  const missed = days.findIndex((on, i) => on && i > 0)
+  const missed = days.findIndex((on, i) => on && i > 0 && i < 6 && !days[i + 1])
+  const from = missed === -1 ? 2 : missed
   return (
     <>
-      <div style={{ marginTop: 'min(60px, 6dvh)' }}>
-        <svg width="100%" height="56" viewBox="0 0 342 60" preserveAspectRatio="none" fill="none" aria-hidden="true">
-          <path d="M24 44 C 60 4, 100 4, 122 30 S 190 60, 220 30 S 290 4, 318 40" stroke="var(--ink-accent-on-dark)" strokeWidth="4" strokeLinecap="round" />
-        </svg>
-        <Week days={days.map((on, i) => on && i !== missed)} missed={missed} height="min(128px, 16dvh)" />
+      <div className="ink-slide-week" style={{ marginTop: 'min(70px, 8dvh)', '--from': from }} aria-hidden="true">
+        {DAY_NAMES.map((d, i) => (
+          <div key={i} className={i === from ? 'is-missed' : days[i] && i !== from ? 'is-on' : ''}>
+            <span>{d}</span>
+            <i />
+          </div>
+        ))}
+        <b className="ink-slide-session" />
       </div>
-      <Title headingRef={headingRef} big className="ink-rise" style={{ marginTop: 30 }}>
-        Some weeks fall apart.
+      <Title headingRef={headingRef} big className="ink-rise" style={{ marginTop: 44 }}>
+        Miss a day? Tally’s got it covered.
       </Title>
-      <p className="ink-line ink-rise" style={{ fontSize: 32, ...delay(0.25) }}>
-        Your plan doesn’t.
-      </p>
-      <p className="ink-hint ink-rise" style={{ marginLeft: 0, fontSize: 17, ...delay(0.4) }}>
-        Miss a day. Nothing piles up.
+      <p className="ink-line ink-rise" style={delay(0.35)}>
+        The week moves to fit.
       </p>
     </>
   )
@@ -1014,18 +1004,19 @@ function Writing({ headingRef, profile, goalMode, weeklyGoal, onNext }) {
   )
 }
 
-function PlanReady({ headingRef, profile }) {
-  const title = {
-    lift: 'You know where to begin.',
-    time: 'There’s room for this in your life.',
-    places: 'A fresh start, wherever you are.',
-    consistency: 'This time, you can keep coming back.',
-  }[profile.onboardingReason] || 'Here’s to what comes next.'
+/** The first week, built. Every week after it is shaped by the one before. */
+function PlanReady({ headingRef, goalMode, weeklyGoal }) {
+  const days = weekDays(goalMode === 'target' ? weeklyGoal : 3)
   return (
     <>
-      <Stage src={ART.welcome} height="min(300px, 39dvh)" style={{ marginTop: 16 }} />
-      <Kicker accent>Your plan is ready</Kicker>
-      <Title headingRef={headingRef} big>{title}</Title>
+      <Kicker accent>Week one</Kicker>
+      <Title headingRef={headingRef} big>Your first week is built.</Title>
+      <div className="ink-sheet" style={{ marginTop: 26, padding: '22px 18px' }}>
+        <Week days={days} height="min(170px, 20dvh)" />
+      </div>
+      <p className="ink-line ink-rise" style={{ marginTop: 22, ...delay(0.9) }}>
+        Week two learns from it.
+      </p>
     </>
   )
 }
@@ -1312,6 +1303,10 @@ const SCREENS = {
   pledge: Pledge,
   sign: Sign,
   signed: Signed,
+  capsule: Capsule,
+  'capsule-sealed': CapsuleSealed,
+  'capsule-ai': CapsuleAI,
+  'capsule-scan': CapsuleScan,
   'starting-weights': StartingWeights,
   gender: Gender,
   'photo-choice': PhotoAsk,
@@ -1327,10 +1322,10 @@ const SCREENS = {
   'ready-demo': DayOne,
 }
 /** Screens with their own main button, or none at all. */
-const OWN_CTA = ['building-demo', 'sign', 'photo-choice', 'photo-teen', ...PHOTO_AI_STEPS]
+const OWN_CTA = ['building-demo', 'sign', 'photo-choice', 'photo-teen', ...PHOTO_AI_STEPS, 'capsule', 'capsule-sealed', 'capsule-ai', 'capsule-scan']
 const CTA = { welcome: 'Get started', adapts: 'Build my plan' }
 /** Steps that show no tally in the header (the hook, the pages). */
-const NO_TALLY = ['welcome', 'tried', 'stakes', 'adapts', 'page-one', 'page-two', 'page-three', 'signed']
+const NO_TALLY = ['welcome', 'tried', 'stakes', 'adapts', 'page-one', 'page-two', 'page-three', 'signed', 'capsule', 'capsule-sealed', 'capsule-ai', 'capsule-scan']
 
 export default function InkOnboarding(props) {
   const { step, steps, profile, onPrimary, onBack, onExit, checkingAge, environmentValid, manualValid, startsNow } = props
@@ -1347,6 +1342,7 @@ export default function InkOnboarding(props) {
     (step === 'target' && !profile.targetBy) ||
     (step === 'target-event' && !eventOf(profile)) ||
     (step === 'sport-choice' && !profile.sports.length) ||
+    (step === 'experience' && !profile.picked?.experience) ||
     (step === 'pledge' && !FIRST_SESSION_OPTIONS.some(([id]) => id === profile.firstSession)) ||
     (step === 'manual' && !manualValid)
   const label =

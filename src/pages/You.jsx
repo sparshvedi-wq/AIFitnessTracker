@@ -24,6 +24,7 @@ import { NameSheet, WeeklySheet, WeightSheet } from '../components/dash/Sheets.j
 import { figureFor } from '../components/dash/HomeHero.jsx'
 import LookSheet from '../components/dash/LookSheet.jsx'
 import CardsSheet from '../components/dash/CardsSheet.jsx'
+import CapsuleCard from '../components/dash/CapsuleCard.jsx'
 
 const GOAL_NAME = { 'General fitness': 'Feel fitter' }
 
@@ -110,6 +111,8 @@ export default function You({ nav }) {
         </span>
         <img className="panel-figure" src={figureFor(settings.training.goal)} alt="" />
       </button>
+
+      {!display.metricLight && isAdult(profile) && <CapsuleCard onPhotos={() => nav.openCheckins()} />}
 
       <div className="dash-rows">
         <button onClick={() => setSheet('look')}>

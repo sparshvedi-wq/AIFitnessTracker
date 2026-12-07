@@ -1,3 +1,4 @@
+import { isSealed } from '../../lib/capsule.js'
 import './onboarding.css'
 import { useEffect, useRef, useState } from 'react'
 import { canUseAI } from '../../lib/ai-privacy.js'
@@ -34,18 +35,22 @@ export default function PhotoCheckins({
   onManual,
   onComplete,
   onCaptured,
+  // The time capsule only takes the photos: no AI on this screen, whatever is set up.
+  captureOnly = false,
+  captureLabel = 'Continue',
   initialId,
 }) {
   const { state, dispatch, today, toast, photoPreviews, saveCheckin } = useApp()
   // Images live in the photo store; attach them to the check-ins shown here.
   const withPreviews = (c) => (c && photoPreviews[c.id] ? { ...c, previews: photoPreviews[c.id] } : c)
-  const checkins = state.checkins.map(withPreviews)
+  // A sealed time capsule stays out of sight until it opens.
+  const checkins = state.checkins.filter((c) => onboarding || !isSealed(c, today)).map(withPreviews)
   const p = profile || profileOf(state)
   const schedule = checkinSchedule(state, today)
   const existing =
     checkins.find((c) => c.id === initialId) ||
     (onboarding || p.baselineMode === 'test' ? checkins.find((c) => c.id === p.baselinePhotoId) : null) ||
-    schedule.latest ||
+    (schedule.latest && !isSealed(schedule.latest, today) ? schedule.latest : null) ||
     (DEV ? [...checkins].filter((c) => c.synthetic).sort((a, b) => b.createdAt - a.createdAt)[0] : null)
   const [adding, setAdding] = useState(!existing)
   const [checks, setChecks] = useState({})
@@ -159,7 +164,7 @@ export default function PhotoCheckins({
   const allowed = all && (simulate || (aiAvailable && consent))
   // First-run setup for adults asks about the AI on its own screens after the
   // photos are taken, so this screen only takes them.
-  const handsOff = onboarding && Boolean(onCaptured) && aiAvailable
+  const handsOff = onboarding && Boolean(onCaptured) && (aiAvailable || captureOnly)
   const handOver = async () => {
     if (!all || saving.current) return
     saving.current = true
@@ -409,7 +414,7 @@ export default function PhotoCheckins({
                 </>
               ) : all && handsOff ? (
                 <button className="btn-primary min-h-12 w-full" disabled={Boolean(busy)} onClick={handOver}>
-                  Continue
+                  {captureLabel}
                 </button>
               ) : all ? (
                 <div className="space-y-2">

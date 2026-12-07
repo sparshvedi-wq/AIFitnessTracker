@@ -52,6 +52,9 @@ import { placesOf, resolvePlace, updatePlace } from '../../lib/places.js'
 import MovementFields from './MovementFields.jsx'
 import ManualBaselineFields from './ManualBaselineFields.jsx'
 import PhotoCheckins from './PhotoCheckins.jsx'
+import { photoDraft } from '../../lib/photo-draft.js'
+import { uid } from '../../lib/id.js'
+import { capsuleOpensOn } from '../../lib/capsule.js'
 import { Choice, Field } from './Fields.jsx'
 import { hasTrainingTarget } from '../../lib/preferences.js'
 import { experienceSuggestion } from '../../lib/strength/index.js'
@@ -143,7 +146,7 @@ const ONBOARDING_OPTIONS = { previewPaywall: DEV }
 // `initialGroup` opens a returning person straight at one answer to edit
 // (a row on You), instead of the plan review.
 export default function TrainingProfile({ onClose, onStart, initialGroup = null }) {
-  const { state, dispatch, toast, today } = useApp()
+  const { state, dispatch, toast, today, saveCheckin } = useApp()
   const returning =
     state.settings.training.completed && state.settings.training.onboardingVersion === ONBOARDING_VERSION
   // One answer opened from You: change it, save it, and nothing else. Closing
@@ -548,16 +551,50 @@ export default function TrainingProfile({ onClose, onStart, initialGroup = null 
     // The weights question offers the session even after "just start" is picked.
     startingPreview: startingSession,
   }
+  // First run: the photos are the time capsule. Sealing saves them as a check-in
+  // that stays hidden until it opens, and keeps the draft for a look-over they
+  // may still ask for.
+  const capsuleRun = !returning && !editingGroup && Boolean(p.photoCapsule?.want)
+  const sealCapsule = async () => {
+    const draft = await photoDraft('read').catch(() => null)
+    if (!draft?.photos) return
+    // A retake after sealing goes straight to the look-over they asked for.
+    const id = p.photoCapsule.checkinId || uid()
+    const sealedOn = p.photoCapsule.sealedOn || today
+    const opensOn = p.photoCapsule.opensOn || capsuleOpensOn(today)
+    const angles = Object.keys(draft.photos).filter((a) => draft.photos[a])
+    try {
+      await saveCheckin({
+        id,
+        date: today,
+        createdAt: Date.now(),
+        photoCount: angles.length,
+        previews: Object.fromEntries(angles.map((a) => [a, draft.photos[a].preview])),
+        review: null,
+        capsule: { sealedOn, opensOn },
+        ...(draft.synthetic ? { synthetic: true, sample: true } : {}),
+      })
+    } catch {
+      toast('Your photos couldn’t be saved. Free up space and try again.', 'info')
+      return
+    }
+    const photoCapsule = { ...p.photoCapsule, checkinId: id, photos: angles, sealedOn, opensOn }
+    const next = { ...p, baselineMode: draft.synthetic ? 'test' : 'photos', baselinePhotoId: id, baselineReviewed: false, photoCapsule }
+    move(p.photoCapsule.checkinId && p.photoCapsule.ai === 'yes' ? 'photo-read' : 'capsule-sealed', next)
+  }
   if (step === 'photos' && isAdult(p))
     return (
       <PhotoCheckins
         onboarding
         profile={p}
         onClose={close}
-        onBack={() => move(editingGroup === 'photos' ? 'review' : 'photo-choice')}
-        onManual={() => move('manual', { ...p, baselineMode: 'manual', manualEntry })}
-        // First run: adults are asked about the AI look-over on the next screens.
-        onCaptured={!returning && !editingGroup ? () => move('photo-ai', { ...p, baselineMode: 'photos', baselinePhotoId: null, baselineReviewed: false }) : undefined}
+        onBack={() => move(editingGroup === 'photos' ? 'review' : capsuleRun ? 'capsule' : 'photo-choice')}
+        onManual={() => move(capsuleRun ? nextOnboardingStep('capsule', { ...p, photoCapsule: null }, null, ONBOARDING_OPTIONS) : 'manual', { ...p, baselineMode: 'manual', manualEntry, ...(capsuleRun ? { photoCapsule: null } : {}) })}
+        captureOnly={capsuleRun}
+        captureLabel={capsuleRun ? 'Seal it' : 'Continue'}
+        // First run: adults are asked about the AI on its own screens after the
+        // photos are taken.
+        onCaptured={capsuleRun ? sealCapsule : !returning && !editingGroup ? () => move('photo-ai', { ...p, baselineMode: 'photos', baselinePhotoId: null, baselineReviewed: false }) : undefined}
         onComplete={(checkin, focusPatch) =>
           move(afterBaseline, {
             ...p,

@@ -59,16 +59,19 @@ test('the release lets people start training and reserves the preview paywall fo
     assert.ok(steps.indexOf('age') < steps.indexOf('goal'))
     assert.ok(steps.indexOf('age') < steps.indexOf('physique'))
     assert.ok(!['value-demo', ...ENDING_STEPS, ...PAYWALL_STEPS].some((step) => steps.includes(step)))
-    // The paywall comes once the plan is written and signed, before the short setup.
+    // The paywall comes once the plan is signed and the capsule offered, before the short setup.
     assert.deepEqual(previewSteps.slice(previewSteps.indexOf('signed'), previewSteps.indexOf('starting-weights') + 1), [
       'signed',
+      'capsule',
       ...endingSteps(profile),
       ...PAYWALL_STEPS,
       'starting-weights',
     ])
-    assert.equal(nextOnboardingStep('signed', profile, null, preview), 'end-why')
+    assert.equal(nextOnboardingStep('signed', profile, null, preview), 'capsule')
+    assert.equal(nextOnboardingStep('capsule', profile, null, preview), 'end-why')
     assert.equal(nextOnboardingStep('end-regret', profile, null, preview), 'paywall-plans')
-    assert.equal(nextOnboardingStep('signed', profile), 'starting-weights')
+    assert.equal(nextOnboardingStep('signed', profile), 'capsule')
+    assert.equal(nextOnboardingStep('capsule', profile), 'starting-weights')
     // Most answers get a short moment straight after.
     for (const [question, moment] of [
       ['goal', 'goal-moment'],
@@ -82,28 +85,24 @@ test('the release lets people start training and reserves the preview paywall fo
     // First run has no plan review: the plan is written, shown, then signed.
     assert.ok(!steps.includes('review'))
     // Questions that only tune the first week come after the plan.
-    for (const late of ['starting-weights', 'photo-choice'])
-      assert.ok(steps.indexOf(late) > steps.indexOf('signed'), late)
+    assert.ok(steps.indexOf('starting-weights') > steps.indexOf('signed'))
+    // The photo choice after the paywall became the capsule, right after signing.
+    assert.ok(!steps.includes('photo-choice'))
     assert.deepEqual(steps.slice(steps.indexOf('building-demo')), [
       'building-demo',
       'plan-ready',
       'handled',
-      'learns-moment',
       'projection',
       'pledge',
       'sign',
       'signed',
+      'capsule',
       'starting-weights',
-      'photo-choice',
-      profile.baselineMode === 'manual' ? 'manual' : 'photos',
+      ...(profile.baselineMode === 'manual' ? ['manual'] : []),
       'ready-demo',
     ])
     assert.equal(nextOnboardingStep('paywall-plans', profile, null, preview), 'starting-weights')
     assert.ok(!steps.includes('offer') && !steps.includes('time-demo') && !steps.includes('compress-demo'))
-    assert.equal(
-      nextOnboardingStep('photo-choice', profile),
-      profile.baselineMode === 'manual' ? 'manual' : 'photos',
-    )
     assert.ok(isOnboardingDemo('building-demo') && isOnboardingDemo('why-demo'))
   }
 })

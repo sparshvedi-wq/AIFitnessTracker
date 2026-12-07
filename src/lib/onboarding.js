@@ -56,6 +56,22 @@ export const PHOTO_AI_STEPS = [
  * (lib/workout-photo.js). The saved screen is only there once there's a photo.
  */
 export const TEEN_PHOTO_STEPS = ['photo-teen', 'photo-teen-saved']
+/**
+ * Adults lock their starting photos away for three months right after signing:
+ * the capsule, the photos, the seal, then whether AI may look them over. Saying
+ * yes shows a short line-up of the checks; the look-over itself (and its
+ * consent screen) runs after the paywall, so nobody who leaves there costs a
+ * review.
+ */
+export const CAPSULE_STEPS = ['capsule', 'photos', 'capsule-sealed', 'capsule-ai', 'capsule-scan']
+const capsuleSteps = (p) => {
+  const c = p.photoCapsule || {}
+  if (!c.want) return ['capsule']
+  return ['capsule', 'photos', ...(c.checkinId ? ['capsule-sealed', 'capsule-ai'] : []), ...(c.ai === 'yes' ? ['capsule-scan'] : [])]
+}
+/** After the paywall: the look-over they asked for, starting at its consent screen. */
+export const CAPSULE_REVIEW_STEPS = PHOTO_AI_STEPS.slice(1)
+const capsuleReview = (p) => (p.photoCapsule?.checkinId && p.photoCapsule.ai === 'yes' ? CAPSULE_REVIEW_STEPS : [])
 const teenPhotoSteps = (p) => (p.firstWorkoutPhoto?.id ? TEEN_PHOTO_STEPS : TEEN_PHOTO_STEPS.slice(0, 1))
 const photoSteps = (p, firstRun = false) => [
   ...(!['manual', 'none'].includes(p.baselineMode) && isAdult(p) ? ['photos'] : []),
@@ -100,9 +116,8 @@ function firstRunSteps(p, previewPaywall) {
     ...(p.ageGroup === 'under-13'
       ? []
       : ['target', ...(p.targetBy === 'event' ? ['target-event'] : []), 'target-moment']),
+    // The reassurance that used to follow is now part of the question.
     'experience',
-    'experience-moment',
-    'page-one',
     // II · Your week
     'rhythm',
     'rhythm-moment',
@@ -113,7 +128,6 @@ function firstRunSteps(p, previewPaywall) {
     'place-moment',
     'when',
     'busy-moment',
-    'page-two',
     // III · Your body
     'comfort',
     ...(p.avoidMuscles?.length ? ['comfort-moment'] : []),
@@ -121,20 +135,20 @@ function firstRunSteps(p, previewPaywall) {
     ...(sport ? ['sport-choice', 'priority', 'sport-moment'] : []),
     'variety',
     'variety-moment',
-    'page-three',
-    // IV · Your plan
+    // IV · Your plan. No chapter recaps: the header tally strikes through instead.
     'building-demo',
     'plan-ready',
     'handled',
-    'learns-moment',
     'projection',
     'pledge',
     'sign',
     'signed',
-    // Unlock, then a short setup.
+    // Signed, so this is theirs: adults put today's photos away while it feels new.
+    ...(isAdult(p) ? capsuleSteps(p) : []),
+    // Then the imagine, which can picture the capsule opening, and the unlock.
     ...(previewPaywall ? [...endingSteps(p), ...PAYWALL_STEPS] : []),
     'starting-weights',
-    ...(isTeen(p) ? teenPhotoSteps(p) : isAdult(p) ? ['photo-choice', ...photoSteps(p, true)] : []),
+    ...(isTeen(p) ? teenPhotoSteps(p) : isAdult(p) ? [...capsuleReview(p), ...(p.baselineMode === 'manual' ? ['manual'] : [])] : []),
     'ready-demo',
   ]
 }
@@ -229,7 +243,6 @@ const CHAPTERS = [
     'place-moment',
     'when',
     'busy-moment',
-    'page-two',
     'year-demo',
     'time-demo',
     'compress-demo',
@@ -265,6 +278,10 @@ const CHAPTERS = [
     'pledge',
     'sign',
     'signed',
+    'capsule',
+    'capsule-sealed',
+    'capsule-ai',
+    'capsule-scan',
     'review',
     'sport-demo',
     'squeeze-demo',
@@ -338,6 +355,7 @@ export function editableStep(step) {
       'exact-age',
       'target',
       'target-event',
+      ...CAPSULE_STEPS.filter((id) => id !== 'photos'),
       ...ENDING_STEPS,
       ...PAYWALL_STEPS,
     ].includes(step)

@@ -1,0 +1,279 @@
+/* The photo time capsule. The box takes the answer colour (--panel) so it
+   matches the rest of their setup; the dark screens are ink in both themes. */
+
+.cap-screen {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 100%;
+}
+.cap-center {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  gap: 22px;
+  padding-top: 8px;
+}
+.cap-foot {
+  margin-top: auto;
+}
+.cap-quiet {
+  height: 36px;
+  font-size: 14px;
+  opacity: 0.75;
+}
+.cap-sub {
+  margin: 12px 0 0;
+  color: rgb(var(--ink-2));
+  font-size: 18px;
+  line-height: 1.4;
+}
+.cap-note {
+  margin: 6px 0 0;
+  color: #8a877f;
+  font-size: 14px;
+  text-align: center;
+}
+.cap-note--paper {
+  margin-top: 18px;
+  color: rgb(var(--muted));
+  font-size: 15px;
+  text-align: left;
+}
+
+/* The box */
+.cap-box {
+  position: relative;
+  display: grid;
+  place-items: center;
+  align-self: center;
+  width: 200px;
+  height: 220px;
+  border-radius: 34px;
+  background: color-mix(in srgb, rgb(var(--panel, 39 71 176)) 35%, #101114);
+  color: var(--ink-accent-on-dark);
+}
+.cap-box.is-glow {
+  animation: cap-glow 3s ease-in-out infinite alternate both;
+}
+.cap-band {
+  position: absolute;
+  top: 34px;
+  width: 150px;
+  height: 22px;
+  border-radius: 11px;
+  background: rgb(var(--panel, 39 71 176));
+}
+.cap-box small {
+  position: absolute;
+  bottom: 22px;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+/* Sealing */
+.cap-seal {
+  position: relative;
+  align-self: center;
+  width: 220px;
+  height: 250px;
+}
+.cap-photo {
+  position: absolute;
+  left: 50px;
+  top: 40px;
+  width: 120px;
+  height: 150px;
+  overflow: hidden;
+  border-radius: 14px;
+  background: #f4f1ea;
+  animation: cap-drop 1.2s cubic-bezier(0.6, 0, 0.2, 1) both;
+}
+.cap-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.cap-base {
+  position: absolute;
+  inset: auto 0 0;
+  height: 150px;
+  border-radius: 0 0 34px 34px;
+  background: color-mix(in srgb, rgb(var(--panel, 39 71 176)) 35%, #101114);
+}
+.cap-lid {
+  position: absolute;
+  left: -6px;
+  right: -6px;
+  top: 84px;
+  height: 26px;
+  border-radius: 13px;
+  background: rgb(var(--panel, 39 71 176));
+  transform-origin: 50% 100%;
+  animation: cap-lid 0.7s 0.9s cubic-bezier(0.6, 0, 0.2, 1) both;
+}
+.cap-lock {
+  position: absolute;
+  left: 80px;
+  bottom: 34px;
+  display: grid;
+  place-items: center;
+  width: 60px;
+  height: 60px;
+  border-radius: 30px;
+  background: var(--ink-accent-on-dark);
+  color: #101114;
+  animation: cap-lock 0.45s 1.45s cubic-bezier(0.3, 1.6, 0.5, 1) both;
+}
+.cap-days {
+  margin: 0;
+  font:
+    600 96px/0.9 'Fraunces Variable',
+    Georgia,
+    serif;
+  letter-spacing: -0.05em;
+  text-align: center;
+}
+.cap-days small {
+  color: #b9b7b0;
+  font:
+    700 22px 'Hanken Grotesk Variable',
+    system-ui,
+    sans-serif;
+  letter-spacing: 0;
+}
+.ink .cap-sealed-title {
+  margin: 0;
+  color: #b9b7b0;
+  font:
+    600 18px 'Hanken Grotesk Variable',
+    system-ui,
+    sans-serif;
+  letter-spacing: 0;
+  text-align: center;
+}
+
+/* Lining up the checks */
+.cap-ring {
+  position: relative;
+  align-self: center;
+  border-radius: 40px;
+}
+.cap-ring .cap-box {
+  width: 150px;
+  height: 165px;
+  border-radius: 28px;
+}
+.cap-ring .cap-band {
+  top: 24px;
+  width: 110px;
+  height: 16px;
+}
+.cap-ring .cap-box small {
+  bottom: 14px;
+  font-size: 11px;
+}
+.cap-sweep {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--ink-accent-on-dark);
+  box-shadow: 0 0 18px 4px color-mix(in srgb, var(--ink-accent-on-dark) 60%, transparent);
+  animation: cap-sweep 1.4s ease-in-out infinite alternate;
+}
+.cap-ring.is-done .cap-box {
+  box-shadow: 0 0 50px 8px color-mix(in srgb, var(--ink-accent-on-dark) 35%, transparent);
+  transition: box-shadow 0.6s ease;
+}
+.cap-count {
+  margin: 0;
+  color: var(--ink-accent-on-dark);
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-align: center;
+  text-transform: uppercase;
+}
+.cap-areas {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cap-areas li {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 10px;
+  border-radius: 14px;
+  background: #26272c;
+  color: #6f6d68;
+  font-size: 13px;
+  font-weight: 700;
+  transition:
+    background 0.25s ease,
+    color 0.25s ease;
+}
+.cap-areas li.is-on {
+  background: color-mix(in srgb, var(--ink-accent-on-dark) 22%, #1b1c1f);
+  color: #f4f1ea;
+}
+
+@keyframes cap-glow {
+  from {
+    box-shadow: 0 0 0 0 transparent;
+  }
+  to {
+    box-shadow: 0 0 60px 10px color-mix(in srgb, var(--ink-accent-on-dark) 35%, transparent);
+  }
+}
+@keyframes cap-drop {
+  from {
+    transform: translateY(-150px);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+@keyframes cap-lid {
+  from {
+    transform: translateY(-70px) rotate(-8deg);
+  }
+  to {
+    transform: none;
+  }
+}
+@keyframes cap-lock {
+  from {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes cap-sweep {
+  from {
+    top: 18%;
+  }
+  to {
+    top: 80%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cap-screen *,
+  .cap-screen {
+    animation: none !important;
+  }
+}

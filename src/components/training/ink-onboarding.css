@@ -1743,3 +1743,134 @@
   .ink-open-graph, .ink-open-head { display: none; }
   .ink-open-row b, .ink-open-bars.is-even b, .ink-open-costs li { animation: none; }
 }
+
+/* How the session's time splits (after "How long do you usually have?"). */
+.ink-time-big {
+  margin: 0;
+  font:
+    600 120px/0.85 'Fraunces Variable',
+    Georgia,
+    serif;
+  letter-spacing: -0.05em;
+}
+.ink-time-big small {
+  color: #8d8a83;
+  font:
+    700 26px 'Hanken Grotesk Variable',
+    system-ui,
+    sans-serif;
+  letter-spacing: 0;
+}
+.ink-split {
+  display: flex;
+  gap: 6px;
+  margin-top: 34px;
+}
+.ink-split > div {
+  display: flex;
+  flex-basis: 0;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 64px;
+  animation: ink-rise 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.ink-split i {
+  height: 18px;
+  border-radius: 9px;
+  background: #45464c;
+  transform-origin: left;
+  animation: ink-grow-x 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation-delay: inherit;
+}
+.ink-split .is-main i {
+  background: var(--ink-accent-on-dark);
+}
+.ink-split span {
+  font-size: 15px;
+  font-weight: 800;
+}
+.ink-split small {
+  color: #8d8a83;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+/* A missed day's session slides over to the next day. */
+.ink-slide-week {
+  --gap: 7px;
+  --col: calc((100% - 6 * var(--gap)) / 7);
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--gap);
+}
+.ink-slide-week > div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+.ink-slide-week span {
+  height: 18px;
+  color: #8d8a83;
+  font-size: 13px;
+  font-weight: 800;
+}
+.ink-slide-week i {
+  width: 100%;
+  height: min(150px, 18dvh);
+  border: 2px solid #34353a;
+  border-radius: 14px;
+  box-sizing: border-box;
+}
+.ink-slide-week .is-on i {
+  border-color: transparent;
+  background: var(--ink-accent-on-dark);
+}
+.ink-slide-week .is-missed i {
+  border: 2px dashed #6b6c72;
+}
+.ink-slide-week .is-on span {
+  color: #f4f1ea;
+}
+.ink-slide-session {
+  position: absolute;
+  top: 26px;
+  left: calc(var(--from) * (var(--col) + var(--gap)));
+  width: var(--col);
+  height: min(150px, 18dvh);
+  border-radius: 14px;
+  background: var(--ink-accent-on-dark);
+  animation: ink-slide-day 3.6s cubic-bezier(0.6, 0, 0.2, 1) 0.6s infinite both;
+}
+@keyframes ink-slide-day {
+  0%,
+  22% {
+    transform: none;
+    opacity: 1;
+  }
+  48%,
+  86% {
+    transform: translateX(calc(100% + var(--gap)));
+    opacity: 1;
+  }
+  96% {
+    transform: translateX(calc(100% + var(--gap)));
+    opacity: 0;
+  }
+  100% {
+    transform: none;
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ink-slide-session {
+    animation: none;
+    transform: translateX(calc(100% + var(--gap)));
+  }
+}
+
+/* A chapter's tally strikes through as the next chapter's first question opens. */
+.ink-tally .ink-group > b {
+  animation: ink-strike 0.55s 0.15s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}

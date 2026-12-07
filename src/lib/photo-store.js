@@ -55,12 +55,13 @@ export async function clearPreviews() {
   await transact('readwrite', (store) => store.clear())
 }
 
-/** Check-ins whose previews are kept: the most recent PREVIEW_LIMIT. */
+/** Check-ins whose previews are kept: the most recent PREVIEW_LIMIT, plus any time capsule. */
 export function keptPreviewIds(checkins) {
-  return [...checkins]
+  const recent = [...checkins]
+    .filter((c) => !c.capsule)
     .sort((a, b) => a.createdAt - b.createdAt)
     .slice(-PREVIEW_LIMIT)
-    .map((c) => c.id)
+  return [...checkins.filter((c) => c.capsule), ...recent].map((c) => c.id)
 }
 
 /**

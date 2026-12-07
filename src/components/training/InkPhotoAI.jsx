@@ -68,13 +68,20 @@ function useDraft() {
   return draft
 }
 
-/** Save the photos as a check-in, with the review when there is one. */
+/** The sealed capsule these photos already went into, if any. */
+const capsuleBase = (profile) => {
+  const c = profile?.photoCapsule
+  return c?.checkinId ? { id: c.checkinId, capsule: { sealedOn: c.sealedOn, opensOn: c.opensOn } } : null
+}
+
+/** Save the photos as a check-in, with the review when there is one. A capsule keeps its id and seal. */
 function useSavePhotos() {
   const { saveCheckin, today } = useApp()
-  return async (draft, review = null) => {
+  return async (draft, review = null, base = null) => {
     const checkin = {
-      id: uid(),
-      date: today,
+      id: base?.id || uid(),
+      ...(base?.capsule ? { capsule: base.capsule } : {}),
+      date: base?.capsule?.sealedOn || today,
       createdAt: Date.now(),
       photoCount: 3,
       previews: Object.fromEntries(PHOTO_ANGLES.map((a) => [a, draft.photos[a].preview])),
@@ -102,16 +109,23 @@ function useReviewed(profile) {
  * Leave the AI steps with the photos kept on the phone and no review. A draft
  * is saved first; with no draft left, they just move on.
  */
-function useKeepPrivate({ finishPhotos }) {
+function useKeepPrivate({ finishPhotos, profile }) {
   const save = useSavePhotos()
   const { toast } = useApp()
   const [busy, setBusy] = useState(false)
+  const sealed = capsuleBase(profile)
   return [
     busy,
     async (draft, patch = {}) => {
       if (busy) return
       setBusy(true)
       try {
+        // Capsule photos are already saved: drop the copy kept for the look-over.
+        if (sealed) {
+          void photoDraft('clear').catch(() => {})
+          finishPhotos({ baselineMode: profile.baselineMode === 'test' ? 'test' : 'photos', baselinePhotoId: sealed.id, ...patch })
+          return
+        }
         const checkin = draft ? await save(draft) : null
         finishPhotos({
           ...(checkin
@@ -331,7 +345,7 @@ export function PhotoRead(props) {
             live && label.startsWith('Reviewing') && setPhase((p) => (p === 'checking' ? 'looking' : p)),
         })
         if (!live || !review) return
-        const checkin = await save(d, review)
+        const checkin = await save(d, review, capsuleBase(profile))
         if (!live) return
         set({ baselinePhotoId: checkin.id, baselineReviewed: true })
         setResult(review)
@@ -381,7 +395,8 @@ export function PhotoRead(props) {
       : phase === 'looking'
         ? 0.3 + 0.65 * (seen / N)
         : 0.08 + 0.07 * Object.keys(checked).length
-  const preview = draft?.photos?.front?.preview || done?.previews?.front
+  // A capsule stays sealed while it is looked over: no photo on screen.
+  const preview = profile.photoCapsule?.checkinId ? null : draft?.photos?.front?.preview || done?.previews?.front
   const who = firstName(name || '')
   const standouts = rank?.top.length || 0
   return (

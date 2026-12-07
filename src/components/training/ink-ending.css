@@ -343,3 +343,88 @@
 .ink-end-when dd {
   line-height: 1.35;
 }
+
+/* The first imagine: the day, named once, and the weeks to it. */
+.ink-end-day {
+  margin: 0;
+  font:
+    560 64px/0.95 'Fraunces Variable',
+    Georgia,
+    serif;
+  letter-spacing: -0.045em;
+  animation: ink-end-in 0.7s 0.1s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.ink-end-weeks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px 18px;
+  margin: 22px 0 6px;
+}
+.ink-end-weeks span {
+  position: relative;
+  display: flex;
+  gap: 5px;
+  height: 34px;
+}
+.ink-end-weeks i {
+  width: 4px;
+  height: 100%;
+  border-radius: 2px;
+  background: currentColor;
+  transform-origin: top;
+  animation: ink-draw 0.3s ease-out both;
+}
+.ink-end-weeks b {
+  position: absolute;
+  top: 50%;
+  left: -5px;
+  width: 38px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--ink-accent-on-dark, #9db9ff);
+  transform: translateY(-50%) rotate(-30deg);
+  transform-origin: left;
+  animation: ink-end-strike 0.3s ease-out both;
+}
+@keyframes ink-end-strike {
+  from {
+    transform: translateY(-50%) rotate(-30deg) scaleX(0);
+  }
+}
+
+/* Who it's for: their initial beside whoever they chose. */
+.ink-end-them {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 18px;
+}
+.ink-end-them b {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 32px;
+  background: #fff;
+  color: rgb(var(--panel, 39 71 176));
+  font:
+    600 32px 'Fraunces Variable',
+    Georgia,
+    serif;
+  animation: ink-end-in 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.ink-end-them span {
+  padding: 10px 16px;
+  border-radius: 22px;
+  background: rgb(255 255 255 / 0.16);
+  font-size: 17px;
+  font-weight: 700;
+  animation: ink-end-in 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@keyframes ink-end-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}

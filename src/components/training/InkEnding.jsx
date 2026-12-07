@@ -6,11 +6,11 @@ import { useState } from 'react'
 import {
   LONG_OPTIONS,
   STORY_VERSION,
-  bigDay,
   endingStory,
   isAdult,
   isTeen,
   payTimeline,
+  targetMoment,
   toggleAvoid,
   wearOptions,
   whoOptions,
@@ -149,8 +149,9 @@ export default function InkEnding({
   const answers = { hide: [], ...profile.story, version: STORY_VERSION }
   const answer = (patch) => ({ story: { ...answers, ...patch } })
   const pay = step === 'paywall-plans'
-  const day = step === 'target-moment' ? bigDay(profile) : null
-  const screen = day ? { say: [day.place], big: day.hold } : story[step]
+  // The first imagine: the day, named once, and the weeks to it as tally marks.
+  const target = step === 'target-moment' ? targetMoment(profile, today) : null
+  const screen = target ? { say: [target.name, target.line], big: 'Show up ready.' } : story[step]
   const theme = themeOf(step)
   const privacy = PRIVATE_QUESTIONS.includes(step)
   const [starts, end] = pace(screen?.say || [])
@@ -205,6 +206,49 @@ export default function InkEnding({
     body = optionsFor(LONG_OPTIONS, 'long', null)
   } else if (pay) {
     body = <Paywall {...{ headingRef, profile, today, story, onSubscribe }} />
+  } else if (target) {
+    const marks = Math.min(target.weeks || 4, 30)
+    // The line lands once the marks are drawn, then the heading.
+    const lineAt = 0.7 + marks * 0.06
+    const bigAt = lineAt + readTime(target.line)
+    body = (
+      <>
+        <p className="ink-end-day">{target.name}</p>
+        <div className="ink-end-weeks" aria-hidden="true">
+          {Array.from({ length: Math.ceil(marks / 5) }, (_, g) => (
+            <span key={g}>
+              {Array.from({ length: Math.min(4, marks - g * 5) }, (_, k) => (
+                <i key={k} style={{ animationDelay: 0.5 + (g * 5 + k) * 0.06 + 's' }} />
+              ))}
+              {marks - g * 5 >= 5 && <b style={{ animationDelay: 0.5 + (g * 5 + 4) * 0.06 + 's' }} />}
+            </span>
+          ))}
+        </div>
+        <Say at={lineAt}>{target.line}</Say>
+        <Big text={screen.big} at={bigAt} headingRef={headingRef} />
+      </>
+    )
+    foot = (
+      <button type="button" className="ink-cta ink-end-cta" style={{ animationDelay: bigAt + 0.9 + 's' }} onClick={onPrimary}>
+        Continue
+      </button>
+    )
+  } else if (step === 'end-them' && screen) {
+    body = (
+      <>
+        <div className="ink-end-them" aria-hidden="true">
+          {screen.initial && <b>{screen.initial}</b>}
+          {screen.people.map((who, i) => (
+            <span key={who} style={{ animationDelay: 0.3 + i * 0.15 + 's' }}>{who}</span>
+          ))}
+        </div>
+        {screen.say.map((line, i) => (
+          <Say key={i} at={starts[i] + 0.4} spotlight>{line}</Say>
+        ))}
+        <Big text={screen.big} at={end + 0.4} headingRef={headingRef} />
+      </>
+    )
+    foot = next('Continue')
   } else if (screen) {
     body = (
       <>

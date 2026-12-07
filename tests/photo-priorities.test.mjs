@@ -11,7 +11,7 @@ import {
   restWords,
 } from '../src/lib/photo-priorities.js'
 import { photoFocusEvidence } from '../src/lib/engine/photo-focus.js'
-import { PHOTO_AI_STEPS, onboardingSteps } from '../src/lib/onboarding.js'
+import { CAPSULE_REVIEW_STEPS, PHOTO_AI_STEPS, onboardingSteps } from '../src/lib/onboarding.js'
 import { DEFAULT_PROFILE } from '../src/lib/planner.js'
 
 const levels = (overrides = {}) => ({
@@ -133,28 +133,27 @@ test('the words fit the person and never say anything is wrong with them', () =>
   assert.doesNotMatch(restWords({ ...adult, goal: 'Build muscle', ageBand: '30' }, 0), /extra/)
 })
 
-test('only adults on first run who took photos get the look-over steps, right after the photos', () => {
+test('only adults who sealed a capsule and said yes get the look-over, after the paywall', () => {
   const base = { ...DEFAULT_PROFILE, onboardingAgeConfirmed: true, baselineMode: 'photos' }
-  const adult = onboardingSteps({ ...base, ageGroup: '18+' })
-  const at = adult.indexOf('photos')
-  assert.deepEqual(adult.slice(at + 1, at + 1 + PHOTO_AI_STEPS.length), PHOTO_AI_STEPS)
-  assert.equal(adult[at + 1 + PHOTO_AI_STEPS.length], 'ready-demo')
-  // After a look-over, Back walks through it again, test photos included.
-  const reviewed = onboardingSteps({
-    ...base,
-    ageGroup: '18+',
-    baselineMode: 'test',
-    baselinePhotoId: 'c1',
-    baselineReviewed: true,
-  })
-  assert.ok(PHOTO_AI_STEPS.every((s) => reviewed.includes(s)))
+  const sealed = { want: true, checkinId: 'c1', photos: ['front', 'side', 'back'], sealedOn: '2026-12-07', opensOn: '2027-03-07' }
+  const yes = { ...base, ageGroup: '18+', photoCapsule: { ...sealed, ai: 'yes' } }
+  const steps = onboardingSteps(yes, { previewPaywall: true })
+  // The capsule right after signing; the line-up of checks before the paywall, the look-over after it.
+  assert.deepEqual(steps.slice(steps.indexOf('signed'), steps.indexOf('signed') + 6), ['signed', 'capsule', 'photos', 'capsule-sealed', 'capsule-ai', 'capsule-scan'])
+  const at = steps.indexOf('starting-weights')
+  assert.ok(steps.indexOf('paywall-plans') < at)
+  assert.deepEqual(steps.slice(at + 1, at + 1 + CAPSULE_REVIEW_STEPS.length), CAPSULE_REVIEW_STEPS)
+  assert.equal(steps.at(-1), 'ready-demo')
+  // Kept sealed: no line-up, no look-over.
+  const no = onboardingSteps({ ...yes, photoCapsule: { ...sealed, ai: 'no' } }, { previewPaywall: true })
+  assert.ok(!no.includes('capsule-scan') && !no.some((s) => PHOTO_AI_STEPS.includes(s)))
   for (const p of [
     { ...base, ageGroup: '13-17' },
     { ...base, ageGroup: '18+', baselineMode: 'none' },
     { ...base, ageGroup: '18+', baselineMode: 'manual' },
     { ...base, ageGroup: '18+', completed: true, onboardingVersion: 2 },
-    // Kept to themselves: Back from the next step returns to the photos.
     { ...base, ageGroup: '18+', baselinePhotoId: 'c1' },
+    { ...base, ageGroup: '18+', photoCapsule: { want: true } },
   ])
     assert.ok(!onboardingSteps(p).some((s) => PHOTO_AI_STEPS.includes(s)))
 })

@@ -26,6 +26,7 @@ const lifted = (volume) => ({
 
 test('compact week aligns Monday through Sunday and keeps scheduled events separate from saved work', () => {
   const s = defaultState()
+  s.settings.training.onboardingAgeConfirmed = true
   s.settings.training.sportSchedule = [
     {
       id: 'tennis',
@@ -60,6 +61,7 @@ test('compact week aligns Monday through Sunday and keeps scheduled events separ
 })
 test('photo reminders roll overdue dates to today, stay optional, and respect hidden metrics', () => {
   const s = defaultState()
+  s.settings.training.onboardingAgeConfirmed = true
   s.checkins = [{ id: 'old', date: '2026-10-01' }]
   assert.ok(weekOverview(s, today).days[2].photoDue)
   assert.equal(
@@ -69,14 +71,18 @@ test('photo reminders roll overdue dates to today, stay optional, and respect hi
   s.settings.display.metricLight = true
   assert.ok(weekOverview(s, today).days.every((d) => !d.photoDue && !d.photos.length))
 })
-test('no photo reminders for people who skipped photos or are under 13', () => {
+test('only confirmed adults see body-photo reminders and history, with saved photos preserved', () => {
   const s = defaultState()
+  s.settings.training.onboardingAgeConfirmed = true
   s.settings.training.baselineMode = 'none'
   assert.ok(weekOverview(s, today).days.every((d) => !d.photoDue))
-  s.checkins = [{ id: 'old', date: '2026-10-01' }]
-  assert.ok(weekOverview(s, today).days.some((d) => d.photoDue))
-  s.settings.training.ageGroup = 'under-13'
-  assert.ok(weekOverview(s, today).days.every((d) => !d.photoDue))
+  s.checkins = [{ id: 'old', date: '2026-10-01' }, { id: 'recent', date: today }]
+  assert.ok(weekOverview(s, today).days.some((d) => d.photos.length))
+  for (const [ageGroup, onboardingAgeConfirmed] of [['under-13', true], ['13-17', true], ['18+', false]]) {
+    Object.assign(s.settings.training, { ageGroup, onboardingAgeConfirmed })
+    assert.ok(weekOverview(s, today).days.every((d) => !d.photoDue && !d.photos.length))
+  }
+  assert.equal(s.checkins.length, 2)
 })
 test('recap counts unique strength dates and actual sets without scheduled sport, sample or future inflation', () => {
   const s = defaultState()

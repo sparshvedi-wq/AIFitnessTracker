@@ -13,6 +13,7 @@ import { SPORTS } from '../../lib/sports.js'
 import {
   ONBOARDING_VERSION,
   onboardingSteps,
+  beforeAgeConfirmation,
   nextOnboardingStep,
   onboardingStage,
   chapterFills,
@@ -30,7 +31,7 @@ import { reducedMotion } from './story-kit.jsx'
 import './onboarding-paper.css'
 import { baselineDue, buildBaselineSession, preferShortFirstSession } from '../../lib/baseline.js'
 import { startingSessionPreview } from '../../lib/onboarding-story.js'
-import { SETTINGS_AGE_OPTIONS, ageProfile, canUseAI, checkAgeChoice } from '../../lib/ai-privacy.js'
+import { SETTINGS_AGE_OPTIONS, ageProfile, isAdult, isTeen, checkAgeChoice } from '../../lib/ai-privacy.js'
 import { HEALTH_NOTICE, InfoButton } from '../AppInformation.jsx'
 import {
   initialBaselineMetric,
@@ -41,7 +42,7 @@ import { SetupHeader, SetupRecap } from './SetupVisuals.jsx'
 import { ArtOptions, QuestionHead, StoryOptions } from './OnboardingQuestions.jsx'
 import InkOnboarding from './InkOnboarding.jsx'
 import { firstRunStep } from '../../lib/onboarding-ink.js'
-import { ENDING_STEPS } from '../../lib/ending.js'
+import { STORY_VERSION } from '../../lib/ending.js'
 import { ONBOARDING_BARRIERS, toggleOnboardingBarrier } from '../../lib/onboarding-demo.js'
 import { EXPERIENCE_OPTIONS, TIME_OPTIONS, VARIETY_OPTIONS } from '../../lib/onboarding-questions.js'
 import { onboardingScene } from '../../lib/onboarding-art.js'
@@ -151,7 +152,10 @@ export default function TrainingProfile({ onClose, onStart, initialGroup = null 
   // Opening one answer from You starts from the saved plan, not an unfinished
   // edit left in the draft.
   const draft = single ? null : state.settings.training.onboardingDraft
-  const [p, setP] = useState(() => ({ baselineMode: 'none', ...profileOf(state), ...(draft?.profile || {}) }))
+  const [p, setP] = useState(() => {
+    const profile = { baselineMode: 'none', ...profileOf(state), ...draft?.profile }
+    return !returning && profile.story?.version !== STORY_VERSION ? { ...profile, story: undefined } : profile
+  })
   const [name, setName] = useState(draft?.name ?? state.settings.name)
   const [weeklyGoal, setWeeklyGoal] = useState(draft?.weeklyGoal || state.settings.workout.weeklyGoal)
   const [goalMode, setGoalMode] = useState(
@@ -167,12 +171,16 @@ export default function TrainingProfile({ onClose, onStart, initialGroup = null 
     : null
   const [current, setCurrent] = useState(() => {
     const saved = draft?.step || (returning ? initialGroup || 'review' : 'welcome')
-    const steps = onboardingSteps(p, ONBOARDING_OPTIONS)
-    if (!returning && !p.onboardingAgeConfirmed && steps.indexOf(saved) > steps.indexOf('age')) return 'age'
-    if (!DEV && ['value-demo', 'offer', 'paywall', 'paywall-reminder', ...TRIAL_INTRO_STEPS, ...ENDING_STEPS, ...PAYWALL_STEPS].includes(saved)) {
+    const restored = firstRunStep(saved)
+    const inEnding = restored.startsWith('end-') || PAYWALL_STEPS.includes(restored)
+    if (!DEV && (inEnding || ['value-demo', ...TRIAL_INTRO_STEPS].includes(saved))) {
       return !returning && !p.onboardingAgeConfirmed ? 'age' : returning ? 'review' : 'starting-weights'
     }
-    return saved
+    if (returning) return saved
+    const candidate = inEnding && !p.story ? 'end-why' : restored
+    const ordered = onboardingSteps(p, ONBOARDING_OPTIONS)
+    const target = ordered.includes(candidate) ? candidate : ordered.find((id) => onboardingStage(id).index >= onboardingStage(candidate).index)
+    return beforeAgeConfirmation(target || 'welcome', ordered, p)
   })
   // Which way the last move went, so the next screen slides in from that side.
   const [slide, setSlide] = useState('fwd')
@@ -183,7 +191,7 @@ export default function TrainingProfile({ onClose, onStart, initialGroup = null 
   )
   const [sportSearch, setSportSearch] = useState('')
   const [allSports, setAllSports] = useState(false)
-  const [editingGroup, setEditingGroup] = useState(draft?.editingGroup || (returning && initialGroup) || null)
+  const [editingGroup, setEditingGroup] = useState(returning ? draft?.editingGroup || initialGroup || null : null)
   const [environmentValid, setEnvironmentValid] = useState(true)
   const [checkingAge, setCheckingAge] = useState(false)
   const [demoNow] = useState(Date.now)
@@ -237,11 +245,10 @@ export default function TrainingProfile({ onClose, onStart, initialGroup = null 
   const resumeAt = () => {
     const at = onboardingStage(migratedStep).index
     const next = steps.find((s) => s !== 'welcome' && onboardingStage(s).index >= at)
-    if (!next) return 'welcome'
-    const age = steps.indexOf('age')
-    return !returning && !p.onboardingAgeConfirmed && age !== -1 && steps.indexOf(next) > age ? 'age' : next
+    return next || (returning ? 'review' : 'welcome')
   }
-  const step = steps.includes(migratedStep) ? migratedStep : current ? resumeAt() : 'welcome'
+  const resolvedStep = steps.includes(migratedStep) ? migratedStep : current ? resumeAt() : 'welcome'
+  const step = returning ? resolvedStep : beforeAgeConfirmation(resolvedStep, steps, p)
   const index = steps.indexOf(step)
   const heading = useRef(null)
   // The first-run screens are one full-screen dialog: the app behind them is
@@ -319,11 +326,13 @@ export default function TrainingProfile({ onClose, onStart, initialGroup = null 
       }
       const teenGoal = ageGroup !== '18+' && p.goal === 'Lose weight'
       // A different range means picking the exact age again. Only adults are asked.
-      const adult = ageGroup === '18+' && band
+      const adult = ageGroup === '18+' && (band || p.ageBand)
+      const changed = ageGroup !== p.ageGroup || (adult && adult !== p.ageBand)
       set({
         ...ageProfile(p, ageGroup),
         ageBand: adult || undefined,
-        exactAge: adult && adult === p.ageBand ? p.exactAge : undefined,
+        exactAge: adult && !changed ? p.exactAge : undefined,
+        ...(changed ? { story: undefined, targetEvent: undefined } : {}),
       })
       if (limited) toast('The age check couldn’t finish. You can keep training and retry in Training settings.', 'info')
       else if (teenGoal) toast('Under 18, plans focus on fitness, so your goal is now Feel fitter.')
@@ -380,6 +389,10 @@ export default function TrainingProfile({ onClose, onStart, initialGroup = null 
   // The answer to "When's your first workout?": only "Right now" opens one.
   const startsNow = p.firstSession === 'now'
   const finish = (choice = null, startTraining = false, answers = p) => {
+    if (!returning && !isAdult(answers) && !isTeen(answers)) {
+      move('age')
+      return
+    }
     committing.current = true
     // What they told the ending before the paywall was only for that.
     const { onboardingDraft, manualEntry: unused, firstSessionMode: _mode, story: _story, picked: _picked, ...profile } = answers
@@ -456,7 +469,7 @@ export default function TrainingProfile({ onClose, onStart, initialGroup = null 
       finish(null, step === 'ready-demo' && !returning && startsNow)
       return
     }
-    if (step === 'photo-choice' && (p.baselineMode === 'none' || (p.ageGroup === 'under-13' && p.baselineMode !== 'manual'))) {
+    if (step === 'photo-choice' && p.baselineMode === 'none') {
       move(afterBaseline, { ...p, baselineMode: 'none' })
       return
     }
@@ -535,7 +548,7 @@ export default function TrainingProfile({ onClose, onStart, initialGroup = null 
     // The weights question offers the session even after "just start" is picked.
     startingPreview: startingSession,
   }
-  if (step === 'photos')
+  if (step === 'photos' && isAdult(p))
     return (
       <PhotoCheckins
         onboarding
@@ -544,7 +557,7 @@ export default function TrainingProfile({ onClose, onStart, initialGroup = null 
         onBack={() => move(editingGroup === 'photos' ? 'review' : 'photo-choice')}
         onManual={() => move('manual', { ...p, baselineMode: 'manual', manualEntry })}
         // First run: adults are asked about the AI look-over on the next screens.
-        onCaptured={!returning && !editingGroup && canUseAI(p) ? () => move('photo-ai', { ...p, baselineMode: 'photos', baselinePhotoId: null, baselineReviewed: false }) : undefined}
+        onCaptured={!returning && !editingGroup ? () => move('photo-ai', { ...p, baselineMode: 'photos', baselinePhotoId: null, baselineReviewed: false }) : undefined}
         onComplete={(checkin, focusPatch) =>
           move(afterBaseline, {
             ...p,
@@ -581,7 +594,7 @@ export default function TrainingProfile({ onClose, onStart, initialGroup = null 
         startsNow={startsNow}
         manualEntry={manualEntry}
         manualValid={readManualBaseline(manualEntry).valid}
-        onPhotos={() => move('photos', { ...p, baselineMode: 'photos' })}
+        onPhotos={isAdult(p) ? () => move('photos', { ...p, baselineMode: 'photos' }) : undefined}
         onSkip={() => move(afterBaseline, { ...p, baselineMode: 'none' })}
         finishPhotos={(patch) => move(afterBaseline, { ...p, ...patch })}
       />
@@ -699,11 +712,11 @@ export default function TrainingProfile({ onClose, onStart, initialGroup = null 
               <StoryOptions
                 label="Starting point"
                 options={[
-                  ...(p.ageGroup === 'under-13' ? [] : [{ id: 'photos', title: 'Take photos', icon: 'camera' }]),
+                  ...(isAdult(p) ? [{ id: 'photos', title: 'Take photos', icon: 'camera' }] : []),
                   { id: 'manual', title: 'Height and weight', icon: 'note' },
                   { id: 'none', title: 'Skip for now', icon: 'arrowRight' },
                 ]}
-                value={p.ageGroup === 'under-13' && p.baselineMode !== 'manual' ? 'none' : p.baselineMode}
+                value={p.baselineMode}
                 onSelect={(baselineMode) => set({ baselineMode })}
               />
             )}
@@ -939,7 +952,7 @@ export default function TrainingProfile({ onClose, onStart, initialGroup = null 
             {step === 'manual' && (
               <>
                 <ManualBaselineFields value={manualEntry} onChange={(manualEntry) => set({ manualEntry })} />
-                {p.ageGroup !== 'under-13' && (
+                {isAdult(p) && (
                   <button className="btn-ghost mt-4 w-full" onClick={() => move('photos', { ...p, baselineMode: 'photos' })}>
                     Use photos instead
                   </button>

@@ -1,6 +1,4 @@
-/* The ending before the paywall. Three grounds: paper for the first question,
-   night for the problem, blue once they've started. Words arrive slowly; a tap
-   (.is-told) shows them all. */
+/* Paper questions, a quiet setup scene, and the chosen accent for Imagine. */
 .ink-end {
   --say: rgb(var(--ink-2));
   --land: rgb(var(--ink));
@@ -10,29 +8,17 @@
 }
 .ink-end--dark {
   --say: #e4e2dc;
-  --land: #9db9ff;
+  --land: var(--ink-accent-on-dark);
   --edge: #45474f;
   --fill: transparent;
   background: #101114;
   color: #f7f5f0;
 }
 .ink-end--blue {
-  --say: #e6ecff;
+  --say: #f4f1ea;
   --land: #fff;
   background: rgb(var(--panel, 39 71 176));
   color: #fff;
-}
-/* "Now imagine you started tonight." turns the night blue. */
-.ink-end-rise {
-  position: absolute;
-  inset: 0;
-  background: rgb(var(--panel, 39 71 176));
-  animation: ink-end-up 1.6s 0.9s cubic-bezier(0.7, 0, 0.2, 1) both;
-}
-.ink-end-rise ~ .ink-frame {
-  --say: #e6ecff;
-  --land: #fff;
-  position: relative;
 }
 .ink-end--dark .ink-round,
 .ink-end--blue .ink-round {
@@ -62,94 +48,34 @@
 .ink-end-say {
   margin: 0;
   color: var(--say);
-  font-size: clamp(20px, 6.3vw, 25px);
+  font-size: clamp(19px, 5.6vw, 22px);
   font-weight: 500;
-  line-height: 1.3;
+  line-height: 1.32;
+  opacity: 0.86;
   text-wrap: balance;
-  animation: ink-end-show 0.9s ease-out both;
+  animation: ink-end-show 0.34s ease-out both;
 }
 .ink-end-big {
   margin: 0;
   color: var(--land);
   font-family: 'Fraunces Variable', Georgia, serif;
-  font-weight: 540;
-  letter-spacing: -0.035em;
+  font-weight: 520;
+  letter-spacing: -0.04em;
+  font-size: clamp(32px, 11vw, var(--ink-end-heading));
   line-height: 1.02;
-}
-.ink-end-big > span {
-  position: relative;
-  display: block;
-  font-size: 60px;
   text-wrap: balance;
-}
-.ink-end-big i {
-  display: inline-block;
-  margin-right: 0.24em;
-  font-style: normal;
-}
-.ink-end-big i,
-.ink-end-list span,
-.ink-end-steps p,
-.ink-end-title,
-.ink-end-count {
-  animation: ink-end-word 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  overflow-wrap: anywhere;
+  animation: ink-end-show 0.34s ease-out both;
 }
 .ink-end h1:focus {
   outline: none;
 }
-.ink-end-list {
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
-  margin: 0;
-  color: var(--land);
-  font: 540 clamp(40px, 13.4vw, 54px) / 1 'Fraunces Variable', Georgia, serif;
-  letter-spacing: -0.035em;
-}
-.ink-end-steps {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-.ink-end-steps p {
-  margin: 0;
-  font: 400 clamp(26px, 8.2vw, 33px) / 1.08 'Fraunces Variable', Georgia, serif;
-  letter-spacing: -0.02em;
-  text-wrap: balance;
-}
-.ink-end-count {
-  margin: -8px 0 -8px -6px;
-  color: var(--land);
-  font: 540 clamp(104px, 36vw, 150px) / 0.95 'Fraunces Variable', Georgia, serif;
-  letter-spacing: -0.035em;
-  animation-delay: 0.9s;
-}
-.ink-end-missed {
-  display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
-  gap: 5px;
-  animation: ink-end-show 1.4s 2.2s ease-out both;
-}
-.ink-end-missed i {
-  height: 12px;
-  border-radius: 3px;
-  background: #3a3c44;
-}
-.ink-end-missed.is-many {
-  grid-template-columns: repeat(26, minmax(0, 1fr));
-  gap: 4px 3px;
-}
-.ink-end-missed.is-many i {
-  height: 8px;
-}
-
 /* Questions */
 .ink-end-title {
   margin: 10px 0 0;
-  font: 540 clamp(36px, 11.4vw, 46px) / 1.04 'Fraunces Variable', Georgia, serif;
+  font: 520 clamp(32px, 10vw, 40px) / 1.04 'Fraunces Variable', Georgia, serif;
   letter-spacing: -0.03em;
   text-wrap: balance;
-  animation-delay: 0.3s;
 }
 .ink-end-hint {
   margin: 10px 0 0;
@@ -159,16 +85,16 @@
 .ink-end-opts {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  margin-top: 28px;
+  gap: 8px;
+  margin-top: 24px;
 }
 .ink-end-opts button {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  min-height: 64px;
-  padding: 0 20px;
+  min-height: 58px;
+  padding: 0 18px;
   border: 1.5px solid var(--edge);
   border-radius: 20px;
   background: var(--fill);
@@ -177,10 +103,18 @@
   text-align: left;
   cursor: pointer;
 }
+.ink-end-opts--compact {
+  gap: 8px;
+  margin-top: 18px;
+}
+.ink-end-opts--compact button {
+  min-height: 48px;
+  padding-block: 7px;
+}
 .ink-end-opts button[aria-checked='true'] {
-  border-color: #f7f5f0;
-  background: #f7f5f0;
-  color: #101114;
+  border-color: rgb(var(--panel));
+  background: rgb(var(--brand-soft));
+  color: rgb(var(--ink));
 }
 .ink-end-box {
   display: flex;
@@ -189,7 +123,7 @@
   justify-content: center;
   width: 24px;
   height: 24px;
-  border: 2px solid #6a6d77;
+  border: 2px solid rgb(var(--line));
   border-radius: 8px;
   color: #fff;
 }
@@ -214,54 +148,13 @@
   color: #e4e2dc;
 }
 .ink-end-cta {
-  animation: ink-end-show 0.7s ease-out both;
+  animation: ink-end-continue 0.26s ease-out both;
 }
 .ink-end-cta:focus-visible,
 .is-told .ink-end-cta {
   animation: none;
 }
 
-/* Before and after */
-.ink-end-photos {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-}
-.ink-end-photos figure {
-  margin: 0;
-  animation: ink-end-show 0.9s ease-out both;
-}
-.ink-end-photos figure > div {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  height: min(400px, 46dvh);
-  border: 2px dashed #5b5e68;
-  border-radius: 24px;
-  background: #101114;
-  color: #e4e2dc;
-  font-size: 14px;
-  overflow: hidden;
-}
-.ink-end-photos .is-after > div {
-  border-color: rgb(var(--panel, 39 71 176));
-  background: #f7f5f0;
-  color: #1b1c1f;
-}
-.ink-end-photos figure > div:has(img) {
-  border: 0;
-}
-.ink-end-photos img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-.ink-end-photos figcaption {
-  margin-top: 10px;
-  font-size: 18px;
-  font-weight: 700;
-  text-align: center;
-}
 .ink-end-note {
   margin: 8px 0 0;
   font-size: 13px;
@@ -280,13 +173,13 @@
   flex: 1;
   flex-direction: column;
   justify-content: safe center;
-  gap: 12px;
+  gap: 10px;
   min-height: 0;
-  padding: 8px 24px 20px;
+  padding: 0 24px 16px;
 }
 .ink-end-sheet {
   flex: none;
-  padding: 22px 24px max(env(safe-area-inset-bottom), 16px);
+  padding: 18px 24px max(env(safe-area-inset-bottom), 14px);
   border-radius: 32px 32px 0 0;
   background: #f7f5f0;
   color: #1b1c1f;
@@ -302,7 +195,7 @@
   flex-direction: column;
   justify-content: center;
   gap: 3px;
-  height: 76px;
+  height: 68px;
   padding: 0 clamp(8px, 3.4vw, 14px);
   border: 2px solid #e2ddd2;
   border-radius: 20px;
@@ -320,8 +213,8 @@
   font-size: clamp(14px, 4.5vw, 18px);
 }
 .ink-end-when {
-  margin: 16px 0;
-  font-size: 17px;
+  margin: 12px 0 14px;
+  font-size: 16px;
   line-height: 32px;
 }
 .ink-end-when > div {
@@ -343,10 +236,8 @@
 }
 
 /* A tap shows everything that's still on its way. */
-.is-told .ink-end-body *,
-.is-told .ink-end-rise {
-  animation-delay: 0s !important;
-  animation-duration: 0.25s !important;
+.ink-end.is-told .ink-end-body * {
+  animation: none;
 }
 
 @media (max-height: 720px) {
@@ -371,12 +262,6 @@
     min-height: 54px;
     font-size: 17px;
   }
-  .ink-end-missed i {
-    height: 8px;
-  }
-  .ink-end-missed.is-many i {
-    height: 5px;
-  }
   .ink-end-when {
     margin: 10px 0;
     font-size: 15px;
@@ -387,25 +272,17 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .ink-end *,
-  .ink-end-rise {
+  .ink-end * {
     animation: none !important;
   }
 }
-@keyframes ink-end-word {
-  from {
-    opacity: 0;
-    transform: translateY(16px);
-  }
+@keyframes ink-end-continue {
+  from { visibility: hidden; opacity: 0; }
+  to { visibility: visible; opacity: 1; }
 }
 @keyframes ink-end-show {
   from {
     opacity: 0;
-  }
-}
-@keyframes ink-end-up {
-  from {
-    transform: translateY(100%);
   }
 }
 @keyframes ink-end-sheet {
@@ -413,4 +290,56 @@
     opacity: 0;
     transform: translateY(80px);
   }
+}
+
+.ink-end-private {
+  color: rgb(var(--ink-2));
+  font-size: 15px;
+  font-weight: 600;
+  text-align: center;
+}
+
+
+
+.ink-end-body {
+  --ink-scene-inset: 14px;
+}
+.ink-end-spot,
+.ink-end-body > .ink-end-big {
+  padding-inline-start: var(--ink-scene-inset);
+}
+.ink-end-spot {
+  position: relative;
+  text-wrap: pretty;
+}
+
+.ink-end-spot > span {
+  position: absolute;
+  inset: 0.15em auto 0.15em 0;
+  width: 3px;
+  border-radius: 3px;
+  background: currentColor;
+  opacity: 0;
+  animation: ink-read-cue linear;
+}
+
+@keyframes ink-read-cue {
+  0%, 84% { opacity: 0.85; }
+  100% { opacity: 0; }
+}
+
+.ink-end.is-told .ink-end-spot > span {
+  animation: none;
+}
+
+.ink-end--pay .ink-end-sheet {
+  padding-inline: clamp(16px, 6vw, 24px);
+}
+
+.ink-end-when > div + div {
+  margin-top: 5px;
+}
+
+.ink-end-when dd {
+  line-height: 1.35;
 }

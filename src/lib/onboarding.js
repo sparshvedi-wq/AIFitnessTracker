@@ -1,11 +1,12 @@
-import { endingSteps, ENDING_STEPS, isAdult, isTeen } from './ending.js'
+import { endingSteps, ENDING_STEPS } from './ending.js'
+import { isAdult, isTeen } from './ai-privacy.js'
 
 export const ONBOARDING_VERSION = 2
 /** The film the ending replaced. Saved drafts still name these. */
 export const TRIAL_INTRO_STEPS = ['trial-one', 'trial-week', 'trial-weeks', 'trial-year', 'trial-name']
 /** Why someone opened Tally. Each answer gets its own demo straight away. */
 export const REASON_OPTIONS = [
-  ['lift', 'Not sure what to lift', 'help'],
+  ['lift', 'Not sure what workouts to do', 'help'],
   ['time', 'Never enough time', 'clock'],
   ['places', 'Gym some days, home others', 'home'],
   ['consistency', 'I keep falling off', 'repeat'],
@@ -57,7 +58,7 @@ export const PHOTO_AI_STEPS = [
 export const TEEN_PHOTO_STEPS = ['photo-teen', 'photo-teen-saved']
 const teenPhotoSteps = (p) => (p.firstWorkoutPhoto?.id ? TEEN_PHOTO_STEPS : TEEN_PHOTO_STEPS.slice(0, 1))
 const photoSteps = (p, firstRun = false) => [
-  ...(!['manual', 'none'].includes(p.baselineMode) && p.ageGroup !== 'under-13' ? ['photos'] : []),
+  ...(!['manual', 'none'].includes(p.baselineMode) && isAdult(p) ? ['photos'] : []),
   // The look-over steps: while they decide, and after a look-over they chose.
   // Photos kept private (or saved without AI) skip them, Back included.
   ...(firstRun &&
@@ -94,7 +95,7 @@ function firstRunSteps(p, previewPaywall) {
     'goal',
     'goal-moment',
     // Under 18, nobody is asked what they want to look like.
-    ...(['13-17', 'under-13'].includes(p.ageGroup) ? [] : ['physique']),
+    ...(isAdult(p) ? ['physique'] : []),
     // The day they’re doing this for. It comes back before the paywall.
     ...(p.ageGroup === 'under-13'
       ? []
@@ -133,7 +134,7 @@ function firstRunSteps(p, previewPaywall) {
     // Unlock, then a short setup.
     ...(previewPaywall ? [...endingSteps(p), ...PAYWALL_STEPS] : []),
     'starting-weights',
-    ...(isTeen(p) ? teenPhotoSteps(p) : ['photo-choice', ...photoSteps(p, true)]),
+    ...(isTeen(p) ? teenPhotoSteps(p) : isAdult(p) ? ['photo-choice', ...photoSteps(p, true)] : []),
     'ready-demo',
   ]
 }
@@ -152,7 +153,7 @@ export function onboardingSteps(p, { previewPaywall = false } = {}) {
     'age',
     'goal',
     'goal-demo',
-    'physique',
+    ...(isAdult(p) ? ['physique'] : []),
     'experience',
     'rhythm',
     'year-demo',
@@ -167,13 +168,17 @@ export function onboardingSteps(p, { previewPaywall = false } = {}) {
     'variety',
     'about',
     'gender',
-    'photo-demo',
-    'photo-choice',
-    ...photoSteps(p),
+    ...(isAdult(p) ? ['photo-demo', 'photo-choice', ...photoSteps(p)] : []),
     'building-demo',
     'review',
   ]
 }
+/** Guard the resolved screen, including steps renamed by a draft migration. */
+export function beforeAgeConfirmation(step, steps, profile) {
+  const age = steps.indexOf('age')
+  return !isAdult(profile) && !isTeen(profile) && age !== -1 && steps.indexOf(step) > age ? 'age' : step
+}
+
 /** The paywall. Development builds only until a store is connected. */
 export const PAYWALL_STEPS = ['paywall-plans']
 // Six internal chapters keep progress stable across conditional branches.
@@ -342,7 +347,7 @@ export function nextOnboardingStep(step, p, editingGroup = null, options) {
   const steps = onboardingSteps(p, options).filter((s) => !editingGroup || editableStep(s)),
     next = steps[steps.indexOf(step) + 1]
   const finished =
-    (editingGroup === 'goal' && step === 'physique') ||
+    (editingGroup === 'goal' && (step === 'physique' || (step === 'goal' && !isAdult(p)))) ||
     (editingGroup === 'experience' && step === 'experience') ||
     (editingGroup === 'barriers' && step === 'barriers') ||
     (editingGroup === 'variety' && step === 'variety') ||

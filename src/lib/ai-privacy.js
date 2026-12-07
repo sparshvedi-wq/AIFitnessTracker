@@ -17,8 +17,13 @@ export const SETTINGS_AGE_OPTIONS = AGE_OPTIONS.filter(([id]) => id !== 'under-1
 export const isAgeBlocked = (training) =>
   training?.ageBlocked === true || (training?.onboardingAgeConfirmed === true && training.ageGroup === 'under-13')
 
-export const canUseAI = (profile) =>
+export const isAdult = (profile) =>
   profile?.onboardingAgeConfirmed === true && profile.ageGroup === '18+'
+
+export const isTeen = (profile) =>
+  profile?.onboardingAgeConfirmed === true && profile.ageGroup === '13-17'
+
+export const canUseAI = isAdult
 
 export function ageChoiceForRange(selected, range) {
   if (range === 'manual') return { ageGroup: selected, limited: false }
@@ -41,7 +46,8 @@ export function ageProfile(profile, ageGroup) {
   if (ageGroup === '18+') return base
   return {
     ...base,
-    ...(profile.goal === 'Lose weight' ? { goal: 'General fitness', idealPhysique: null } : {}),
+    ...(profile.goal === 'Lose weight' ? { goal: 'General fitness' } : {}),
+    idealPhysique: null,
     weakerSide: '',
     sideTestConfirmed: false,
     confirmedFocus: [],

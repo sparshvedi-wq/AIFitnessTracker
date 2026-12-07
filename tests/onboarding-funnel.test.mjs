@@ -37,7 +37,7 @@ import { planSeconds } from '../src/lib/engine/session-time.js'
 const clock = { today: '2026-11-13', now: new Date('2026-11-13T12:00:00').getTime() }
 
 test('the release lets people start training and reserves the preview paywall for development', () => {
-  const p = defaultState().settings.training
+  const p = ageProfile(defaultState().settings.training, '18+')
   for (const profile of [
     p,
     {
@@ -212,9 +212,10 @@ test('every persuasive line is either the person’s own answer, real arithmetic
 })
 
 test('editing answers bypasses demonstrations and the subscription placeholder', () => {
-  const p = defaultState().settings.training
+  const p = ageProfile(defaultState().settings.training, '18+')
   assert.equal(nextOnboardingStep('goal', p, 'goal'), 'physique')
   assert.equal(nextOnboardingStep('physique', p, 'goal'), 'review')
+  assert.equal(nextOnboardingStep('goal', ageProfile(p, '13-17'), 'goal'), 'review')
   assert.equal(nextOnboardingStep('time', p, 'time'), 'review')
   assert.equal(nextOnboardingStep('rhythm', p, 'rhythm'), 'review')
   assert.equal(nextOnboardingStep('barriers', p, 'barriers'), 'review')

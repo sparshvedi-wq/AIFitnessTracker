@@ -12,6 +12,7 @@ import { photoReviewSlides } from '../src/lib/photo-review.js'
 test('physique preference follows goal, survives restore and never changes training prescription', () => {
   const state = defaultState(),
     profile = state.settings.training
+  profile.onboardingAgeConfirmed = true
   const steps = onboardingSteps(profile)
   assert.deepEqual(steps.slice(steps.indexOf('goal'), steps.indexOf('goal') + 4), ['goal', 'goal-moment', 'physique', 'target'])
   assert.equal(nextOnboardingStep('goal', profile, 'goal'), 'physique')

@@ -155,7 +155,7 @@ export default function PhotoCheckins({
       : 0.8 + (0.2 * (reviewStep + 1)) / (reviewLast + 1)
   }) : null
   const simulate = DEV && synthetic && !liveTest
-  const aiAvailable = canUseAI(p) || (DEV && synthetic)
+  const aiAvailable = canUseAI(p)
   const allowed = all && (simulate || (aiAvailable && consent))
   // First-run setup for adults asks about the AI on its own screens after the
   // photos are taken, so this screen only takes them.

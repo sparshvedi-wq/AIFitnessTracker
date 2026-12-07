@@ -20,7 +20,7 @@ import { endForSwitch } from './lib/workout-switch.js'
 import { feel } from './lib/coach.js'
 import { firstSessionAchievement } from './lib/milestones.js'
 import { isNativeApp, nativeRequest } from './lib/native.js'
-import { isAgeBlocked } from './lib/ai-privacy.js'
+import { isAdult, isAgeBlocked } from './lib/ai-privacy.js'
 import AgeBlocked from './components/AgeBlocked.jsx'
 
 const SessionSetup = lazy(() => import('./components/training/SessionSetup.jsx'))
@@ -172,6 +172,7 @@ export default function App() {
     // A group name opens one answer to edit; anything else (a click event) opens the plan.
     openProfile: (group) => setProfileOpen(typeof group === 'string' ? group : true),
     openCheckins: (id) => {
+      if (!isAdult(state.settings.training)) return
       setPhotoId(typeof id === 'string' ? id : null)
       setPhotosOpen(true)
     },
@@ -249,7 +250,7 @@ export default function App() {
             }}
           />
         )}
-        {photosOpen && <PhotoCheckins initialId={photoId} onClose={() => setPhotosOpen(false)} />}
+        {photosOpen && isAdult(state.settings.training) && <PhotoCheckins initialId={photoId} onClose={() => setPhotosOpen(false)} />}
         {personalOpen && (
           <PersonalSettings
             showPlaces={personalOpen === 'places'}

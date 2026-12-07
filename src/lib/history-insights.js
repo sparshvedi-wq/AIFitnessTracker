@@ -2,13 +2,14 @@ import { addDays } from './date.js'
 import { eventHistory } from './training-events.js'
 import { convertWeight } from './units.js'
 import { metaOf } from './catalog/index.js'
+import { isAdult } from './ai-privacy.js'
 const sets = (e) => (e.sets || []).filter((s) => s.kind !== 'warmup' && (!s.status || s.status === 'done'))
 export function historyTimeline(state, today, { days = 30, filter = 'all', query = '' } = {}) {
   const since = days ? addDays(today, -days + 1) : '2000-01-01'
   const q = query.trim().toLowerCase()
   const workouts = state.workouts.filter((w) => !w.sample && w.date >= since && w.date <= today)
   const events = eventHistory(state.settings.training, today).filter((e) => e.date >= since)
-  const photos = (state.settings.display?.metricLight ? [] : state.checkins).filter(
+  const photos = (isAdult(state.settings.training) && !state.settings.display?.metricLight ? state.checkins : []).filter(
     (c) => !c.synthetic && !c.sample && c.date >= since && c.date <= today,
   )
   const rows = [

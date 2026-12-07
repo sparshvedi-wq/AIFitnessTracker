@@ -125,7 +125,7 @@ test('every demo holds Continue long enough to see it, and no question waits', (
 })
 
 test('the workout under each question only names answers already given', () => {
-  const base = { ...defaultState().settings.training, goal: 'Build muscle', minutes: 45, location: 'gym' }
+  const base = { ...defaultState().settings.training, goal: 'Build muscle', minutes: 45, location: 'gym', onboardingAgeConfirmed: true }
   const ids = (step, p = base) => dockChips(step, p).map((c) => c.id)
   // On the first question only the goal is known; nothing else reads as an answer yet.
   assert.deepEqual(ids('goal'), ['goal'])

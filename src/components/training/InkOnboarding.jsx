@@ -6,6 +6,8 @@ import { useEffect, useState } from 'react'
 import './ink-onboarding.css'
 import './ink-look.css'
 import { answersLook } from '../../lib/look.js'
+import { isAdult, isTeen } from '../../lib/ai-privacy.js'
+import { eventOf, sportMoment } from '../../lib/ending.js'
 import { ONBOARDING_ART } from '../../lib/onboarding-art.js'
 import { PHOTO_AI_STEPS, REASON_OPTIONS, REASON_BARRIERS } from '../../lib/onboarding.js'
 import { EXPERIENCE_OPTIONS, TIME_OPTIONS, VARIETY_OPTIONS } from '../../lib/onboarding-questions.js'
@@ -21,9 +23,7 @@ import {
   inkProgress,
   pageRows,
   sportLabel,
-  sportPhrase,
   weekDays,
-  weekLine,
   writingLines,
 } from '../../lib/onboarding-ink.js'
 import { HEALTH_NOTICE, InfoButton } from '../AppInformation.jsx'
@@ -36,7 +36,6 @@ import Sign from './InkSignature.jsx'
 import { Age, ExactAge, Target, TargetEvent } from './InkTarget.jsx'
 import { PhotoAllow, PhotoAsk, PhotoNext, PhotoOffer, PhotoRead, PhotoRest, PhotoTop } from './InkPhotoAI.jsx'
 import { TeenPhoto, TeenSaved } from './InkTeenPhoto.jsx'
-import { eventOf } from '../../lib/ending.js'
 import { reducedMotion } from './story-kit.jsx'
 import { CHECK, Kicker, Option, Svg, Text, Title, delay, firstName } from './ink-kit.jsx'
 
@@ -108,19 +107,27 @@ function Week({ days, height = 120, missed = -1 }) {
 function Hook({ headingRef }) {
   return (
     <>
-      <div className="ink-open-mark" role="img" aria-label="The Tally mark turns into a rising graph">
-        {[60, 95, 130, 175].map((h, i) => (
-          <i key={h} className="ink-open-bar" style={{ left: 30 + i * 50, '--h': `${h}px`, animationDelay: `${i * 0.1}s` }} />
-        ))}
-        <i className="ink-open-base" />
-        <div className="ink-open-slash">
-          <i />
-        </div>
-      </div>
+      <svg className="ink-open-mark" viewBox="0 0 240 236" role="img" aria-label="The Tally mark turns into a rising graph">
+        <g className="ink-open-logo">
+          <g transform="translate(25 45) scale(6.8)" fill="none" strokeLinecap="round">
+            <path d="M5 3c.4 5 .2 11-.3 16M11 2c.3 6 .1 12-.2 17M17 3c.2 5 .3 11 0 16M23 2c.3 6 0 12-.3 17" stroke="#ECE9E2" strokeWidth="2.2" />
+          </g>
+        </g>
+        <g className="ink-open-graph">
+          {[60, 90, 120, 150].map((height, i) => (
+            <rect key={height} className="ink-open-bar" x={30 + i * 50} y={56} width={18} height={150} rx={9}
+              style={{ '--rise': height / 150, animationDelay: i * 0.1 + 's' }} />
+          ))}
+          <path className="ink-open-base" d="M9 216h222" />
+        </g>
+        <g className="ink-open-arrow">
+          <path d="M1 15c8-3 17-7 26-11" />
+          <path className="ink-open-head" d="M24.4 3.4 27 4l-1.1 2.5" />
+        </g>
+      </svg>
       <Title headingRef={headingRef} big className="ink-rise ink-open-title">
-        Build the body you want.
+        Build a plan that fits you.
       </Title>
-      <p className="ink-open-sub">A plan that adapts to you.</p>
     </>
   )
 }
@@ -185,15 +192,26 @@ function Bars({ even, label }) {
     </div>
   )
 }
-function Stakes({ headingRef }) {
+function Stakes({ headingRef, profile }) {
+  const tried = profile.triedBefore || []
+  const first = tried[0]
+  const friction = {
+    random: 'Hard to see what to repeat',
+    videos: 'Hard to fit videos to your week',
+    friend: 'Their setup may be different',
+    app: 'The plan may ignore your equipment',
+    classes: 'Fixed times can get in the way',
+    none: 'Hard to know where to start',
+  }[first] || 'Hard to tell which moves fit'
+  const signals = [friction, 'Sessions can be hard to repeat', 'Progress can be hard to see']
   return (
     <>
       <Title headingRef={headingRef} big className="ink-rise" style={{ marginTop: 18 }}>
-        One-size plans train you unevenly.
+        A routine has to fit your week.
       </Title>
       <Bars label="Illustration: chest and arms get most of the work, while back, core and legs get little" />
       <ul className="ink-open-costs">
-        {['Disproportionate', 'Long plateaus', 'Slower to your goals'].map((line, i) => (
+        {signals.map((line, i) => (
           <li key={line} style={{ animationDelay: `${1.3 + i * 0.3}s` }}>
             <i />
             {line}
@@ -211,17 +229,11 @@ function Adapts({ headingRef }) {
         Tally trains all of you.
       </Title>
       <Bars even label="The same muscle groups, now trained evenly" />
-      <p className="ink-open-line">It adapts every workout, so you hit your goals faster.</p>
+      <p className="ink-open-line">The plan adjusts as your time, equipment, and training change.</p>
     </>
   )
 }
 
-const REASON_REPLY = {
-  lift: 'Good. That’s the part we take off your hands.',
-  time: 'You have more than you think.',
-  places: 'Then your plan comes with you.',
-  consistency: 'That was the plan’s fault, not yours.',
-}
 function Reason({ headingRef, profile, set }) {
   return (
     <>
@@ -243,7 +255,6 @@ function Reason({ headingRef, profile, set }) {
               >
                 <Text title={label} />
               </Option>
-              {on && <p className="ink-reply">{REASON_REPLY[id]}</p>}
             </div>
           )
         })}
@@ -253,7 +264,7 @@ function Reason({ headingRef, profile, set }) {
 }
 
 const REASON_MOMENT = {
-  lift: { art: 'goal', cover: true, title: 'Never guess again.', line: 'Walk in. It’s already decided.' },
+  lift: { art: 'goal', title: 'Know where to start.', line: 'Take the first step with a workout you can picture doing.' },
   time: { art: 'time', title: 'Short days still count.', line: 'Fifteen minutes? There’s a workout for that.', clock: true },
   places: { art: 'location', title: 'Gym or living room.', line: 'You never lose your place.' },
   consistency: { art: 'rhythm', cover: true, title: 'Missed days don’t undo anything.', line: 'You just pick up again.' },
@@ -266,7 +277,7 @@ function ReasonMoment({ headingRef, profile }) {
         {m.clock && (
           <svg className="ink-ring-clock" width="96" height="96" viewBox="0 0 104 104" aria-hidden="true">
             <circle cx="52" cy="52" r="48" fill="#FCFAF5" />
-            <circle cx="52" cy="52" r="48" fill="none" stroke="#345CD6" strokeWidth="6" strokeLinecap="round" strokeDasharray="302" strokeDashoffset="75" transform="rotate(-90 52 52)" />
+            <circle cx="52" cy="52" r="48" fill="none" stroke="rgb(var(--panel))" strokeWidth="6" strokeLinecap="round" strokeDasharray="302" strokeDashoffset="75" transform="rotate(-90 52 52)" />
             <path d="M52 30v22l13 9" fill="none" stroke="#1B1C1F" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
         )}
@@ -302,7 +313,6 @@ function About({ headingRef, name, setName, onPrimary }) {
         }}
         enterKeyHint="next"
       />
-      <p className="ink-hint">Only used to say hi. Skip it if you like.</p>
     </>
   )
 }
@@ -317,16 +327,19 @@ function Hello({ headingRef, name }) {
       <p className="ink-line ink-rise" style={{ ...delay(0.3), fontSize: 26, color: 'rgb(var(--ink-2))' }}>
         Let’s build this around you.
       </p>
-      <Stage src={ART.rhythm} cover style={{ flex: 1, minHeight: 200, marginTop: 22 }} />
+      <Stage src={ART.rhythm} style={{ flex: 1, minHeight: 160, marginTop: 18 }} />
     </>
   )
 }
 
+const TEEN_GOAL_ART = { 'Build muscle': 'experience', 'Get stronger': 'review', 'General fitness': 'rhythm' }
+
 function Goal({ headingRef, profile, set }) {
+  const teen = isTeen(profile)
   const options = [
     ['Build muscle', 'Build muscle', 'muscle'],
     ['Get stronger', 'Get stronger', 'strength'],
-    ...(profile.onboardingAgeConfirmed === true && profile.ageGroup === '18+' ? [['Lose weight', 'Lose weight', 'weight']] : []),
+    ...(isAdult(profile) ? [['Lose weight', 'Lose weight', 'weight']] : []),
     ['General fitness', 'Feel fitter', 'goal'],
   ]
   return (
@@ -336,9 +349,10 @@ function Goal({ headingRef, profile, set }) {
       <div className="ink-grid" role="radiogroup" aria-label="Main goal">
         {options.map(([id, label, art]) => {
           const on = Boolean(profile.picked?.goal) && profile.goal === id
+          const scene = (teen && TEEN_GOAL_ART[id]) || art
           return (
             <button key={id} type="button" role="radio" aria-checked={on} className={`ink-card ${on ? 'is-on' : ''}`} style={{ height: options.length > 3 ? 'min(200px, 24dvh)' : 'min(210px, 25dvh)' }} onClick={() => set({ goal: id, picked: { ...profile.picked, goal: true } })}>
-              <img src={ART[art]} alt="" className={art === 'goal' ? 'is-cover' : ''} />
+              <img src={ART[scene]} alt="" className={scene === 'goal' ? 'is-cover' : ''} />
               <span>{label}</span>
               {on && (
                 <span className="ink-check">
@@ -354,19 +368,21 @@ function Goal({ headingRef, profile, set }) {
 }
 
 const GOAL_MOMENT = {
-  'Get stronger': { art: 'strength', title: 'Stronger, for real life.', chips: ['Shopping in one trip', 'Stairs feel easy', 'Standing taller'] },
-  'Build muscle': { art: 'muscle', title: 'Muscle you can see.', chips: ['Clothes fit better', 'Stronger every month', 'Standing taller'] },
-  'Lose weight': { art: 'weight', title: 'Lighter, and stronger too.', chips: ['More energy', 'Clothes fit better', 'Moving feels easier'] },
-  'General fitness': { art: 'goal', title: 'Fitter, for everyday life.', chips: ['More energy', 'Stairs feel easy', 'Moving feels good'] },
+  'Get stronger': { art: 'strength', title: 'Stronger, for real life.', chip: 'Strength you can use' },
+  'Build muscle': { art: 'muscle', title: 'Build muscle through practice.', chip: 'Sets you can build on' },
+  'Lose weight': { art: 'weight', title: 'Find a rhythm you can keep.', chip: 'Fit sessions into your week' },
+  'General fitness': { art: 'goal', title: 'Fitter, for everyday life.', chip: 'More energy for your day' },
 }
 function GoalMoment({ headingRef, profile }) {
   const m = GOAL_MOMENT[profile.goal] || GOAL_MOMENT['General fitness']
+  const teen = isTeen(profile)
+  const art = (teen && TEEN_GOAL_ART[profile.goal]) || m.art
+  const teenChip = { 'Get stronger': 'Learn the moves', 'General fitness': 'Find what you enjoy' }
+  const chip = (teen && teenChip[profile.goal]) || m.chip
   return (
     <>
-      <Stage src={ART[m.art]} cover={m.art === 'goal'} height="min(440px, 50dvh)" style={{ marginTop: 18 }}>
-        <span className="ink-chip" style={{ left: 14, top: 36, ...delay(0.5) }}>{m.chips[0]}</span>
-        <span className="ink-chip" style={{ right: 14, top: '45%', ...delay(0.8) }}>{m.chips[1]}</span>
-        <span className="ink-chip ink-chip--ink" style={{ left: 14, bottom: 48, ...delay(1.1) }}>{m.chips[2]}</span>
+      <Stage src={ART[art]} cover={art === 'goal'} height="min(390px, 44dvh)" style={{ marginTop: 18 }}>
+        <span className="ink-chip" style={{ left: 12, bottom: 12, ...delay(0.35) }}>{chip}</span>
       </Stage>
       <Title headingRef={headingRef} big className="ink-rise" style={{ marginTop: 24 }}>
         {m.title}
@@ -600,7 +616,6 @@ function Time({ headingRef, profile, set }) {
           <Text title="It varies" />
         </Option>
       </div>
-      <p className="ink-hint">You can change this any day.</p>
     </>
   )
 }
@@ -618,7 +633,7 @@ function TimeMoment({ headingRef, profile }) {
       <div style={{ position: 'relative', width: 'min(290px, 34dvh)', aspectRatio: '1', margin: '40px auto 0' }}>
         <svg width="100%" height="100%" viewBox="0 0 300 300" aria-hidden="true" style={{ position: 'absolute', inset: 0 }}>
           <circle cx="150" cy="150" r="130" fill="none" stroke="#2A2B30" strokeWidth="16" />
-          <circle cx="150" cy="150" r="130" fill="none" stroke="#7AA2FF" strokeWidth="16" strokeLinecap="round" strokeDasharray="817" strokeDashoffset={817 * (1 - share)} transform="rotate(-90 150 150)" style={{ animation: 'ink-arc 1.6s .2s cubic-bezier(.2,.7,.2,1) both' }} />
+          <circle cx="150" cy="150" r="130" fill="none" stroke="var(--ink-accent-on-dark)" strokeWidth="16" strokeLinecap="round" strokeDasharray="817" strokeDashoffset={817 * (1 - share)} transform="rotate(-90 150 150)" style={{ animation: 'ink-arc 1.6s .2s cubic-bezier(.2,.7,.2,1) both' }} />
         </svg>
         <div className="ink-stage" style={{ position: 'absolute', inset: '11%', borderRadius: '50%', background: '#F4F1EA' }}>
           <img src={ART.goal} alt="" className="is-cover" />
@@ -733,26 +748,25 @@ function When({ headingRef, profile, set }) {
               <svg width="120" height="70" viewBox="0 0 120 70" fill="none" aria-hidden="true">
                 <path d="M8 64 A 52 52 0 0 1 112 64" stroke="currentColor" strokeOpacity="0.35" strokeWidth="2" strokeDasharray="3 6" strokeLinecap="round" />
                 <line x1="2" y1="64" x2="118" y2="64" stroke="currentColor" strokeOpacity="0.35" strokeWidth="2" strokeLinecap="round" />
-                <circle cx={cx} cy={cy} r="11" fill={id === 'varies' ? 'currentColor' : on ? '#7AA2FF' : '#345CD6'} fillOpacity={id === 'varies' ? 0.5 : 1} />
+                <circle cx={cx} cy={cy} r="11" fill={id === 'varies' ? 'currentColor' : on ? 'rgb(var(--accent))' : 'rgb(var(--panel))'} fillOpacity={id === 'varies' ? 0.5 : 1} />
               </svg>
               {label}
             </button>
           )
         })}
       </div>
-      <p className="ink-hint">We’ll plan around it.</p>
     </>
   )
 }
 
 function BusyMoment({ headingRef, goalMode, weeklyGoal }) {
-  const days = weekDays(goalMode === 'target' ? Math.max(3, weeklyGoal) : 3)
+  const days = weekDays(goalMode === 'target' ? weeklyGoal : 3)
   const missed = days.findIndex((on, i) => on && i > 0)
   return (
     <>
       <div style={{ marginTop: 'min(60px, 6dvh)' }}>
         <svg width="100%" height="56" viewBox="0 0 342 60" preserveAspectRatio="none" fill="none" aria-hidden="true">
-          <path d="M24 44 C 60 4, 100 4, 122 30 S 190 60, 220 30 S 290 4, 318 40" stroke="#7AA2FF" strokeWidth="4" strokeLinecap="round" />
+          <path d="M24 44 C 60 4, 100 4, 122 30 S 190 60, 220 30 S 290 4, 318 40" stroke="var(--ink-accent-on-dark)" strokeWidth="4" strokeLinecap="round" />
         </svg>
         <Week days={days.map((on, i) => on && i !== missed)} missed={missed} height="min(128px, 16dvh)" />
       </div>
@@ -882,16 +896,15 @@ function Priority({ headingRef, profile, set }) {
 }
 
 function SportMoment({ headingRef, profile }) {
-  const sport = sportPhrase(profile)
+  const { lead, line } = sportMoment(profile)
+  const art = profile.sports?.length === 1 && profile.sports[0] === 'tennis' ? ART.priority : ART.sports
   return (
     <>
-      <Stage src={ART.priority} height="min(440px, 50dvh)" style={{ marginTop: 18 }} />
-      <Title headingRef={headingRef} big className="ink-rise" style={{ marginTop: 24 }}>
-        Stronger where it counts.
+      <Stage src={art} height="min(320px, 31dvh)" style={{ marginTop: 14 }} />
+      <Title headingRef={headingRef} big className="ink-rise" style={{ marginTop: 20 }}>
+        {lead}
       </Title>
-      <p className="ink-line ink-rise" style={delay(0.3)}>
-        And still fresh for {sport || 'your sport'}.
-      </p>
+      <p className="ink-line ink-rise" style={delay(0.25)}>{line}</p>
     </>
   )
 }
@@ -950,7 +963,7 @@ function VarietyMoment({ headingRef, profile }) {
         </div>
         <div className="ink-stage ink-rise" style={{ position: 'absolute', left: '22%', top: 0, width: '56%', height: '88%', background: '#F4F1EA', border: '3px solid #1B1C1F', boxShadow: '0 18px 40px rgb(0 0 0 / .45)', ...delay(0.3) }}>
           <img src={ART.priority} alt="" />
-          <span className="ink-chip" style={{ left: 12, bottom: 12, background: '#7AA2FF', fontSize: 13, ...delay(0.8) }}>
+          <span className="ink-chip" style={{ left: 12, bottom: 12, background: 'var(--ink-accent-on-dark)', fontSize: 13, ...delay(0.8) }}>
             {familiar ? 'Old favourite' : 'Something new'}
           </span>
         </div>
@@ -981,7 +994,7 @@ function Writing({ headingRef, profile, goalMode, weeklyGoal, onNext }) {
           {[0, 1, 2, 3].map((i) => (
             <i key={i} style={{ width: 12, borderRadius: 6, transformOrigin: 'top', animation: `ink-draw .35s ${0.1 + i * 0.5}s ease-out both` }} />
           ))}
-          <b style={{ width: 164, height: 12, borderRadius: 6, background: '#7AA2FF', animationDelay: '2.1s' }} />
+          <b style={{ width: 164, height: 12, borderRadius: 6, background: 'var(--ink-accent-on-dark)', animationDelay: '2.1s' }} />
         </div>
       </div>
       <Title headingRef={headingRef} style={{ marginTop: 50, textAlign: 'center' }}>
@@ -1001,20 +1014,18 @@ function Writing({ headingRef, profile, goalMode, weeklyGoal, onNext }) {
   )
 }
 
-function PlanReady({ headingRef, profile, goalMode, weeklyGoal }) {
+function PlanReady({ headingRef, profile }) {
+  const title = {
+    lift: 'You know where to begin.',
+    time: 'There’s room for this in your life.',
+    places: 'A fresh start, wherever you are.',
+    consistency: 'This time, you can keep coming back.',
+  }[profile.onboardingReason] || 'Here’s to what comes next.'
   return (
     <>
-      <Stage src={ART.welcome} cover height="min(290px, 33dvh)" style={{ marginTop: 18 }} />
+      <Stage src={ART.welcome} height="min(300px, 39dvh)" style={{ marginTop: 16 }} />
       <Kicker accent>Your plan is ready</Kicker>
-      <Title headingRef={headingRef} big>
-        Your week is taken care of.
-      </Title>
-      <div style={{ marginTop: 18 }}>
-        <Week days={weekDays(goalMode === 'target' ? weeklyGoal : 0)} height={52} />
-      </div>
-      <p className="ink-line ink-rise" style={{ color: 'rgb(var(--ink-2))', fontSize: 22, ...delay(0.6) }}>
-        {weekLine(profile, { goalMode, weeklyGoal })}
-      </p>
+      <Title headingRef={headingRef} big>{title}</Title>
     </>
   )
 }
@@ -1066,7 +1077,7 @@ function LearnsMoment({ headingRef, goalMode, weeklyGoal }) {
                   {Array.from({ length: g.marks }, (_, m) => (
                     <i key={m} />
                   ))}
-                  {g.done && <b style={hero ? { background: '#7AA2FF' } : undefined} />}
+                  {g.done && <b style={hero ? { background: 'var(--ink-accent-on-dark)' } : undefined} />}
                 </div>
               ))}
             </div>
@@ -1080,19 +1091,21 @@ function LearnsMoment({ headingRef, goalMode, weeklyGoal }) {
   )
 }
 
-function Projection({ headingRef, name }) {
+function Projection({ headingRef, name, profile }) {
   const first = firstName(name)
+  const finish = { 'Build muscle': 'Build on those sets', 'Get stronger': 'Build strength steadily', 'Lose weight': 'Find a routine that fits' }[profile.goal] || 'Feel fitter over time'
+  const art = (isTeen(profile) && TEEN_GOAL_ART[profile.goal]) || 'strength'
   return (
     <>
       <Title headingRef={headingRef} style={{ marginTop: 26 }}>
         {first ? `Here’s where this goes, ${first}.` : 'Here’s where this goes.'}
       </Title>
-      <div className="ink-projection" style={{ height: 'min(390px, 46dvh)' }} role="img" aria-label="Today, a month in, and three months in, getting stronger">
+      <div className="ink-projection" style={{ height: 'min(390px, 46dvh)' }} role="img" aria-label={'Get started, find your rhythm, then ' + finish.toLowerCase()}>
         <div className="ink-projection-cols">
           {[
             [ART.neutral, 'Starting point', 0, ''],
-            [ART.goal, 'Moves feel natural', 0.12, ''],
-            [ART.strength, 'Stronger than today', 0.24, 'is-ink'],
+            [ART.goal, 'Practice the moves', 0.12, ''],
+            [ART[art], finish, 0.24, 'is-ink'],
           ].map(([src, label, lift, tone], i) => (
             <div key={label} style={{ paddingBottom: `${lift * 200}px` }}>
               <span className={`ink-projection-chip ${tone}`} style={delay(0.6 + i * 0.35)}>
@@ -1103,14 +1116,11 @@ function Projection({ headingRef, name }) {
           ))}
         </div>
         <div className="ink-projection-foot">
-          <span>Today</span>
-          <span>A month in</span>
-          <span style={{ color: '#2848AA' }}>Three months in</span>
+          <span>Get started</span>
+          <span>Find a rhythm</span>
+          <span style={{ color: 'rgb(var(--accent-ink))' }}>Build on it</span>
         </div>
       </div>
-      <p className="ink-hint" style={{ marginLeft: 0, fontSize: 14 }}>
-        Everyone’s pace is different. Showing up is what counts.
-      </p>
     </>
   )
 }
@@ -1123,9 +1133,7 @@ function Pledge({ headingRef, profile, set }) {
     <>
       <Kicker>Your plan</Kicker>
       <Title headingRef={headingRef}>When’s your first workout?</Title>
-      <p className="ink-hint" style={{ marginLeft: 0 }}>
-        People who pick a time are far more likely to show up.
-      </p>
+
       <div className="ink-opts" role="radiogroup" aria-label="First workout">
         {FIRST_SESSION_OPTIONS.map(([id, label]) => (
           <Option key={id} on={when === id} onClick={() => set({ firstSession: id })} icon={<span className="ink-opt-icon"><Svg d={PLEDGE_ICON[id]} /></span>}>
@@ -1148,7 +1156,7 @@ function Signed({ headingRef, name }) {
             <i />
             <i />
             <i />
-            <b style={{ background: '#7AA2FF', animationDelay: `${0.2 + i * 0.3}s` }} />
+            <b style={{ background: 'var(--ink-accent-on-dark)', animationDelay: `${0.2 + i * 0.3}s` }} />
           </div>
         ))}
       </div>
@@ -1198,17 +1206,16 @@ function Gender({ headingRef, profile, set }) {
       <Title headingRef={headingRef}>How do you describe yourself?</Title>
       <div className="ink-opts" role="radiogroup" aria-label="Gender">
         {['Woman', 'Man', 'Non-binary', 'Prefer not to say'].map((v) => (
-          <Option key={v} ring on={Boolean(profile.picked?.gender) && profile.gender === v} onClick={() => set({ gender: v, picked: { ...profile.picked, gender: true } })}>
+          <Option key={v} ring className={v === 'Prefer not to say' ? 'ink-opt--secondary' : ''} on={Boolean(profile.picked?.gender) && profile.gender === v} onClick={() => set({ gender: v, picked: { ...profile.picked, gender: true } })}>
             <Text title={v} />
           </Option>
         ))}
       </div>
-      <p className="ink-hint">So your first weights, and what we say, fit you.</p>
     </>
   )
 }
 
-function Manual({ headingRef, profile, manualEntry, set, onPhotos, onSkip }) {
+function Manual({ headingRef, manualEntry, set, onPhotos, onSkip }) {
   return (
     <>
       <Kicker accent>Quick setup</Kicker>
@@ -1216,7 +1223,7 @@ function Manual({ headingRef, profile, manualEntry, set, onPhotos, onSkip }) {
       <div style={{ marginTop: 18 }}>
         <ManualBaselineFields value={manualEntry} onChange={(entry) => set({ manualEntry: entry })} />
       </div>
-      {profile.ageGroup !== 'under-13' && (
+      {onPhotos && (
         <button type="button" className="ink-link" onClick={onPhotos}>
           Use photos instead
         </button>
@@ -1332,6 +1339,7 @@ export default function InkOnboarding(props) {
   const dark = INK_DARK_STEPS.includes(step) || ['welcome', 'stakes'].includes(step)
   const { chapter, marks } = inkProgress(step, steps)
   const disabled =
+    (step === 'tried' && !profile.triedBefore?.length) ||
     (step === 'reason' && !profile.onboardingReason) ||
     (step === 'age' && (checkingAge || !profile.onboardingAgeConfirmed)) ||
     (['home-loads', 'home-kettlebells'].includes(step) && !environmentValid) ||

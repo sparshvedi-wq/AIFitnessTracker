@@ -1,6 +1,7 @@
 // Progress: lifts, muscles or workouts, one at a time.
 
 import { useMemo, useState } from 'react'
+import { isAdult } from '../lib/ai-privacy.js'
 import { useApp } from '../store/AppContext.jsx'
 import { addDays, labelForKey, shortLabel } from '../lib/date.js'
 import { LOGGED_WORKOUT, fmtNum, isAssisted, weekStart } from '../lib/workout.js'
@@ -361,7 +362,7 @@ function AllWorkouts({ onClose, onOpen }) {
     () => historyTimeline(state, today, { days, filter, query }).rows,
     [state, today, days, filter, query],
   )
-  const types = TYPES.filter(([id]) => id !== 'photo' || !state.settings.display.metricLight)
+  const types = TYPES.filter(([id]) => id !== 'photo' || (isAdult(state.settings.training) && !state.settings.display.metricLight))
   return (
     <Modal open onClose={onClose} title="All workouts">
       <input

@@ -55,7 +55,7 @@ test('finishing setup requires a real three-view baseline or a valid manual alte
   assert.equal(hasStartingProfile({ baselinePhotoId: 'missing' }, [photo]), false)
   assert.equal(hasStartingProfile({ baselineMode: 'photos' }, [{ ...photo, photoCount: 2 }]), false)
   assert.ok(
-    onboardingSteps({ ...defaultState().settings.training, baselineMode: 'manual' }).includes('manual'),
+    onboardingSteps({ ...defaultState().settings.training, ageGroup: '18+', onboardingAgeConfirmed: true, baselineMode: 'manual' }).includes('manual'),
   )
 })
 

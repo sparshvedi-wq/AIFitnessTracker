@@ -4,6 +4,9 @@
    the few dark "moment" screens are ink in both themes. */
 
 .ink {
+  --ink-accent-on-dark: color-mix(in srgb, rgb(var(--panel, 39 71 176)) 52%, white);
+  --ink-art-paper: color-mix(in srgb, #f5f0e5 89%, rgb(var(--panel, 39 71 176)));
+  --ink-art-paper-light: color-mix(in srgb, #fcfaf5 94%, rgb(var(--panel, 39 71 176)));
   position: fixed;
   inset: 0;
   z-index: 40;
@@ -154,7 +157,7 @@
   background: #f4f1ea;
 }
 .ink--dark .ink-group > b {
-  background: #7aa2ff;
+  background: var(--ink-accent-on-dark);
 }
 .ink-group--lg {
   width: 64px;
@@ -216,9 +219,10 @@
   color: rgb(var(--accent-ink));
   font-family: 'Fraunces Variable', Georgia, serif;
   font-size: 23px;
-  font-style: italic;
+  font-style: normal;
   line-height: 1.2;
 }
+
 .ink--dark .ink-line {
   color: #a9c1ff;
 }
@@ -270,6 +274,7 @@
   overflow: hidden;
   border-radius: 28px;
   background: #ebe7de;
+  background: var(--ink-art-paper, #ebe7de);
 }
 .ink-stage img {
   position: absolute;
@@ -281,6 +286,14 @@
 }
 .ink-stage img.is-cover {
   object-fit: cover;
+  object-position: center;
+}
+@media (max-width: 380px) {
+  .ink-stage img.is-cover,
+  .ink .ink-card img.is-cover,
+  .ink .ink-projection-cols img.is-cover {
+    object-fit: contain;
+  }
 }
 .ink-chip {
   position: absolute;
@@ -296,6 +309,11 @@
 .ink-chip--ink {
   background: #1b1c1f;
   color: #f4f1ea;
+}
+
+.ink-opt--secondary:not(.is-on) {
+  min-height: 52px;
+  background: transparent;
 }
 
 /* Options */
@@ -396,12 +414,14 @@
   border: 2px solid transparent;
   border-radius: 24px;
   background: #ebe7de;
+  background: var(--ink-art-paper, #ebe7de);
   color: #1b1c1f;
   cursor: pointer;
 }
 .ink-card.is-on {
-  border-color: rgb(var(--ink));
+  border-color: rgb(var(--panel));
   background: #fcfaf5;
+  background: var(--ink-art-paper-light, #fcfaf5);
 }
 .ink-card img {
   position: absolute;
@@ -496,7 +516,7 @@
   color: rgb(var(--accent-ink));
   font-family: 'Fraunces Variable', Georgia, serif;
   font-size: 19px;
-  font-style: italic;
+  font-style: normal;
   line-height: 1.3;
   animation: ink-rise 0.35s ease-out both;
 }
@@ -563,6 +583,15 @@
 .ink-legal-links > * {
   min-height: 32px;
 }
+.ink--dark .ink-legal {
+  color: #c8c5bd;
+}
+.ink--dark .ink-legal-links a,
+.ink--dark .ink-legal-links button {
+  color: var(--ink-accent-on-dark);
+}
+
+
 
 /* Big tally (how often) */
 .ink-often {
@@ -641,7 +670,7 @@
 .ink-day > i {
   position: absolute;
   inset: 0;
-  background: rgb(var(--ink));
+  background: rgb(var(--panel));
   transform-origin: bottom;
   animation: ink-fill 0.5s ease-out both;
 }
@@ -665,7 +694,7 @@
   border: 2px dashed #8d8a83;
 }
 .ink--dark .ink-day > i {
-  background: #f4f1ea;
+  background: var(--ink-accent-on-dark);
 }
 .ink--dark .ink-week span {
   color: #8d8a83;
@@ -984,7 +1013,7 @@
 .ink-writing span:last-child {
   font-family: 'Fraunces Variable', Georgia, serif;
   font-size: 23px;
-  font-style: italic;
+  font-style: normal;
   animation: ink-write 0.7s ease-out both;
 }
 .ink-tick {
@@ -995,7 +1024,7 @@
   width: 26px;
   height: 26px;
   border-radius: 13px;
-  background: #7aa2ff;
+  background: var(--ink-accent-on-dark);
   color: #1b1c1f;
   animation: ink-pop 0.3s ease-out both;
 }
@@ -1021,7 +1050,7 @@
   left: -4px;
   height: 3px;
   border-radius: 2px;
-  background: #7aa2ff;
+  background: var(--ink-accent-on-dark);
   transform-origin: left;
   animation: ink-grow-x 0.4s ease-out both;
   animation-delay: inherit;
@@ -1075,6 +1104,7 @@
   border: 1.5px solid rgb(var(--line));
   border-radius: 28px;
   background: #fcfaf5;
+  background: var(--ink-art-paper-light, #fcfaf5);
   color: #1b1c1f;
 }
 .ink-projection-cols {
@@ -1535,95 +1565,88 @@
 /* The opening: the Tally mark grows into a graph, then what they've tried,
    what one-size plans cost and how Tally fixes it. */
 .ink-open-mark {
-  position: relative;
-  flex: 1;
-  min-height: 200px;
-  max-height: 320px;
-  width: 240px;
-  align-self: center;
-  margin-top: 12px;
-}
-.ink-open-mark > * {
   --fly: 7s;
+  display: block;
+  flex: none;
+  width: min(240px, 31dvh, 70vw);
+  height: auto;
+  align-self: center;
+  margin-top: clamp(6px, 3dvh, 24px);
+}
+.ink-open-logo {
+  animation: ink-open-logo var(--fly) ease-in-out infinite both;
+}
+.ink-open-graph {
+  animation: ink-open-graph var(--fly) ease-in-out infinite both;
+}
+@keyframes ink-open-logo {
+  0%, 24% { opacity: 1; }
+  32%, 92% { opacity: 0; }
+  100% { opacity: 1; }
+}
+@keyframes ink-open-graph {
+  0%, 40% { opacity: 0; }
+  46%, 87% { opacity: 1; }
+  92%, 100% { opacity: 0; }
 }
 .ink-open-bar {
-  position: absolute;
-  bottom: 30px;
-  width: 18px;
-  height: 150px;
-  border-radius: 9px;
-  background: #f7f5f0;
-  transform-origin: bottom;
+  fill: #f7f5f0;
+  transform-box: fill-box;
+  transform-origin: center bottom;
   animation: ink-open-bar var(--fly) cubic-bezier(0.6, 0, 0.2, 1) infinite both;
 }
 .ink-open-base {
-  position: absolute;
-  right: 6px;
-  bottom: 20px;
-  left: 6px;
-  height: 6px;
-  border-radius: 3px;
-  background: #f7f5f0;
-  transform: scaleX(0);
+  fill: none;
+  stroke: #f7f5f0;
+  stroke-width: 6;
+  stroke-linecap: round;
+  transform-origin: 120px 216px;
   animation: ink-open-base var(--fly) cubic-bezier(0.6, 0, 0.2, 1) infinite both;
 }
-.ink-open-slash {
-  position: absolute;
-  bottom: 96px;
-  left: 5px;
-  width: 230px;
-  height: 14px;
-  border-radius: 7px;
-  background: #93b1ff;
-  box-shadow: 0 0 30px 4px rgba(147, 177, 255, 0.35);
-  transform: rotate(-24deg) scaleX(0);
-  animation: ink-open-slash var(--fly) cubic-bezier(0.6, 0, 0.2, 1) infinite both;
+.ink-open-arrow {
+  fill: none;
+  stroke: #7aa2ff;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transform-origin: 0 0;
+  transform: translate(25px, 45px) scale(6.8);
+  animation: ink-open-arrow var(--fly) cubic-bezier(0.6, 0, 0.2, 1) infinite both;
 }
-.ink-open-slash > i {
-  position: absolute;
-  top: 50%;
-  right: -6px;
-  width: 30px;
-  height: 30px;
-  margin-top: -15px;
-  border-top: 14px solid #93b1ff;
-  border-right: 14px solid #93b1ff;
-  border-radius: 4px;
-  transform: rotate(45deg);
-  opacity: 0;
+.ink-open-head {
   animation: ink-open-head var(--fly) infinite both;
 }
 @keyframes ink-open-bar {
-  0% { transform: scaleY(0); height: 150px; }
-  8% { transform: scaleY(1); height: 150px; }
-  30% { height: 150px; }
-  44%, 100% { height: var(--h); }
+  0% { transform: scaleY(0); }
+  8%, 30% { transform: scaleY(1); }
+  44%, 100% { transform: scaleY(var(--rise)); }
 }
 @keyframes ink-open-base {
   0%, 32% { transform: scaleX(0); }
   44%, 100% { transform: scaleX(1); }
 }
-@keyframes ink-open-slash {
-  0%, 10% { bottom: 96px; left: 5px; width: 230px; transform: rotate(-24deg) scaleX(0); }
-  17%, 30% { bottom: 96px; left: 5px; width: 230px; transform: rotate(-24deg) scaleX(1); }
-  46%, 100% { bottom: 165px; left: 2px; width: 246px; transform: rotate(-31deg) scaleX(1); }
+@keyframes ink-open-arrow {
+  0%, 24%, 100% {
+    transform: translate(25px, 45px) scale(6.8);
+    stroke-width: 2.6;
+  }
+  40%, 92% {
+    transform: translate(20px, 139px) rotate(-8deg) scale(7.8) translate(-1px, -15px);
+    stroke-width: 1.35;
+  }
 }
 @keyframes ink-open-head {
-  0%, 42% { opacity: 0; }
-  48%, 100% { opacity: 1; }
+  0%, 40% { opacity: 0; }
+  46%, 90% { opacity: 1; }
+  92%, 100% { opacity: 0; }
 }
 .ink-open-title {
   margin-top: 8px;
-  font-size: 52px !important;
+  font-size: clamp(36px, 7.6dvh, 52px) !important;
   line-height: 0.96;
   letter-spacing: -0.045em;
 }
-.ink-open-sub {
-  margin: 14px 0 0;
-  color: #b9b7b0;
-  font-size: 19px;
-  font-weight: 500;
-}
+
 .ink-open-box {
   flex: none;
   display: grid;
@@ -1716,9 +1739,7 @@
   letter-spacing: -0.025em;
 }
 @media (prefers-reduced-motion: reduce) {
-  .ink-open-bar { height: var(--h); animation: none; }
-  .ink-open-base { transform: none; animation: none; }
-  .ink-open-slash { bottom: 165px; left: 2px; width: 246px; transform: rotate(-31deg); animation: none; }
-  .ink-open-slash > i { opacity: 1; animation: none; }
+  .ink-open-logo, .ink-open-graph, .ink-open-arrow, .ink-open-head { animation: none; }
+  .ink-open-graph, .ink-open-head { display: none; }
   .ink-open-row b, .ink-open-bars.is-even b, .ink-open-costs li { animation: none; }
 }

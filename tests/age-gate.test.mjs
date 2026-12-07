@@ -9,6 +9,9 @@ import {
   isAgeBlocked,
 } from '../src/lib/ai-privacy.js'
 import { AGE_BANDS } from '../src/lib/ending.js'
+import { beforeAgeConfirmation, onboardingSteps, ONBOARDING_VERSION } from '../src/lib/onboarding.js'
+import { firstRunStep } from '../src/lib/onboarding-ink.js'
+import { defaultState } from '../src/lib/storage.js'
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8')
 
@@ -44,6 +47,23 @@ test('settings offer only the ages Tally is for, and AI stays adult only', () =>
   )
   assert.equal(canUseAI({ onboardingAgeConfirmed: true, ageGroup: '13-17' }), false)
   assert.equal(canUseAI({ onboardingAgeConfirmed: true, ageGroup: '18+' }), true)
+})
+
+test('renamed draft screens still stop at age confirmation', () => {
+  const profile = defaultState().settings.training
+  const steps = onboardingSteps(profile)
+  assert.equal(firstRunStep('photo-demo'), 'page-three')
+  assert.equal(beforeAgeConfirmation(firstRunStep('photo-demo'), steps, profile), 'age')
+  assert.equal(beforeAgeConfirmation('reason', steps, profile), 'reason')
+})
+
+test('returning teens and unconfirmed profiles cannot reopen body-photo or physique setup', () => {
+  const completed = { ...defaultState().settings.training, completed: true, onboardingVersion: ONBOARDING_VERSION, baselineMode: 'photos' }
+  for (const profile of [completed, { ...completed, ageGroup: '13-17', onboardingAgeConfirmed: true }]) {
+    const steps = onboardingSteps(profile)
+    for (const denied of ['photos', 'photo-demo', 'photo-choice', 'physique']) assert.ok(!steps.includes(denied), denied)
+  }
+  assert.ok(onboardingSteps({ ...completed, ageGroup: '18+', onboardingAgeConfirmed: true }).includes('photos'))
 })
 
 test('the app checks the block before anything else renders', () => {

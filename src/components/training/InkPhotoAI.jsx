@@ -104,6 +104,7 @@ function useReviewed(profile) {
  */
 function useKeepPrivate({ finishPhotos }) {
   const save = useSavePhotos()
+  const { toast } = useApp()
   const [busy, setBusy] = useState(false)
   return [
     busy,
@@ -120,6 +121,7 @@ function useKeepPrivate({ finishPhotos }) {
         })
       } catch {
         setBusy(false)
+        toast('Your photos couldn’t be saved. Free up space and try again.', 'info')
       }
     },
   ]
@@ -187,12 +189,12 @@ export function PhotoOffer(props) {
             )}
           </span>
         </div>
-        <p className="ph-offer-line">Faster to your goal.</p>
+        <p className="ph-offer-line">An optional review</p>
       </div>
       <Title headingRef={headingRef} style={{ marginTop: 28, fontSize: 40 }}>
         Want a second look?
       </Title>
-      <p className="ph-sub">Tally’s AI looks over your photos to find your fastest way to your goal.</p>
+      <p className="ph-sub">Tally’s AI can suggest areas to work on. You choose whether to use them.</p>
       <div className="ink-foot ph-foot">
         {draft === null && !checkin ? (
           <button type="button" className="ink-cta" onClick={() => goTo('photos')}>

@@ -6,6 +6,7 @@ import { convertWeight } from './units.js'
 import { metaOf } from './catalog/index.js'
 import { exerciseProfile } from './strength/library.js'
 import { MUSCLE_AREA } from './catalog/vocabulary.js'
+import { isAdult } from './ai-privacy.js'
 
 const actual = (workout, today) => !workout.sample && workout.date <= today
 export const strengthSession = (w) => !['sport', 'recovery', 'pump'].includes(w.kind)
@@ -38,13 +39,9 @@ export function weekOverview(state, today, offset = 0) {
   const end = addDays(start, 6)
   const events = sportOccurrences(state.settings.training?.sportSchedule, start, end)
   const photo = checkinSchedule(state, today)
-  // Reminders only for people using photos: none under 13 (setup offers them no
-  // body photos), and none for someone who skipped photos until they take one.
   const profile = profileOf(state)
-  const remind =
-    !state.settings.display?.metricLight &&
-    profile.ageGroup !== 'under-13' &&
-    (Boolean(photo.latest) || !['manual', 'none'].includes(profile.baselineMode))
+  const showPhotos = isAdult(profile) && !state.settings.display?.metricLight
+  const remind = showPhotos && (Boolean(photo.latest) || ['photos', 'test'].includes(profile.baselineMode))
   const dueDate = photo.due ? today : photo.next
   return {
     start,
@@ -57,9 +54,7 @@ export function weekOverview(state, today, offset = 0) {
         today: date === today,
         workouts: state.workouts.filter((w) => actual(w, today) && w.date === date),
         events: events.filter((e) => e.date === date),
-        photos: state.settings.display?.metricLight
-          ? []
-          : state.checkins.filter((c) => !c.synthetic && !c.sample && c.date === date && c.date <= today),
+        photos: showPhotos ? state.checkins.filter((c) => !c.synthetic && !c.sample && c.date === date && c.date <= today) : [],
         photoDue: remind && date === dueDate,
       }
     }),

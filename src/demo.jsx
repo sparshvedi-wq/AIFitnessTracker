@@ -8,17 +8,18 @@ import '@fontsource-variable/hanken-grotesk'
 import './index.css'
 import './demo.css'
 import InkOnboarding from './components/training/InkOnboarding.jsx'
-import { LONG_OPTIONS, NONE_INDEX, TARGET_OPTIONS, avoidOptions, endingSteps, eventOptions, isTeen, reasonOptions, toggleAvoid, whoOptions } from './lib/ending.js'
+import { LONG_OPTIONS, NONE_INDEX, TARGET_OPTIONS, avoidOptions, endingSteps, eventOptions, isTeen, reasonOptions, toggleAvoid, wearOptions, whoOptions } from './lib/ending.js'
 import { todayKey } from './lib/date.js'
 
 const AGES = [['15', '13–17'], ['24', '18–29'], ['37', '30–44'], ['52', '45–59'], ['66', '60+']]
-const GENDERS = [['Woman', 'Woman'], ['Man', 'Man'], ['Prefer not to say', 'Not said']]
+const GENDERS = [['Woman', 'Woman'], ['Man', 'Man'], ['Non-binary', 'Non-binary'], ['Prefer not to say', 'Not said']]
 const GOALS = [['Build muscle', 'Build muscle'], ['Get stronger', 'Get stronger'], ['Lose weight', 'Lose weight'], ['General fitness', 'Feel fitter']]
 const NAMES = {
-  target: 'When they want it', 'target-event': 'Their event', 'target-moment': 'The moment, paused', 'end-why': 'Why', 'end-who': 'Who it’s for', 'end-hide': 'What they avoid',
-  'end-heard': 'What we hear', 'end-long': 'How long', 'end-fresh': 'This is new', 'end-miss': 'What they missed', 'end-because': 'Why they missed it', 'end-cost': 'What it cost',
-  'end-instead': 'What they did instead', 'end-pain': 'Imagine: the pain', 'end-seen': 'Imagine: who saw', 'end-worse': 'It gets worse', 'end-free': 'Imagine: they started',
-  'end-feel': 'How it feels', 'end-day': 'Imagine: the big day', 'end-them': 'Imagine: who sees it', 'end-photos': 'Before and after', 'end-regret': 'No regrets', 'paywall-plans': 'Paywall',
+  target: 'Milestone', 'target-event': 'Event', 'target-moment': 'Picture the day',
+  'end-why': 'Motivation', 'end-who': 'Who it’s for', 'end-hide': 'Training obstacles', 'end-long': 'Goal history',
+  'end-heard': 'Their starting point', 'end-wear': 'Wardrobe choices', 'end-wear-dream': 'Picture getting ready',
+  'end-day': 'Picture the day', 'end-them': 'Who matters', 'end-feel': 'What they’re working toward',
+  'end-regret': 'First session', 'paywall-plans': 'Preview offer',
 }
 const any = (list) => list[Math.floor(Math.random() * list.length)]
 
@@ -33,7 +34,7 @@ function tidy(p) {
   if (!who.some(([id]) => id === next.story.who)) next.story = { ...next.story, who: who[0][0] }
   return next
 }
-const START = tidy({ age: '24', gender: 'Man', goal: 'Build muscle', targetBy: 'summer', story: { why: 0, who: 'crush', hide: [1], long: 'year' } })
+const START = tidy({ age: '24', gender: 'Man', goal: 'Build muscle', targetBy: 'summer', story: { why: 0, who: 'me', wear: ['training'], hide: [1], long: 'year' } })
 const stepsOf = (p) => ['target', ...(p.targetBy === 'event' ? ['target-event'] : []), 'target-moment', ...endingSteps(p), 'paywall-plans']
 
 function Chips({ label, options, value, onPick }) {
@@ -62,6 +63,10 @@ function Demo() {
   const teen = isTeen(p)
   const change = (patch) => setP((was) => tidy({ ...was, ...patch }))
   const tell = (patch) => change({ story: { ...p.story, ...patch } })
+  const flipWear = (id) => {
+    const wear = p.story.wear || []
+    tell({ wear: wear.includes(id) ? wear.filter((x) => x !== id) : [...wear, id] })
+  }
   const go = (to, from = p) => {
     const list = stepsOf(from)
     setStep(list.includes(to) ? to : list[0])
@@ -98,10 +103,11 @@ function Demo() {
         {p.targetBy === 'event' && <Chips label="Which event" options={eventOptions(p)} value={p.targetEvent} onPick={(targetEvent) => change({ targetEvent })} />}
         <Chips label="Why" options={reasonOptions(p).map(([text], i) => [i, text])} value={p.story.why} onPick={(why) => tell({ why })} />
         <Chips label="Who it’s for" options={whoOptions(p)} value={p.story.who} onPick={(who) => tell({ who })} />
+        <Chips label="What they’d love to wear" options={wearOptions(p)} value={p.story.wear} onPick={flipWear} />
         {!teen && (
           <>
-            <Chips label="What they avoid" options={avoidOptions(p).map((m, i) => [i, m.answer])} value={p.story.hide} onPick={(i) => tell({ hide: toggleAvoid(p.story.hide, i).length ? toggleAvoid(p.story.hide, i) : [i] })} />
-            <Chips label="How long they’ve put it off" options={LONG_OPTIONS} value={p.story.long} onPick={(long) => tell({ long })} />
+            <Chips label="Training obstacles" options={avoidOptions(p).map((m, i) => [i, m.answer])} value={p.story.hide} onPick={(i) => tell({ hide: toggleAvoid(p.story.hide, i).length ? toggleAvoid(p.story.hide, i) : [i] })} />
+            <Chips label="How long the goal has mattered" options={LONG_OPTIONS} value={p.story.long} onPick={(long) => tell({ long })} />
           </>
         )}
         <Chips label="Jump to" options={steps.map((id) => [id, NAMES[id]])} value={at} onPick={(id) => { go(id); setOpen(false) }} />

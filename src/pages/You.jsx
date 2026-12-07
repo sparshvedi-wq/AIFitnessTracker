@@ -6,6 +6,7 @@ import { shortLabel } from '../lib/date.js'
 import { fmtNum } from '../lib/workout.js'
 import { exportWithPhotoFallback, importData, pickNativeBackup } from '../lib/backup.js'
 import { isNativeApp } from '../lib/native.js'
+import { isAdult } from '../lib/ai-privacy.js'
 import Icon from '../components/Icon.jsx'
 import Modal from '../components/Modal.jsx'
 import ConfirmDialog from '../components/ConfirmDialog.jsx'
@@ -133,8 +134,7 @@ export default function You({ nav }) {
           <span>Best lifts</span>
           <em>{records || ''}</em>
         </button>
-        {/* Setup offers no body photos under 13, so neither does this page. */}
-        {!display.metricLight && profile.ageGroup !== 'under-13' && (
+        {!display.metricLight && isAdult(profile) && (
           <button onClick={() => nav.openCheckins()}>Photos</button>
         )}
       </div>

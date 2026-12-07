@@ -31,7 +31,7 @@ const clock = { today: '2026-11-16', now: new Date('2026-11-16T12:00:00').getTim
 test('story screens still used are reachable in their intended build', () => {
   const profile = {
     ...defaultState().settings.training,
-    location: 'gym', goal: 'Get stronger', onboardingReason: 'consistency',
+    location: 'gym', goal: 'Get stronger', onboardingReason: 'consistency', onboardingAgeConfirmed: true,
     sports: ['tennis'],
     wantsSport: true,
   }

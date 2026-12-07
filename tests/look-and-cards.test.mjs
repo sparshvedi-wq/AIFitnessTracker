@@ -20,15 +20,17 @@ const stateWith = (training, display = {}) => {
   }
 }
 
-test('the look follows age and gender for adults only, and never guesses a gender', () => {
+test('the look follows age and gender, teens get the youngest colours, and it never guesses a gender', () => {
   assert.deepEqual(answersLook({ ...adult, gender: 'Woman', ageBand: 30 }), { color: 'plum', letters: 'fine' })
   assert.equal(answersLook({ ...adult, gender: 'Man', ageBand: 18 }).color, 'cobalt')
   for (const gender of ['Non-binary', 'Prefer not to say', ''])
     assert.equal(answersLook({ ...adult, gender, ageBand: 30 }).color, 'tally')
-  assert.deepEqual(answersLook({ onboardingAgeConfirmed: true, ageGroup: '13-17', gender: 'Man', ageBand: 18 }), {
-    color: 'tally',
-    letters: 'bold',
-  })
+  const teen = { onboardingAgeConfirmed: true, ageGroup: '13-17' }
+  assert.deepEqual(answersLook({ ...teen, gender: 'Man', ageBand: 45 }), { color: 'cobalt', letters: 'bold' })
+  assert.deepEqual(answersLook({ ...teen, gender: 'Woman', exactAge: 15 }), { color: 'violet', letters: 'bold' })
+  assert.equal(answersLook({ ...teen, gender: 'Prefer not to say' }).color, 'tally')
+  assert.equal(answersLook({ onboardingAgeConfirmed: true, ageGroup: 'under-13', gender: 'Woman' }).color, 'tally')
+  assert.equal(answersLook({ ageGroup: '13-17', gender: 'Woman' }).color, 'tally')
 })
 
 test('their own look wins, and a broken saved one is ignored', () => {

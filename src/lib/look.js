@@ -28,13 +28,16 @@ const BY_ANSWERS = {
   Man: { 18: 'cobalt', 30: 'steel', 45: 'sea', 60: 'sea' },
   Woman: { 18: 'violet', 30: 'plum', 45: 'wine', 60: 'wine' },
 }
-/** The look their answers point to. Anyone under 18, or who didn't say, gets Tally blue. */
+/** The look their answers point to. Teens get the youngest colours and bold
+ *  lettering; anyone who didn't give a gender, or is under 13, gets Tally blue. */
 export function answersLook(profile = {}) {
-  const adult = profile.onboardingAgeConfirmed === true && profile.ageGroup === '18+'
-  const band = adult ? (profile.exactAge ? bandOf(profile.exactAge) : profile.ageBand) : null
+  const confirmed = profile.onboardingAgeConfirmed === true
+  const adult = confirmed && profile.ageGroup === '18+'
+  const teen = confirmed && profile.ageGroup === '13-17'
+  const band = adult ? (profile.exactAge ? bandOf(profile.exactAge) : profile.ageBand) : teen ? 18 : null
   return {
     color: BY_ANSWERS[profile.gender]?.[band] || 'tally',
-    letters: { 30: 'fine', 45: 'clear', 60: 'clear' }[band] || 'bold',
+    letters: (adult && { 30: 'fine', 45: 'clear', 60: 'clear' }[band]) || 'bold',
   }
 }
 /** What's on screen: their own picks first, then what their answers point to. */

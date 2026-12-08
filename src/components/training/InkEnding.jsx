@@ -9,13 +9,12 @@ import {
   endingStory,
   isAdult,
   isTeen,
-  payTimeline,
   targetMoment,
   toggleAvoid,
   wearOptions,
   whoOptions,
 } from '../../lib/ending.js'
-import { OFFER_PRICES, offerPricing } from '../../lib/onboarding-demo.js'
+import { OFFER_PRICES, TRIAL_DAYS, offerPricing } from '../../lib/onboarding-demo.js'
 import { CHECK, Svg } from './ink-kit.jsx'
 import './ink-ending.css'
 import './ink-look.css'
@@ -76,44 +75,54 @@ function Question({ headingRef, title, hint, compact, children }) {
 
 /* ── Paywall (development preview until a store is connected) ──────── */
 
-function Paywall({ headingRef, profile, today, story, onSubscribe }) {
+/** Four strokes and the slash: the Tally mark that closes the card. */
+function CardMark() {
+  return (
+    <span className="ink-pay-mark" aria-hidden="true">
+      <i />
+      <i />
+      <i />
+      <i />
+      <b />
+    </span>
+  )
+}
+
+function Paywall({ headingRef, profile, story, onSubscribe }) {
   const [plan, setPlan] = useState('year')
   const { year, month } = offerPricing()
   const yearly = plan === 'year'
   const teen = !isAdult(profile)
+  const { card, title, line } = story.pay
 
   return (
     <>
-      <div className="ink-end-pitch">
-        <Big text={story.pay.title} max={48} at={0.2} headingRef={headingRef} />
-        <Say at={1.3}>{teen ? 'Review these options with a parent or guardian.' : story.pay.line}</Say>
+      <div className="ink-pay-pitch">
+        <div className="ink-pay-card">
+          <p>{card}</p>
+          <CardMark />
+        </div>
+        <h1 ref={headingRef} tabIndex={-1} className="ink-pay-title">
+          {title}
+        </h1>
+        <p className="ink-pay-line">{line}</p>
       </div>
       <div className="ink-end-sheet">
-        <div className="ink-end-plans" role="radiogroup" aria-label="Plan">
+        <div className="ink-pay-plans" role="radiogroup" aria-label="Plan">
           {[
-            ['year', 'Yearly', `${year.price} a year`],
-            ['month', 'Monthly', `${month.price} a month`],
-          ].map(([id, label, price]) => (
-            <button
-              key={id}
-              type="button"
-              role="radio"
-              aria-checked={plan === id}
-              onClick={() => setPlan(id)}
-            >
-              <span>{label}</span>
+            ['year', `Yearly, ${TRIAL_DAYS} days free`, `${year.perWeek} a week`, year.price],
+            ['month', 'Monthly', null, month.price],
+          ].map(([id, label, sub, price]) => (
+            <button key={id} type="button" role="radio" aria-checked={plan === id} onClick={() => setPlan(id)}>
+              <i aria-hidden="true" />
+              <span>
+                {label}
+                {sub && <small>{sub}</small>}
+              </span>
               <b>{price}</b>
             </button>
           ))}
         </div>
-        <dl className="ink-end-when">
-          {payTimeline(plan, today).map(([when, what]) => (
-            <div key={when}>
-              <dt>{when}</dt>
-              <dd>{what}</dd>
-            </div>
-          ))}
-        </dl>
         <button
           type="button"
           className="ink-cta"
@@ -121,9 +130,12 @@ function Paywall({ headingRef, profile, today, story, onSubscribe }) {
             onSubscribe({ plan, trial: yearly, price: yearly ? OFFER_PRICES.year : OFFER_PRICES.month })
           }
         >
-          {teen ? 'Continue preview' : yearly ? 'Start my free week' : `Subscribe for ${month.price}`}
+          {yearly ? 'Start my free week' : `Subscribe for ${month.price}`}
         </button>
-        <p className="ink-end-note">Preview · nothing is charged</p>
+        <p className="ink-end-note">
+          {yearly ? `$0 today, then ${year.price} a year.` : `${month.price} a month.`}
+          {teen ? ' A parent or guardian approves it.' : ''} Cancel any time.
+        </p>
       </div>
     </>
   )
@@ -205,7 +217,7 @@ export default function InkEnding({
   } else if (step === 'end-long') {
     body = optionsFor(LONG_OPTIONS, 'long', null)
   } else if (pay) {
-    body = <Paywall {...{ headingRef, profile, today, story, onSubscribe }} />
+    body = <Paywall {...{ headingRef, profile, story, onSubscribe }} />
   } else if (target) {
     const marks = Math.min(target.weeks || 4, 30)
     // The line lands once the marks are drawn, then the heading.

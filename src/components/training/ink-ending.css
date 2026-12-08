@@ -168,14 +168,87 @@
   margin: 0 -24px calc(-1 * max(env(safe-area-inset-bottom), 18px));
   padding: 0;
 }
-.ink-end-pitch {
+/* The pitch: a card with the result they came for, then one headline and one line. */
+.ink-pay-pitch {
   display: flex;
   flex: 1;
   flex-direction: column;
-  justify-content: safe center;
-  gap: 10px;
   min-height: 0;
-  padding: 0 24px 16px;
+  padding: 4px 24px 20px;
+  overflow-y: auto;
+}
+.ink-pay-card {
+  --mark: rgb(var(--panel, 39 71 176));
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 16px;
+  box-sizing: border-box;
+  height: clamp(150px, 27dvh, 230px);
+  padding: 26px 24px;
+  border-radius: 28px;
+  background: #fbf8f3;
+  background: color-mix(in srgb, var(--mark) 8%, #fff);
+  color: #1b1c1f;
+  color: color-mix(in srgb, var(--mark) 40%, #101114);
+  animation: ink-end-show 0.5s 0.1s ease-out both;
+}
+.ink-pay-card p {
+  margin: 0;
+  font:
+    600 clamp(30px, 9vw, 36px)/1.04 'Fraunces Variable',
+    Georgia,
+    serif;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+.ink-pay-mark {
+  position: relative;
+  display: flex;
+  flex: none;
+  gap: 6px;
+  width: 38px;
+  height: 30px;
+}
+.ink-pay-mark i {
+  width: 5px;
+  height: 100%;
+  border-radius: 3px;
+  background: currentColor;
+}
+/* Crosses the middle of the four strokes, growing from its left end. */
+.ink-pay-mark b {
+  position: absolute;
+  top: 24.5px;
+  left: -2px;
+  width: 48px;
+  height: 5px;
+  border-radius: 3px;
+  background: var(--mark);
+  transform: rotate(-30deg);
+  transform-origin: left center;
+}
+.ink-pay-title {
+  margin: 22px 0 0;
+  color: var(--land);
+  font:
+    600 clamp(34px, 10.5vw, 42px)/1.02 'Fraunces Variable',
+    Georgia,
+    serif;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+  outline: none;
+  animation: ink-end-show 0.5s 0.3s ease-out both;
+}
+.ink-pay-line {
+  margin: 12px 0 0;
+  color: var(--say);
+  font-size: 17px;
+  line-height: 1.4;
+  opacity: 0.9;
+  text-wrap: pretty;
+  animation: ink-end-show 0.5s 0.5s ease-out both;
 }
 .ink-end-sheet {
   flex: none;
@@ -185,49 +258,54 @@
   color: #1b1c1f;
   animation: ink-end-sheet 0.8s 0.1s cubic-bezier(0.2, 0.9, 0.3, 1) both;
 }
-.ink-end-plans {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-}
-.ink-end-plans button {
+.ink-pay-plans {
   display: flex;
   flex-direction: column;
-  justify-content: center;
-  gap: 3px;
-  height: 68px;
-  padding: 0 clamp(8px, 3.4vw, 14px);
+  gap: 8px;
+}
+.ink-pay-plans button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 6px 16px;
   border: 2px solid #e2ddd2;
-  border-radius: 20px;
+  border-radius: 18px;
   background: #fff;
   color: #1b1c1f;
-  font: 500 15px 'Hanken Grotesk Variable', ui-sans-serif, system-ui, sans-serif;
+  font: 700 16px 'Hanken Grotesk Variable', ui-sans-serif, system-ui, sans-serif;
   text-align: left;
-  white-space: nowrap;
   cursor: pointer;
 }
-.ink-end-plans button[aria-checked='true'] {
+.ink-pay-plans i {
+  flex: none;
+  box-sizing: border-box;
+  width: 18px;
+  height: 18px;
+  border: 2px solid #b5afa3;
+  border-radius: 50%;
+}
+.ink-pay-plans span {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+.ink-pay-plans small {
+  color: #5c5850;
+  font-size: 13px;
+  font-weight: 500;
+}
+.ink-pay-plans b {
+  font-size: 15px;
+}
+.ink-pay-plans button[aria-checked='true'] {
   border-color: rgb(var(--panel, 39 71 176));
 }
-.ink-end-plans b {
-  font-size: clamp(14px, 4.5vw, 18px);
+.ink-pay-plans button[aria-checked='true'] i {
+  border: 5px solid rgb(var(--panel, 39 71 176));
 }
-.ink-end-when {
-  margin: 12px 0 14px;
-  font-size: 16px;
-  line-height: 32px;
-}
-.ink-end-when > div {
-  display: flex;
-  gap: 14px;
-}
-.ink-end-when dt {
-  flex: none;
-  width: 72px;
-  font-weight: 700;
-}
-.ink-end-when dd {
-  margin: 0;
+.ink-end-sheet .ink-cta {
+  margin-top: 14px;
 }
 .ink-end-sheet .ink-cta {
   width: 100%;
@@ -262,13 +340,22 @@
     min-height: 54px;
     font-size: 17px;
   }
-  .ink-end-when {
-    margin: 10px 0;
-    font-size: 15px;
-    line-height: 26px;
+  .ink-pay-card {
+    height: clamp(140px, 24dvh, 190px);
+    padding: 20px;
   }
-  .ink-end-plans button {
-    height: 62px;
+  .ink-pay-card p {
+    font-size: 28px;
+  }
+  .ink-pay-title {
+    margin-top: 16px;
+    font-size: 32px;
+  }
+  .ink-pay-line {
+    font-size: 15px;
+  }
+  .ink-pay-plans button {
+    min-height: 50px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -336,13 +423,6 @@
   padding-inline: clamp(16px, 6vw, 24px);
 }
 
-.ink-end-when > div + div {
-  margin-top: 5px;
-}
-
-.ink-end-when dd {
-  line-height: 1.35;
-}
 
 /* The first imagine: the day, named once, and the weeks to it. */
 .ink-end-day {

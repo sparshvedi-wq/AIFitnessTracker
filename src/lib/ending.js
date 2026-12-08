@@ -241,12 +241,51 @@ const OPENING = {
   places: 'It has to follow you when your training spot changes.',
   consistency: 'You want a way to pick up again after a busy week.',
 }
-// The paywall's headline: what the plan does about the reason they came.
-const PLAN_THREAD = {
-  time: ['The day fills up. There’s still a moment that’s yours.', 'Workouts that fit your busiest weeks.'],
-  lift: ['You walk in knowing what to do.', 'Walk in knowing exactly what to do.'],
-  places: ['The day changes. Your plan changes with it.', 'One plan for every place you train.'],
-  consistency: ['A busy week. You pick it back up.', 'A plan you can always pick back up.'],
+// The paywall, in plain words: the result they came for. Most people are here
+// to look better; a sport only leads when they said it comes first. Under-18s
+// get what they'd wear and how they'll feel, never their body.
+const PAY_OUTFIT = {
+  crop: ['That crop top', 'it'],
+  leggings: ['That pair of leggings', 'them'],
+  swim: ['That bikini', 'it'],
+  swimsuit: ['That swimsuit', 'it'],
+  compression: ['That compression shirt', 'it'],
+  tee: ['That favorite T-shirt', 'it'],
+  swimwear: ['That swimwear', 'it'],
+  everyday: ['That outfit you love', 'it'],
+  occasion: ['That outfit for the big day', 'it'],
+  training: ['Those workout clothes', 'them'],
+  team: ['That team kit', 'it'],
+}
+// Crop tops and bikinis speak to the youngest adults; from 25 the mirror does.
+const YOUNG_OUTFITS = ['crop', 'leggings', 'swim']
+const PAY_LINE = 'Tally helps you reach your goals faster, and its workouts are planned around you. Nobody looks back and wishes they hadn’t started working out.'
+const RESULT = {
+  'Build muscle': 'Build the muscle you came for.',
+  'Get stronger': 'Build the strength you came for.',
+}
+// What the next outing in each sport is called. A race needs no sport name.
+const SPORT_EVENT = {
+  running: 'race', swimming: 'race', cycling: 'ride', golf: 'round', combat: 'fight',
+  tennis: 'match', badminton: 'match', pickleball: 'match', volleyball: 'match', cricket: 'match',
+}
+function nextOuting(p) {
+  const id = p.sports[0]
+  const event = SPORT_EVENT[id] || 'game'
+  const name = sportNames(p)[0]?.toLowerCase()
+  return 'Imagine your next ' + (['game', 'match'].includes(event) && name ? name + ' ' : '') + event + '.'
+}
+export function paywallPitch(p, outfit) {
+  if (p.sports?.length && p.sportPriority === 'sport') return { card: nextOuting(p), title: 'And you play your best.', line: PAY_LINE }
+  if (isTeen(p)) {
+    if (p.gender === 'Man') return { card: 'Imagine showing your friends the new you.', title: 'And you feel unstoppable.', line: PAY_LINE }
+    const [card, them] = PAY_OUTFIT[outfit === 'swim' ? 'swimsuit' : outfit] || PAY_OUTFIT.everyday
+    return { card, title: 'Feel amazing in ' + them + '.', line: PAY_LINE + ' Trust me, you won’t regret it.' }
+  }
+  const title = (p.gender === 'Man' && RESULT[p.goal]) || (p.goal === 'Get stronger' ? RESULT['Get stronger'] : 'Get the look you came for.')
+  if (p.gender === 'Man') return { card: 'Imagine the first time someone notices.', title, line: PAY_LINE }
+  const young = p.gender === 'Woman' && Number(p.exactAge) < 25 && YOUNG_OUTFITS.includes(outfit)
+  return { card: young ? PAY_OUTFIT[outfit][0] : 'Imagine loving what you see in the mirror.', title, line: PAY_LINE }
 }
 
 const PRIOR_TRY = {
@@ -304,7 +343,6 @@ export function endingStory(p, { name = '' } = {}) {
     years: ['Years now.', 'Today can be day one.'],
   }[story.long]
   const audience = wordList(people)
-  const thread = PLAN_THREAD[p.onboardingReason]
 
   return {
     'end-why': { title: teen ? 'What are you most excited about?' : 'Why does this goal matter to you?', options: reasons },
@@ -349,8 +387,7 @@ export function endingStory(p, { name = '' } = {}) {
       big: 'Find out what you can do.',
       cta: 'See my options',
     },
-    // The line under the paywall title must not repeat the screen right before it.
-    pay: { title: thread?.[1] || 'Your plan is ready.', line: why?.[1] && why[1] !== goal.pay ? goal.pay : 'Your first week is ready.' },
+    pay: paywallPitch(p, outfit),
   }
 }
 

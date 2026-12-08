@@ -103,7 +103,7 @@ test('under 18, it is only the dream, with nothing about weight, guilt or being 
             const me = teen({ gender, goal, ...day, story: { who: [who], why: [0, 1], wear: [wear] } })
             const text = words([endingStory(me), bigDay(me), targetQuestion(me)])
             assert.ok(
-              !/body|weight|fat|slim|skinny|ugly|mirror|cover-up|staring|stare|heads turn|lazy|worse|missed|ashamed|embarrass|notice|ex\b|crush|undefined/i.test(
+              !/body|weight|fat|slim|skinny|ugly|mirror|cover-up|staring|stare|heads turn|lazy|worse|missed|ashamed|embarrass|notice|ex\b|crush|undefined/i.test(
                 text,
               ),
               text,
@@ -218,4 +218,30 @@ test('locked capsule photos get their own imagine scene, adults only', () => {
   assert.match(endingStory(withPhotos)['end-capsule'].say[0], /March/)
   assert.ok(!endingSteps(adult(30)).includes('end-capsule'))
   assert.ok(!endingSteps(teen({ photoCapsule })).includes('end-capsule'))
+})
+
+test('the paywall leads with the result: their outfit, the mirror, or their sport when it comes first', () => {
+  const pay = (p) => endingStory(p).pay
+  // Young women see what they picked to wear; from 25 it's the mirror.
+  assert.equal(pay(adult(22, { gender: 'Woman', story: { wear: ['crop'] } })).card, 'That crop top')
+  assert.match(pay(adult(27, { gender: 'Woman', story: { wear: ['crop'] } })).card, /mirror/)
+  assert.match(pay(adult(37, { gender: 'Woman', story: { wear: ['everyday'] } })).card, /mirror/)
+  // Men see being noticed, and the headline names their goal.
+  assert.equal(pay(adult(24)).title, 'Build the muscle you came for.')
+  assert.equal(pay(adult(24, { goal: 'Get stronger' })).title, 'Build the strength you came for.')
+  assert.match(pay(adult(24)).card, /notices/)
+  // Under-18s: what they'd wear and how they feel, never their body.
+  const girl = pay(teen({ story: { wear: ['leggings'] } }))
+  assert.equal(girl.card, 'That pair of leggings')
+  assert.equal(girl.title, 'Feel amazing in them.')
+  assert.equal(pay(teen({ story: { wear: ['swim'] } })).card, 'That swimsuit')
+  assert.equal(pay(teen({ gender: 'Man' })).title, 'And you feel unstoppable.')
+  for (const p of [teen(), teen({ gender: 'Man' }), teen({ gender: 'Non-binary' })])
+    assert.doesNotMatch(Object.values(pay(p)).join(' '), /look|muscle|body|mirror|notices/i)
+  // A sport leads only when it comes first, and each sport's outing has its own name.
+  assert.equal(pay(adult(24, { sports: ['soccer'], sportPriority: 'sport' })).card, 'Imagine your next soccer game.')
+  assert.equal(pay(adult(24, { sports: ['running'], sportPriority: 'sport' })).card, 'Imagine your next race.')
+  assert.equal(pay(adult(24, { sports: ['rugby'], sportPriority: 'sport' })).card, 'Imagine your next rugby game.')
+  for (const sportPriority of ['balanced', 'goal'])
+    assert.match(pay(adult(24, { sports: ['tennis'], sportPriority })).card, /notices/)
 })

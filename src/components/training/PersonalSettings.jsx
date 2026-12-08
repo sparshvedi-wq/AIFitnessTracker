@@ -11,6 +11,8 @@ import { Choice, Field } from './Fields.jsx'
 import { MUSCLES, findExercise } from '../../lib/exercises.js'
 import { exerciseSignals, learnedSummary, resetEvent } from '../../lib/engine/learning.js'
 import { SETTINGS_AGE_OPTIONS, ageProfile, checkAgeChoice } from '../../lib/ai-privacy.js'
+import { eventOccurrences } from '../../lib/training-events.js'
+import { addDays } from '../../lib/date.js'
 
 const VARIETY = [
   ['familiar', 'Keep it the same'],
@@ -58,6 +60,18 @@ export default function PersonalSettings({ onClose, onEvents, onSetup, showPlace
     after()
   }
   const dirty = JSON.stringify(training) !== JSON.stringify(profileOf(state))
+  // What each folded row says while it is shut.
+  const usualPlace = places.find((place) => place.id === training.location)?.name || ''
+  const avoid = training.avoidMuscles || []
+  const injuries = avoid.length > 1 ? `${avoid.length} areas` : avoid[0] || (training.quiet ? 'No jumping' : 'None')
+  const varietyLabel = VARIETY.find(([value]) => value === (training.variety || 'balanced'))?.[1]
+  const ageLabel = training.onboardingAgeConfirmed
+    ? SETTINGS_AGE_OPTIONS.find(([id]) => id === training.ageGroup)?.[1]
+    : ''
+  const unwanted = (training.excludedExercises?.length || 0) + Object.keys(training.replacements || {}).length
+  const eventCount = eventOccurrences(training.lifeEvents, today, addDays(today, 365)).filter(
+    (e) => e.status === 'planned',
+  ).length
   const close = () => (dirty ? setDiscarding(true) : onClose())
   return (
     <>
@@ -71,40 +85,23 @@ export default function PersonalSettings({ onClose, onEvents, onSetup, showPlace
           </button>
         }
       >
-        <div className="mt-2 divide-y divide-line">
-          <button className="list-row" onClick={() => (dirty ? save(onSetup) : onSetup())}>
-            <span className="icon-tile">
-              <Icon name="target" size={20} />
-            </span>
-            <span className="flex-1">
-              <span className="block text-[17px] font-bold">Your plan</span>
-            </span>
-            <Icon name="chevronRight" size={16} />
+        <div className="dash-rows !mt-2 !bg-surface2">
+          <button onClick={() => (dirty ? save(onSetup) : onSetup())}>
+            <span>All your answers</span>
+            <em>Edit</em>
           </button>
-          <button className="list-row" onClick={() => (dirty ? save(onEvents) : onEvents())}>
-            <span className="icon-tile">
-              <Icon name="sport" size={20} />
-            </span>
-            <span className="flex-1">
-              <span className="block text-[17px] font-bold">Events</span>
-            </span>
-            <Icon name="chevronRight" size={16} />
+          <button onClick={() => (dirty ? save(onEvents) : onEvents())}>
+            <span>Events</span>
+            <em>{eventCount || ''}</em>
           </button>
-          <Panel icon="home" title="Places" open={showPlaces}>
-            <div className="mt-3 divide-y divide-line rounded-2xl bg-surface2 px-3">
+        </div>
+        <div>
+          <Panel title="Places" value={usualPlace} open={showPlaces}>
+            <div className="dash-rows !mt-0 !bg-surface">
               {places.map((place) => (
-                <button
-                  key={place.id}
-                  className="list-row min-h-16"
-                  onClick={() => setEditingPlace(place.id)}
-                >
-                  <span className="min-w-0 flex-1">
-                    <span className="flex items-center gap-2 text-[15px] font-semibold">
-                      {place.name}
-                      {place.id === training.location && <span className="badge">Usual</span>}
-                    </span>
-                  </span>
-                  <Icon name="chevronRight" size={16} className="shrink-0 text-faint" />
+                <button key={place.id} onClick={() => setEditingPlace(place.id)}>
+                  <span>{place.name}</span>
+                  <em>{place.id === training.location ? 'Usual' : ''}</em>
                 </button>
               ))}
             </div>
@@ -115,7 +112,7 @@ export default function PersonalSettings({ onClose, onEvents, onSetup, showPlace
               </button>
             )}
           </Panel>
-          <Panel icon="settings" title="Injuries">
+          <Panel title="Injuries" value={injuries}>
             <Field label="Leave these alone">
               <div className="grid grid-cols-2 gap-2">
                 {MUSCLES.filter((m) => !['Cardio', 'Mobility'].includes(m)).map((m) => (
@@ -141,7 +138,7 @@ export default function PersonalSettings({ onClose, onEvents, onSetup, showPlace
               onChange={(quiet) => setTraining((p) => ({ ...p, quiet }))}
             />
           </Panel>
-          <Panel icon="repeat" title="Variety">
+          <Panel title="Variety" value={varietyLabel}>
             <Field label="Your exercises">
               <div className="space-y-2">
                 {VARIETY.map(([value, label]) => (
@@ -159,7 +156,7 @@ export default function PersonalSettings({ onClose, onEvents, onSetup, showPlace
             </Field>
             {learned.length > 0 && (
               <>
-                <div className="mt-4 divide-y divide-line rounded-2xl bg-surface2 px-3">
+                <div className="mt-4 divide-y divide-line rounded-[22px] bg-surface px-4">
                   {learned.map(({ signal, lines }) => (
                     <div key={signal.exId} className="flex min-h-14 items-start gap-3 py-3">
                       <span className="min-w-0 flex-1">
@@ -195,7 +192,7 @@ export default function PersonalSettings({ onClose, onEvents, onSetup, showPlace
               </>
             )}
           </Panel>
-          <Panel icon="user" title="Age">
+          <Panel title="Age" value={ageLabel}>
             <fieldset disabled={checkingAge}>
               <div className="grid grid-cols-2 gap-2">
                 {SETTINGS_AGE_OPTIONS.map(([id, label]) => (
@@ -218,10 +215,10 @@ export default function PersonalSettings({ onClose, onEvents, onSetup, showPlace
           </Panel>
           {(Object.keys(training.replacements || {}).length > 0 ||
             training.excludedExercises?.length > 0) && (
-            <Panel icon="repeat" title="Exercises I don’t want">
+            <Panel title="Exercises I don’t want" value={unwanted || ''}>
               {training.excludedExercises?.length > 0 && (
                 <Field label="Never">
-                  <div className="divide-y divide-line rounded-2xl bg-surface2 px-3">
+                  <div className="divide-y divide-line rounded-[22px] bg-surface px-4">
                     {training.excludedExercises.map((id) => (
                       <div key={id} className="flex min-h-12 items-center gap-3">
                         <span className="min-w-0 flex-1 text-[14px]">{findExercise(id)?.name || id}</span>
@@ -278,17 +275,15 @@ export default function PersonalSettings({ onClose, onEvents, onSetup, showPlace
     </>
   )
 }
-function Panel({ icon, title, open = false, children }) {
+// A row that opens in place, in the same rounded style as the rows above it.
+function Panel({ title, value, open = false, children }) {
   return (
-    <details className="preference-panel" open={open || undefined}>
-      <summary className="list-row cursor-pointer list-none">
-        <span className="icon-tile">
-          <Icon name={icon} size={20} />
-        </span>
-        <span className="min-w-0 flex-1 text-[17px] font-bold">{title}</span>
-        <Icon name="chevronDown" size={16} className="text-faint" />
+    <details className="dash-fold" open={open || undefined}>
+      <summary>
+        <span>{title}</span>
+        <em>{value}</em>
       </summary>
-      <div className="pb-5">{children}</div>
+      <div>{children}</div>
     </details>
   )
 }

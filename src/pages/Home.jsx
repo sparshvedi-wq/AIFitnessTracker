@@ -47,7 +47,9 @@ export default function Home({ nav }) {
   // Today-only answers live with today's check-in; the usual setup is untouched.
   const setToday = (patch) =>
     dispatch({ type: 'SET_READINESS', readiness: { ...readinessOf(state, today), ...patch, date: today } })
-  const fresh = useNewMarks(tallySessions(workouts, today).length, settings.workout)
+  const marks = tallySessions(workouts, today)
+  const fresh = useNewMarks(marks.length, settings.workout)
+  const doneToday = marks.filter((w) => w.date === today)
   const welcomeBack = returnMessage(workouts, today)
   const setupPending = settings.training.onboardingVersion !== ONBOARDING_VERSION
   // Someone new starts with a short session that finds their weights.
@@ -82,6 +84,21 @@ export default function Home({ nav }) {
           onButton={() => setToday({ rest: false })}
         />
       )
+    // Trained today: say so, rather than offering the next session as if
+    // nothing happened. Another one is still a tap away.
+    if (doneToday.length) {
+      const minutes = Math.round(doneToday.reduce((n, w) => n + (Number(w.durationSec) || 0), 0) / 60)
+      return (
+        <HomeHero
+          title="Done for today"
+          detail={minutes > 0 ? `${minutes} min` : null}
+          note={doneToday.length === 1 ? doneToday[0].name : `${doneToday.length} workouts`}
+          art={ONBOARDING_ART.neutral}
+          button="Train again"
+          onButton={() => start(next)}
+        />
+      )
+    }
     if (first)
       return (
         <HomeHero

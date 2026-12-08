@@ -7,6 +7,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useApp } from '../../store/AppContext.jsx'
 import { PHOTO_ANGLES } from '../../lib/photos.js'
+import { BODY_RENDER } from '../../lib/body-regions.js'
 import { photoDraft } from '../../lib/photo-draft.js'
 import { RetakeError, runPhotoReview } from '../../lib/photo-review-run.js'
 import {
@@ -406,7 +407,8 @@ export function PhotoRead(props) {
         <i style={{ transform: `scaleX(${progress})` }} />
       </div>
       <div className={`ph-scan ${phase === 'done' ? 'is-done' : ''}`}>
-        {preview ? <img src={preview} alt="" /> : <span className="ph-scan-empty" />}
+        {/* A sealed capsule keeps its photo hidden: the figure stands in for it. */}
+        {preview ? <img src={preview} alt="" /> : <img className="ph-scan-stand-in" src={BODY_RENDER.front} alt="" />}
         {phase === 'looking' && !finishing && (
           <span className="ph-line" style={{ top: `${SCAN_AT[area]}%` }} />
         )}

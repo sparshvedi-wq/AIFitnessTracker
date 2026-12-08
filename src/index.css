@@ -213,17 +213,19 @@ body {
     @apply inline-flex h-11 min-h-11 w-11 min-w-11 shrink-0 items-center justify-center rounded-full bg-surface text-ink transition-colors active:bg-surface2 disabled:opacity-30;
   }
 
+  /* The same filled pill as .dash-seg, so every switch in the app looks alike. */
   .segmented {
-    @apply grid auto-cols-fr grid-flow-col gap-1 rounded-[18px] border-2 border-line bg-surface p-1;
+    @apply grid auto-cols-fr grid-flow-col rounded-[26px] bg-surface2 p-1;
   }
   .segment {
-    @apply flex min-h-11 items-center justify-center rounded-[13px] px-2 text-center text-[14px] font-semibold leading-tight text-muted transition-colors;
+    @apply flex min-h-[46px] items-center justify-center rounded-[23px] px-2 text-center text-[15px] font-bold leading-tight text-muted transition-colors;
   }
   .segment-active {
-    @apply font-bold;
-    color: rgb(var(--accent-ink));
-    background-color: rgb(var(--lit));
-    box-shadow: inset 0 0 0 2px rgb(var(--accent));
+    color: rgb(var(--ink));
+    background-color: rgb(var(--surface));
+  }
+  .dark .segment-active {
+    background-color: rgb(var(--outline));
   }
 
   .chip {

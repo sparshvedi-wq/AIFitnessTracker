@@ -31,13 +31,12 @@ export const BASELINE_MINUTES = 30
 // `gentle` is for someone starting out (machines and dumbbells before
 // barbells); `trained` for everyone else. Heavy barbell deadlifts are left
 // out on purpose: a first-day test is not the place for them.
+//
+// Pushing comes before legs. A squat moves most of the body's own weight,
+// so measured first it makes everyone look stronger above the waist than
+// they are (a 65 lb squat used to suggest a 90 lb bench). Measured second,
+// the legs are guessed from the press, which can only err light.
 const SLOTS = [
-  {
-    id: 'legs',
-    label: 'Legs',
-    gentle: ['leg-press', 'goblet-squat', 'db-sumo-squat', 'bodyweight-squat'],
-    trained: ['back-squat', 'leg-press', 'hack-squat', 'goblet-squat', 'bodyweight-squat'],
-  },
   {
     id: 'push',
     label: 'Pushing',
@@ -59,6 +58,12 @@ const SLOTS = [
       'push-up',
       'kneeling-push-up',
     ],
+  },
+  {
+    id: 'legs',
+    label: 'Legs',
+    gentle: ['leg-press', 'goblet-squat', 'db-sumo-squat', 'bodyweight-squat'],
+    trained: ['back-squat', 'leg-press', 'hack-squat', 'goblet-squat', 'bodyweight-squat'],
   },
   {
     id: 'row',
@@ -512,6 +517,21 @@ export function baselineProgress(session) {
     total: session.exercises.length,
     index: Math.min(session.exercises.length, (session.cursor?.ex ?? 0) + 1),
   }
+}
+
+/**
+ * The weights to offer after "Too heavy": only lighter ones (more help on an
+ * assisted machine). With nothing lighter left, such as an empty bar, there
+ * are none, and the easier version of the move is the way on.
+ */
+export function choicesAfterTooHeavy(guess, tooHeavy, assisted = false) {
+  const all = guess?.choices?.length ? guess.choices : []
+  if (!Number.isFinite(tooHeavy)) return { choices: all, suggested: guess?.suggested ?? null }
+  const fits = (v) => (assisted ? v > tooHeavy : v < tooHeavy)
+  const choices = all.filter(fits)
+  const suggested =
+    guess && fits(guess.suggested) ? guess.suggested : ((assisted ? choices[0] : choices.at(-1)) ?? null)
+  return { choices, suggested }
 }
 
 /** A first-guess factor from the profile, used only before anything is known. */

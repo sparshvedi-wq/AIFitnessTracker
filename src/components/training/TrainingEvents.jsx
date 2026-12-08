@@ -267,9 +267,14 @@ export default function TrainingEvents({ onClose, onPrepare, initial = 'list' })
             </div>
           ))}
           {!events.length && (
-            <button className="btn-primary mt-4 w-full" onClick={() => setScreen('kind')}>
-              Add an event
-            </button>
+            <>
+              <p className="mt-1 max-w-[90%] text-[16px] font-semibold leading-snug text-muted">
+                A game, a hike, a big night out. Add it and your plan works around it.
+              </p>
+              <button className="btn-primary mt-5 w-full" onClick={() => setScreen('kind')}>
+                Add an event
+              </button>
+            </>
           )}
         </>
       )}

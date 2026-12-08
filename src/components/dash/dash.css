@@ -327,6 +327,50 @@
 .dash-rows .is-link {
   color: rgb(var(--accent));
 }
+/* A row that opens in place: the same block as .dash-rows, one per row. */
+.dash-fold {
+  margin-top: 10px;
+  padding: 0 20px;
+  border-radius: 28px;
+  background: rgb(var(--surface-2));
+}
+.dash-fold > summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 62px;
+  font-size: 17px;
+  font-weight: 700;
+  cursor: pointer;
+  list-style: none;
+}
+.dash-fold > summary::-webkit-details-marker {
+  display: none;
+}
+.dash-fold > summary > span {
+  flex-shrink: 0;
+  max-width: 70%;
+}
+.dash-fold > summary em {
+  min-width: 0;
+  margin-left: auto;
+  overflow: hidden;
+  color: rgb(var(--muted));
+  font-style: normal;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* The shared disclosure chevron sits after the value, not pushed apart from it. */
+.dash-fold > summary:not(.list-none)::after {
+  margin-left: 4px;
+}
+.dash-fold > div {
+  padding-bottom: 20px;
+}
+.dash-fold fieldset:first-child {
+  margin-top: 0;
+}
 .dash-seg {
   display: grid;
   grid-auto-flow: column;
@@ -577,7 +621,7 @@
 }
 
 /* Bigger text, from Settings. */
-.tally-large-text :is(.dash-rows > *, .home-row, .muscle-row) {
+.tally-large-text :is(.dash-rows > *, .dash-fold > summary, .home-row, .muscle-row) {
   font-size: 20px;
 }
 .tally-large-text :is(.train-tiles button, .dash-go, .hero-go) {

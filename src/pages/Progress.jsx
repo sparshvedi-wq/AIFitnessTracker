@@ -113,6 +113,9 @@ function Lifts({ onOpen }) {
   let hero = (
     <div className="dash-panel">
       <p className="big text-[40px] leading-none">No lifts yet</p>
+      <p className="mt-3 max-w-[85%] text-[16px] font-semibold leading-snug opacity-80">
+        Your best weights land here after your first workout.
+      </p>
     </div>
   )
   if (shown) {
@@ -291,6 +294,7 @@ function Workouts({ nav, start, onOpen }) {
       >
         <span className="big text-[64px] leading-none" aria-label={`${sessions.length} workouts`}>
           {sessions.length}
+          <small>{sessions.length === 1 ? 'workout' : 'workouts'}</small>
         </span>
         <span className="five-weeks" aria-hidden="true">
           {days.map((d) => (

@@ -14,6 +14,7 @@ import { SetNumberField } from '../workout/SetControls.jsx'
 import { ONBOARDING_ART } from '../../lib/onboarding-art.js'
 import { exerciseThumb } from '../../lib/exercise-thumbs.js'
 import { metaOf } from '../../lib/catalog/index.js'
+import { findExercise } from '../../lib/exercises.js'
 import { profileOf } from '../../lib/planner.js'
 import { unlockAudio } from '../../lib/coach.js'
 import { WEIGHT_STEP, fmtClock, fmtNum, resume, toWorkoutRecord } from '../../lib/workout.js'
@@ -30,6 +31,7 @@ import {
   baselineRows,
   baselineTooHeavy,
   beginBaseline,
+  choicesAfterTooHeavy,
   declineSecondSet,
   endBaseline,
   finishBaselineSet,
@@ -89,7 +91,13 @@ export default function BaselinePlayer({ session, onMinimize, onSaved }) {
           <h2 id="baseline-intro-title" className="first-intro-title">
             How strong are you?
           </h2>
-          <p className="first-intro-copy">{BASELINE_MINUTES} minutes. Warm up first.</p>
+          <p className="first-intro-copy">
+            A set or two of each move, about {BASELINE_MINUTES} minutes. Every weight in your plan starts
+            here.
+            <span className="mt-2 block text-[15px] text-muted">
+              Warm up with 5 easy minutes first, like a brisk walk.
+            </span>
+          </p>
           <button
             className="btn-primary first-intro-start min-h-12 w-full"
             onClick={() => update(beginBaseline)}
@@ -151,6 +159,12 @@ export default function BaselinePlayer({ session, onMinimize, onSaved }) {
             strengthCtx={strengthCtx}
             profile={profileOf(state)}
             onPick={(w) => update((s) => pickBaselineWeight(s, w))}
+            swapTo={
+              here.alternatives?.length && !here.sets.some((s) => s.status === 'done')
+                ? findExercise(here.alternatives[0], state.customExercises)?.name
+                : null
+            }
+            onSwap={() => update((s) => swapBaselineMove(s, state.customExercises))}
           />
         )}
         {step === 'do' && mode !== 'time' && (
@@ -275,7 +289,7 @@ function Screen({ children, onClose, stepKey }) {
 }
 
 // Choose the weight for the set: a few sensible options, or any number.
-function Pick({ session, exercise, suffix, strengthCtx, profile, onPick }) {
+function Pick({ session, exercise, suffix, strengthCtx, profile, onPick, swapTo, onSwap }) {
   const unit = session.unit
   const assisted = metaOf(exercise.exId)?.load === 'assist'
   const second = session.cursor.set > 0
@@ -294,8 +308,11 @@ function Pick({ session, exercise, suffix, strengthCtx, profile, onPick }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [exercise.key, session.cursor.set, session.baseline?.tooHeavy],
   )
-  const choices = guess?.choices?.length ? guess.choices : []
-  const [weight, setWeight] = useState(guess ? String(guess.suggested) : '')
+  // Right after "Too heavy", only lighter weights are offered.
+  const tooHeavy = session.baseline?.tooHeavy
+  const { choices, suggested } = choicesAfterTooHeavy(guess, tooHeavy, assisted)
+  const atLightest = Number.isFinite(tooHeavy) && !choices.length
+  const [weight, setWeight] = useState(suggested != null ? String(suggested) : '')
   const [typing, setTyping] = useState(!choices.length)
   const value = Number(String(weight).replace(',', '.'))
   const valid =
@@ -304,8 +321,17 @@ function Pick({ session, exercise, suffix, strengthCtx, profile, onPick }) {
   return (
     <>
       <p className="mt-3 text-[16px] leading-relaxed text-ink2">
-        {assisted ? 'How much help for 10?' : 'What could you lift 10 times?'}
+        {atLightest
+          ? `${fmtNum(tooHeavy)} ${unit} is as light as it goes here.`
+          : assisted
+            ? 'How much help for 10?'
+            : 'What could you lift 10 times?'}
       </p>
+      {atLightest && swapTo && (
+        <button className="btn-secondary mt-4 min-h-14 w-full text-[17px]" onClick={onSwap}>
+          Try {swapTo} instead
+        </button>
+      )}
       {thumb && !second && (
         <span className="exercise-thumb mx-auto mt-4 !h-[150px] w-[150px] !flex-none">
           <img src={thumb} alt="" />

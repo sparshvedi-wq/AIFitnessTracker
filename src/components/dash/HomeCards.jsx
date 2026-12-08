@@ -12,7 +12,6 @@ import { shortSessionRequest } from '../../lib/flexible-training.js'
 import { sportById } from '../../lib/sports.js'
 import { bodyweights } from '../workout/useStartWorkout.js'
 import { LineChart, TallyRow } from '../Ink.jsx'
-import Icon from '../Icon.jsx'
 import { WeightSheet } from './Sheets.jsx'
 
 function Card({ title, onClick, dark = false, children }) {
@@ -90,7 +89,7 @@ function Lift({ today, nav }) {
           <Value unit={unit}>{fmtNum(best.weight)}</Value>
         </>
       ) : (
-        <Icon name="trend" size={34} className="mt-auto text-accent" />
+        <Value small>Not yet</Value>
       )}
     </Card>
   )
@@ -107,11 +106,7 @@ function Weight({ today }) {
     <>
       <Card title="Weight" onClick={() => setOpen(true)}>
         {values.length > 2 && <LineChart values={values.slice(-12)} height={36} fill={false} dotless />}
-        {values.length ? (
-          <Value unit={unit}>{fmtNum(values.at(-1))}</Value>
-        ) : (
-          <Icon name="plus" size={34} className="mt-auto text-accent" />
-        )}
+        {values.length ? <Value unit={unit}>{fmtNum(values.at(-1))}</Value> : <Value small>Add</Value>}
       </Card>
       {open && (
         <WeightSheet

@@ -132,7 +132,12 @@ export function ExactAge({ headingRef, profile, set }) {
               tabIndex={-1}
               aria-hidden="true"
               className={age === value ? 'is-on' : ''}
-              onClick={() => roll(age)}
+              // A tap is the answer at once: the wheel only settles on it
+              // after the scroll ends, and Continue may come first.
+              onClick={() => {
+                pick(age)
+                roll(age)
+              }}
             >
               {age}
             </button>

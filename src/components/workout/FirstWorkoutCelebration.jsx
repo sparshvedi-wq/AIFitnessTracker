@@ -5,7 +5,7 @@ import Icon from '../Icon.jsx'
 import useFreshTapGuard from '../useFreshTapGuard.js'
 import './first-workout.css'
 
-export default function FirstWorkoutCelebration({ achievement, onContinue, onClose }) {
+export default function FirstWorkoutCelebration({ achievement, onContinue, onClose, last = false }) {
   const guard = useFreshTapGuard()
   return (
     <Modal
@@ -28,7 +28,7 @@ export default function FirstWorkoutCelebration({ achievement, onContinue, onClo
       bodyClassName="first-workout-body"
       footer={
         <button className="btn-primary min-h-12 w-full" onClick={guard(onContinue)}>
-          Next
+          {last ? 'Done' : 'Next'}
         </button>
       }
     >

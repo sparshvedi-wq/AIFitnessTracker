@@ -5,10 +5,12 @@ import { ONBOARDING_ART } from '../../lib/onboarding-art.js'
 const FIGURE = { 'Build muscle': 'muscle', 'Get stronger': 'strength', 'Lose weight': 'weight' }
 export const figureFor = (goal) => ONBOARDING_ART[FIGURE[goal] || 'look-everyday']
 
-// Long words get smaller letters, so a name never breaks in the middle.
-const sizeFor = (text) => {
+// Long words get smaller letters, so a name never breaks in the middle or
+// runs into the figure: the longest word fits about 150px (a letter is about
+// half its size wide), between 30 and 54px.
+export const heroTitleSize = (text) => {
   const longest = Math.max(...text.split(/\s+/).map((w) => w.length))
-  return longest > 11 ? 32 : longest > 8 ? 38 : text.length > 16 ? 42 : 54
+  return Math.max(30, Math.min(54, Math.floor(150 / (0.52 * longest))))
 }
 
 export default function HomeHero({
@@ -26,7 +28,7 @@ export default function HomeHero({
   return (
     <section className="hero" aria-label="Today">
       <img className="hero-figure" src={art} alt="" decoding="async" />
-      <h2 className="big hero-title" style={{ fontSize: sizeFor(title) }}>
+      <h2 className="big hero-title" style={{ fontSize: heroTitleSize(title) }}>
         {title}
       </h2>
       {detail && <p className="hero-detail">{detail}</p>}

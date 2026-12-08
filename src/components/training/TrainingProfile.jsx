@@ -2,6 +2,7 @@ import './onboarding.css'
 import { physiqueOptions, physiqueChoice } from '../../lib/physique-preferences.js'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Modal from '../Modal.jsx'
+import ConfirmDialog from '../ConfirmDialog.jsx'
 import useDialogAccessibility from '../useDialogAccessibility.js'
 import Icon from '../Icon.jsx'
 import { useApp } from '../../store/AppContext.jsx'
@@ -152,9 +153,11 @@ export default function TrainingProfile({ onClose, onStart, initialGroup = null 
   // One answer opened from You: change it, save it, and nothing else. Closing
   // without saving keeps the plan as it was.
   const single = Boolean(returning && initialGroup)
-  // Opening one answer from You starts from the saved plan, not an unfinished
-  // edit left in the draft.
-  const draft = single ? null : state.settings.training.onboardingDraft
+  // Only the first run keeps a draft to resume. An edit after setup always
+  // starts from the saved plan: a draft left by an earlier edit could hold
+  // answers that were changed since (a place saved in Training), and saving
+  // it would quietly put the old ones back.
+  const draft = returning ? null : state.settings.training.onboardingDraft
   const [p, setP] = useState(() => {
     const profile = { baselineMode: 'none', ...profileOf(state), ...draft?.profile }
     return !returning && profile.story?.version !== STORY_VERSION ? { ...profile, story: undefined } : profile
@@ -281,7 +284,7 @@ export default function TrainingProfile({ onClose, onStart, initialGroup = null 
   }, [state.settings.training])
   const committing = useRef(false)
   useEffect(() => {
-    if (single || committing.current) return
+    if (returning || committing.current) return
     const flush = () => {
       if (committing.current) return
       const onboardingDraft = {
@@ -307,7 +310,7 @@ export default function TrainingProfile({ onClose, onStart, initialGroup = null 
       clearTimeout(timer)
       document.removeEventListener('visibilitychange', background)
     }
-  }, [p, current, name, weeklyGoal, goalMode, editingGroup, responseFor, dispatch, single])
+  }, [p, current, name, weeklyGoal, goalMode, editingGroup, responseFor, dispatch, returning])
   const set = (patch) => setP((prev) => ({ ...prev, ...patch }))
   // Save an answer and move on at once ("Not sure yet"), with the steps that
   // answer brings.
@@ -346,7 +349,7 @@ export default function TrainingProfile({ onClose, onStart, initialGroup = null 
   const toggle = (key, value) =>
     set({ [key]: p[key].includes(value) ? p[key].filter((v) => v !== value) : [...p[key], value] })
   const persist = (next = step, profile = p, group = editingGroup, responseStep = responseFor) =>
-    !single &&
+    !returning &&
     dispatch({
       type: 'UPDATE_SETTINGS',
       patch: {
@@ -364,10 +367,27 @@ export default function TrainingProfile({ onClose, onStart, initialGroup = null 
         },
       },
     })
+  // An edit after setup asks before dropping changes, like Training does.
+  const [openedAs] = useState(() => JSON.stringify([p, name, weeklyGoal, goalMode]))
+  const [leaving, setLeaving] = useState(false)
   const close = () => {
+    if (returning && JSON.stringify([p, name, weeklyGoal, goalMode]) !== openedAs) {
+      setLeaving(true)
+      return
+    }
     persist()
     onClose()
   }
+  const leaveDialog = returning && (
+    <ConfirmDialog
+      open={leaving}
+      title="Leave without saving?"
+      message="Your changes will be lost."
+      confirmLabel="Leave"
+      onConfirm={onClose}
+      onClose={() => setLeaving(false)}
+    />
+  )
   // Without a new profile, keep the latest one: a story screen may have just
   // saved an answer in the same tick (the pledge's hold).
   const move = (next, profile = null) => {
@@ -558,7 +578,11 @@ export default function TrainingProfile({ onClose, onStart, initialGroup = null 
   const capsuleRun = !returning && !editingGroup && Boolean(p.photoCapsule?.want)
   const sealCapsule = async () => {
     const draft = await photoDraft('read').catch(() => null)
-    if (!draft?.photos) return
+    // Never a silent tap: without the photos there is nothing to seal.
+    if (!draft?.photos || !Object.values(draft.photos).some(Boolean)) {
+      toast('Your photos couldn’t be found. Take them again.', 'info')
+      return
+    }
     // A retake after sealing goes straight to the look-over they asked for.
     const id = p.photoCapsule.checkinId || uid()
     const sealedOn = p.photoCapsule.sealedOn || today
@@ -585,6 +609,7 @@ export default function TrainingProfile({ onClose, onStart, initialGroup = null 
   }
   if (step === 'photos' && isAdult(p))
     return (
+      <>
       <PhotoCheckins
         onboarding
         profile={p}
@@ -604,6 +629,8 @@ export default function TrainingProfile({ onClose, onStart, initialGroup = null 
           })
         }
       />
+      {leaveDialog}
+      </>
     )
   if (!returning)
     return (
@@ -638,6 +665,7 @@ export default function TrainingProfile({ onClose, onStart, initialGroup = null 
       </div>
     )
   return (
+    <>
     <Modal
       open
       fullScreen
@@ -666,7 +694,7 @@ export default function TrainingProfile({ onClose, onStart, initialGroup = null 
         recap
           ? recap.title
           : returning && step === 'review'
-            ? 'Your plan'
+            ? 'All your answers'
             : TITLES[step] || 'Your training, adapted'
       }
       bodyKey={`${step}:${responseFor || 'question'}`}
@@ -1068,6 +1096,8 @@ export default function TrainingProfile({ onClose, onStart, initialGroup = null 
         )}
       </div>
     </Modal>
+    {leaveDialog}
+    </>
   )
 }
 const CHECK_LABEL = {

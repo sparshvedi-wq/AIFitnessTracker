@@ -106,7 +106,7 @@ test('the movements fit the place, the equipment and the level', () => {
   const gym = B.baselineMoves(gymUser({ experience: 'Starting out' }), { today: '2026-11-02' }).moves
   assert.deepEqual(
     gym.map((m) => m.slot),
-    ['legs', 'push', 'row', 'hinge', 'overhead', 'pulldown', 'curl', 'core'],
+    ['push', 'legs', 'row', 'hinge', 'overhead', 'pulldown', 'curl', 'core'],
   )
   // Someone starting out is not handed a barbell for a first-day test.
   assert.ok(!gym.some((m) => ['back-squat', 'bench-press', 'deadlift', 'ohp'].includes(m.exId)))
@@ -126,6 +126,30 @@ test('the movements fit the place, the equipment and the level', () => {
   // An area someone said hurts stays out.
   const sore = { ...gymUser(), readiness: { date: '2026-11-02', pain: ['Legs'] } }
   assert.ok(!B.baselineMoves(sore, { today: '2026-11-02' }).moves.some((m) => m.slot === 'legs'))
+})
+
+test('the press is measured before the squat, so a light squat never inflates the upper body', () => {
+  // No bodyweight logged: the model assumes a 75 kg person. Measured first, a
+  // 65 lb squat used to suggest a 90 lb bench for 10.
+  const state = makeUser({ goal: 'Lose weight', experience: 'Some experience', location: 'gym', gender: 'Woman' })
+  const date = '2026-12-07'
+  const p = profileOf(state)
+  let now = at(date, 18)
+  let s = B.beginBaseline(B.buildBaselineSession(state, { today: date, now }), now)
+  assert.equal(s.exercises[0].exId, 'bench-press')
+  assert.equal(s.exercises[1].exId, 'back-squat')
+  const args = (n) => ({ ...modelArgs(state, date), now: n, place: s.location })
+  const guess = (exId) =>
+    startingWeights({ ...args(now), exId, scale: B.firstGuessScale(p, exId) }, s).suggested
+  assert.ok(guess('bench-press') <= 65, `first bench guess ${guess('bench-press')}`)
+  s = B.pickBaselineWeight(s, 45)
+  now += 60000
+  s = B.logBaselineReps(B.finishBaselineSet(s), 12, now)
+  s = B.answerBaselineLeft(s, 1, args(now), now)
+  assert.equal(s.exercises[s.cursor.ex].exId, 'back-squat')
+  assert.ok(guess('back-squat') < 100, `squat ${guess('back-squat')}`)
+  for (const id of ['cable-row', 'ohp', 'lat-pulldown', 'biceps-curl'])
+    assert.ok(guess(id) <= 65, `${id} ${guess(id)} after a 45 lb bench`)
 })
 
 test('one set per movement, a second only after "5 or more", and the record is an ordinary workout', () => {

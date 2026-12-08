@@ -81,10 +81,18 @@ export function withTarget(item, meta, def, ctx) {
     // version is the better next step (the "outgrown" flag suggests one).
     // A first guess borrowed from a related lift ("estimated-start") never
     // asks for fewer reps than the bottom of the range: 3 × 1 lunges per side
-    // isn't a set anyone can learn from.
+    // isn't a set anyone can learn from. With no weight to get wrong, it also
+    // works from the best estimate rather than the cautious one (a compound
+    // move's range starts at 3, and 3 lunges a side told nobody anything),
+    // keeping one rep more in reserve than planned and stopping at 6: the
+    // estimate is borrowed, and a first set should never end at failure.
     const firstGuess = adaptive.code === 'estimated-start' && Array.isArray(adaptive.range)
+    const best =
+      firstGuess && Number.isFinite(adaptive.facts?.estimate)
+        ? Math.min(6, Math.floor(adaptive.facts.estimate - (adaptive.rir ?? 2) - 1))
+        : 0
     const reps = !def.weighted && def.type !== 'time' && Number.isFinite(adaptive.reps)
-      ? Math.min(20, firstGuess ? Math.max(adaptive.range[0], adaptive.reps) : adaptive.reps)
+      ? Math.min(20, firstGuess ? Math.max(adaptive.range[0], best, adaptive.reps) : adaptive.reps)
       : adaptive.reps
     const next = { ...item, reps, repRange: adaptive.range, targetRir: adaptive.rir }
     if (def.weighted) next.weight = adaptive.weight

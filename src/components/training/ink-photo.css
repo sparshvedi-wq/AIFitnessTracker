@@ -227,9 +227,13 @@
 .ph-scan.is-done img {
   opacity: 0.45;
 }
-.ph-scan-empty {
-  position: absolute;
-  inset: 0;
+/* The figure standing in for a sealed photo: quieter than a real one. */
+.ph-scan img.ph-scan-stand-in {
+  padding: 18px 0 0;
+  opacity: 0.5;
+}
+.ph-scan.is-done img.ph-scan-stand-in {
+  opacity: 0.35;
 }
 .ph-line {
   position: absolute;

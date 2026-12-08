@@ -109,12 +109,19 @@ export default function SessionSaved({ workout, onClose }) {
     onClose()
   }
   const name = question ? findExercise(question.exId, state.customExercises)?.name : ''
+  // After the milestone, the sheet only opens when it has something to add.
+  const more = Boolean(useLoadChoice || question || next.length || workout.newBests > 0)
   if (celebrating)
     return (
       <FirstWorkoutCelebration
         achievement={achievement}
+        last={!more}
         onClose={close}
         onContinue={() => {
+          if (!more) {
+            onClose()
+            return
+          }
           setFromCelebration(true)
           setCelebrating(false)
         }}

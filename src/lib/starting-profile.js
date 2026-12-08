@@ -5,7 +5,10 @@ export const BASELINE_FOCUS = ['arms', 'shoulders', 'chest', 'back', 'legs', 'gl
 // A baseline describes where setup started; it must never replace a later log.
 export function initialBaselineMetric(state, profile, date) {
   if (profile.baselineMode !== 'manual' || !profile.manualBaseline?.weightKg) return null
-  if (state.settings.training.baselineMode === 'manual' && state.settings.training.manualBaseline) return null
+  // Saving other answers never logs the same weight again; a new weight
+  // typed in "Height and weight" is logged like any other.
+  const saved = state.settings.training
+  if (saved.baselineMode === 'manual' && saved.manualBaseline?.weightKg === profile.manualBaseline.weightKg) return null
   const existing = state.metrics[date]
   if (existing?.weight != null && !existing.sampleWeight) return null
   return {

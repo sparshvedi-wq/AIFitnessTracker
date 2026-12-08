@@ -65,7 +65,7 @@ export default function You({ nav }) {
     ['Level', profile.experience, leave(() => nav.openProfile('experience'))],
     ['Sport', sportNames.join(', ') || 'None', leave(() => nav.openProfile('sports'))],
     ['Events', '', leave(() => nav.openEvents())],
-    ['More', '', leave(nav.openPersonal)],
+    ['Injuries and more', '', leave(nav.openPersonal)],
   ]
 
   function handleFile(e) {

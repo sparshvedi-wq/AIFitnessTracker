@@ -546,6 +546,20 @@ const norm = (a) => Math.sqrt(dot(a, a))
  * shared joint actions, the same movement, the same equipment.
  */
 export function similarity(aId, bId) {
+  // Profiles never change once made, so neither does a pair's answer; plans
+  // ask for the same pairs many times over.
+  const known = SIMILARITY.get(aId)?.get(bId)
+  if (known) return known
+  const answer = Object.freeze(pairSimilarity(aId, bId))
+  // Only pairs with both profiles are kept: an unknown id may get one later.
+  if (PROFILES.has(aId) && PROFILES.has(bId)) {
+    if (!SIMILARITY.has(aId)) SIMILARITY.set(aId, new Map())
+    SIMILARITY.get(aId).set(bId, answer)
+  }
+  return answer
+}
+const SIMILARITY = new Map()
+function pairSimilarity(aId, bId) {
   const a = exerciseProfile(aId)
   const b = exerciseProfile(bId)
   if (!a || !b) return { score: 0, muscles: 0, joints: 0, pattern: false, equipment: false }

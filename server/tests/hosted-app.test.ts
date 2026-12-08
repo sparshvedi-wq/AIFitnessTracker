@@ -12,6 +12,8 @@ test('single-container host serves the UI and SPA paths without swallowing missi
   await mkdir(join(root,'exercise-guides'))
   const image = Buffer.from('89504e470d0a1a0a', 'hex')
   await writeFile(join(root,'exercise-guides','fixture.png'), image)
+  await mkdir(join(root,'assets'))
+  await writeFile(join(root,'assets','index-abc123.js'),'export {}')
   const app=await createHostedApp(root)
   try {
     for(const url of ['/', '/training/history']) {
@@ -24,6 +26,10 @@ test('single-container host serves the UI and SPA paths without swallowing missi
     assert.equal(illustration.statusCode,200)
     assert.match(illustration.headers['content-type'] || '', /^image\/png/)
     assert.deepEqual(illustration.rawPayload,image)
+    // Hashed build files may be kept for good; the page and pictures may not.
+    assert.match((await app.inject({url:'/assets/index-abc123.js'})).headers['cache-control'] || '', /immutable/)
+    assert.doesNotMatch(illustration.headers['cache-control'] || '', /immutable/)
+    assert.doesNotMatch((await app.inject({url:'/'})).headers['cache-control'] || '', /immutable/)
     for(const url of ['/api/missing','/assets/missing.js','/exercise-guides/missing.png'])assert.equal((await app.inject({url})).statusCode,404)
   } finally {await app.close(); await rm(root,{recursive:true,force:true})}
 })

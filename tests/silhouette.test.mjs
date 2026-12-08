@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'
 import visuals from '../src/lib/exercise-visuals.json' with { type: 'json' }
-import { exerciseThumb, planThumbs } from '../src/lib/exercise-thumbs.js'
+import { exerciseGuideImage, exerciseThumb, planThumbs } from '../src/lib/exercise-thumbs.js'
 import { ONBOARDING_ART, planScene } from '../src/lib/onboarding-art.js'
 import { onboardingResponse } from '../src/lib/onboarding.js'
 import { defaultState } from '../src/lib/storage.js'
@@ -11,9 +11,14 @@ test('exercise thumbnails only use real demonstrations that ship with the app', 
   const ids = Object.keys(visuals)
   assert.ok(ids.length > 0)
   for (const id of ids) {
+    // Web copies of the original in public/exercise-guides, small for thumbnails.
     const src = exerciseThumb(id)
-    assert.equal(src, `/exercise-guides/${id}.${visuals[id].format || 'png'}`)
-    assert.ok(existsSync(new URL(`../public${src}`, import.meta.url)), `missing guide for ${id}`)
+    assert.equal(src, `/exercise-guides/web/${id}.small.webp`)
+    assert.ok(existsSync(new URL(`../public${src}`, import.meta.url)), `missing thumbnail for ${id}`)
+    const full = exerciseGuideImage(id)
+    assert.equal(full, `/exercise-guides/web/${id}.webp`)
+    assert.ok(existsSync(new URL(`../public${full}`, import.meta.url)), `missing guide for ${id}`)
+    assert.ok(existsSync(new URL(`../public/exercise-guides/${id}.${visuals[id].format || 'png'}`, import.meta.url)))
   }
   assert.equal(exerciseThumb('not-a-real-exercise'), null)
   assert.equal(exerciseThumb(undefined), null)

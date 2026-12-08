@@ -2,7 +2,7 @@
 // itself. A set in the player with its weight already picked, the promise in
 // one line, and one button.
 import './onboarding-intro.css'
-import { exerciseThumb } from '../../lib/exercise-thumbs.js'
+import { exerciseGuideImage } from '../../lib/exercise-thumbs.js'
 import { ONBOARDING_ART } from '../../lib/onboarding-art.js'
 
 export const INTRO_SLIDES = 1
@@ -12,7 +12,7 @@ const HOOK_CHIPS = ['Every weight picked', 'Fits your time', 'Gym or home']
 
 export default function OnboardingIntro({ headingRef, state }) {
   const kg = state.settings.weightUnit === 'kg'
-  const image = exerciseThumb('goblet-squat') || ONBOARDING_ART.strength
+  const image = exerciseGuideImage('goblet-squat') || ONBOARDING_ART.strength
   return (
     <div className="story hook">
       <div className="hook-player" role="img" aria-label={`Goblet squat, set 2 of 3: ${kg ? '18 kg' : '40 lb'} for 10 reps`}>

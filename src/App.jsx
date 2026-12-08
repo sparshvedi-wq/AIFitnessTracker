@@ -1,13 +1,11 @@
 // App shell: four tabs (Home, Train, Progress, You), plus the active workout,
 // which keeps running above whichever tab is open.
 
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { Suspense, useEffect, useRef, useState } from 'react'
 import BootSkeleton from './components/Skeleton.jsx'
 import Home from './pages/Home.jsx'
-import Train from './pages/Train.jsx'
-import Progress from './pages/Progress.jsx'
-import You from './pages/You.jsx'
-import WorkoutHost from './components/workout/WorkoutHost.jsx'
+import WorkoutHost, { WORKOUT_SCREENS } from './components/workout/WorkoutHost.jsx'
+import preloadable, { preloadScreens } from './components/preloadable.jsx'
 import { useApp } from './store/AppContext.jsx'
 import ToastHost from './components/Toast.jsx'
 import Icon from './components/Icon.jsx'
@@ -23,11 +21,28 @@ import { isNativeApp, nativeRequest } from './lib/native.js'
 import { isAdult, isAgeBlocked } from './lib/ai-privacy.js'
 import AgeBlocked from './components/AgeBlocked.jsx'
 
-const SessionSetup = lazy(() => import('./components/training/SessionSetup.jsx'))
-const TrainingProfile = lazy(() => import('./components/training/TrainingProfile.jsx'))
-const PhotoCheckins = lazy(() => import('./components/training/PhotoCheckins.jsx'))
-const PersonalSettings = lazy(() => import('./components/training/PersonalSettings.jsx'))
-const TrainingEvents = lazy(() => import('./components/training/TrainingEvents.jsx'))
+// Home is in the first download; everything else follows in the background
+// once it has drawn, so the app opens sooner and later screens still open at once.
+const Train = preloadable(() => import('./pages/Train.jsx'))
+const Progress = preloadable(() => import('./pages/Progress.jsx'))
+const You = preloadable(() => import('./pages/You.jsx'))
+const SessionSetup = preloadable(() => import('./components/training/SessionSetup.jsx'))
+const TrainingProfile = preloadable(() => import('./components/training/TrainingProfile.jsx'))
+const PhotoCheckins = preloadable(() => import('./components/training/PhotoCheckins.jsx'))
+const PersonalSettings = preloadable(() => import('./components/training/PersonalSettings.jsx'))
+const TrainingEvents = preloadable(() => import('./components/training/TrainingEvents.jsx'))
+// Roughly in the order they are usually needed after Home.
+const LATER_SCREENS = [
+  SessionSetup,
+  ...WORKOUT_SCREENS,
+  Train,
+  Progress,
+  You,
+  PersonalSettings,
+  TrainingEvents,
+  PhotoCheckins,
+  TrainingProfile,
+]
 
 // Quiet, consistent touch feedback: a selection tick on choices and toggles,
 // a light tap on primary actions. Follows the Haptics setting.
@@ -128,6 +143,7 @@ export default function App() {
 
   useTheme(state.settings.theme)
   useTapHaptics(state.settings.workout)
+  useEffect(() => preloadScreens(LATER_SCREENS), [])
   // Erasing all data returns to first-run setup.
   const needsSetup = !state.settings.training.completed
   useEffect(() => {
@@ -199,9 +215,12 @@ export default function App() {
           className={`flex-1 px-[22px] pt-[max(env(safe-area-inset-top),20px)] ${state.activeWorkout && tab !== 'home' ? 'pb-44' : 'pb-28'}`}
         >
           {tab === 'home' && <Home nav={nav} />}
-          {tab === 'train' && <Train nav={nav} />}
-          {tab === 'progress' && <Progress nav={nav} part={progressPart} setPart={setProgressPart} />}
-          {tab === 'you' && <You nav={nav} />}
+          {/* Only a tab tapped before it has downloaded waits here, blank. */}
+          <Suspense fallback={null}>
+            {tab === 'train' && <Train nav={nav} />}
+            {tab === 'progress' && <Progress nav={nav} part={progressPart} setPart={setProgressPart} />}
+            {tab === 'you' && <You nav={nav} />}
+          </Suspense>
         </main>
 
         <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-bg/95 pb-safe backdrop-blur">

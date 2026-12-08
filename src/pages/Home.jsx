@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react'
 import { useApp } from '../store/AppContext.jsx'
 import { buildDailyPlan, readinessOf, todayChoice } from '../lib/planner.js'
+import { dailyPlanFor } from '../lib/plan-cache.js'
 import { planSeconds } from '../lib/engine/session-time.js'
 import { returnMessage, shortSessionRequest } from '../lib/flexible-training.js'
 import { dayNote } from '../lib/presentation.js'
@@ -41,7 +42,7 @@ export default function Home({ nav }) {
   const planning = active ? null : state
   const choice = todayChoice(state, today)
   const next = useMemo(
-    () => (planning ? buildDailyPlan(planning, { today, now, ...todayChoice(planning, today) }) : null),
+    () => (planning ? dailyPlanFor(planning, { today, now, ...todayChoice(planning, today) }) : null),
     [planning, today, now],
   )
   // Today-only answers live with today's check-in; the usual setup is untouched.

@@ -104,8 +104,15 @@ export function loadGrid({ load, unit = 'lb', sizes = [], used = [], max = null 
       // A wide window still stays small: at most 400 steps are listed.
       for (let i = Math.max(0, start); i <= end && out.length < 400; i++) out.push(round(floor + i * step))
     }
-    for (const v of extra) if (v >= a - 1e-9 && v <= b + 1e-9) out.push(v)
-    return [...new Set(out)].sort((x, y) => x - y)
+    // The standard weights come out sorted and distinct; only logged extras
+    // inside the window need merging in.
+    let merged = false
+    for (const v of extra)
+      if (v >= a - 1e-9 && v <= b + 1e-9) {
+        out.push(v)
+        merged = true
+      }
+    return merged ? [...new Set(out)].sort((x, y) => x - y) : out
   }
   const has = (w) => between(w, w).some((v) => Math.abs(v - w) < 1e-6)
   /** The nearest achievable weight strictly above (dir > 0) or below (dir < 0) `w`. */

@@ -1,13 +1,13 @@
 import { useState } from 'react'
 import visuals from '../../lib/exercise-visuals.json'
-import { exerciseThumb } from '../../lib/exercise-thumbs.js'
+import { exerciseGuideImage } from '../../lib/exercise-thumbs.js'
 
 // The two frames share one source so changing position never triggers a download.
 export default function ExerciseVisualGuide({ exercise }) {
   const [frame, setFrame] = useState(0)
   const [failed, setFailed] = useState(false)
   const [loaded, setLoaded] = useState(false)
-  const source = exerciseThumb(exercise.exId)
+  const source = exerciseGuideImage(exercise.exId)
   if (!source) return null
   const visual = visuals[exercise.exId]
   const stacked = visual.layout === 'stacked'

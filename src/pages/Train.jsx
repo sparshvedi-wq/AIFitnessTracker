@@ -8,7 +8,8 @@ import Icon from '../components/Icon.jsx'
 import Modal from '../components/Modal.jsx'
 import RoutineEditor from '../components/workout/RoutineEditor.jsx'
 import useStartWorkout from '../components/workout/useStartWorkout.js'
-import { buildDailyPlan, profileOf, readinessOf, todayChoice } from '../lib/planner.js'
+import { profileOf, readinessOf, todayChoice } from '../lib/planner.js'
+import { dailyPlanFor } from '../lib/plan-cache.js'
 import usePlanningTime, { lastRecordedAt } from '../components/training/usePlanningTime.js'
 import { sportScheduleContext } from '../lib/sport-schedule.js'
 import EventShortcut from '../components/training/EventShortcut.jsx'
@@ -44,7 +45,7 @@ export default function Train({ nav }) {
   // Not rebuilt on every logged set while a workout runs (it isn't shown then).
   const planning = state.activeWorkout ? null : state
   const next = useMemo(
-    () => (planning ? buildDailyPlan(planning, { today, now, ...todayChoice(planning, today) }) : null),
+    () => (planning ? dailyPlanFor(planning, { today, now, ...todayChoice(planning, today) }) : null),
     [planning, today, now],
   )
   const warmSport =

@@ -1,12 +1,20 @@
 import visuals from './exercise-visuals.json' with { type: 'json' }
 
 // Only exercises with a real M1 demonstration get a picture; others show their name.
-export function exerciseThumb(exId) {
+// The web app loads WebP copies made by scripts/build-exercise-images.mjs: a
+// small one for thumbnails and the full one for "How to do it". The packaged
+// phone app carries its own single copy of each.
+function guideImage(exId, small) {
   if (!exId || !Object.hasOwn(visuals, exId)) return null
   const base = (typeof import.meta !== 'undefined' && import.meta.env?.BASE_URL) || '/'
-  const format = import.meta.env?.MODE === 'native' ? 'webp' : (visuals[exId].format || 'png')
-  return `${base}exercise-guides/${exId}.${format}`
+  if (import.meta.env?.MODE === 'native') return `${base}exercise-guides/${exId}.webp`
+  return `${base}exercise-guides/web/${exId}${small ? '.small' : ''}.webp`
 }
+
+/** A thumbnail, at most 150 px a frame on screen. */
+export const exerciseThumb = (exId) => guideImage(exId, true)
+/** The full demonstration, for pictures as wide as the screen. */
+export const exerciseGuideImage = (exId) => guideImage(exId, false)
 
 // Up to `limit` exercises from a plan that have a demonstration, in plan order.
 export function planThumbs(items = [], limit = 3) {

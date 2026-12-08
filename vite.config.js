@@ -30,6 +30,33 @@ const contentSecurityPolicy = {
   },
 }
 
+// The browser only finds the fonts once the app has drawn its first words, so
+// ask for the two everyone needs (English letters) alongside the code instead.
+const preloadFonts = () => {
+  let base = '/'
+  return {
+    name: 'tally-preload-fonts',
+    apply: 'build',
+    configResolved(config) {
+      base = config.base
+    },
+    transformIndexHtml: {
+      order: 'post',
+      handler(html, { bundle }) {
+        const fonts = Object.keys(bundle || {}).filter((file) =>
+          /\/(fraunces-latin-full|hanken-grotesk-latin-wght)-normal-[\w-]+\.woff2$/.test(file),
+        )
+        const tags = fonts.map((file) => ({
+          tag: 'link',
+          attrs: { rel: 'preload', href: base + file, as: 'font', type: 'font/woff2', crossorigin: '' },
+          injectTo: 'head',
+        }))
+        return { html, tags }
+      },
+    },
+  }
+}
+
 // https://vitejs.dev/config/
 export default defineConfig(({ command, mode }) => ({
   ...(mode === 'native' ? {
@@ -42,7 +69,7 @@ export default defineConfig(({ command, mode }) => ({
     },
   } : {}),
   // The packaged phone app runs from a file address, where 'self' has no meaning.
-  plugins: [react(), mode !== 'native' && contentSecurityPolicy],
+  plugins: [react(), mode !== 'native' && contentSecurityPolicy, mode !== 'native' && preloadFonts()],
   resolve: {
     // Development test photos stay out of production builds entirely.
     alias:

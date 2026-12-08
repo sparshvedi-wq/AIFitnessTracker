@@ -2,15 +2,26 @@
 // awake, and shows either the full-screen player or a mini bar above the tabs.
 // Mounted once in App so timers keep going when you switch tabs.
 
-import { useEffect, useRef, useState } from 'react'
+import { Suspense, useEffect, useRef, useState } from 'react'
 import { useApp } from '../../store/AppContext.jsx'
 import { currentSet, tick, pause, setCounts, sessionStatus } from '../../lib/workout.js'
 import { makeCoach, requestWakeLock } from '../../lib/coach.js'
 import Icon from '../Icon.jsx'
-import WorkoutPlayer from './WorkoutPlayer.jsx'
-import BaselinePlayer from '../baseline/BaselinePlayer.jsx'
-import SessionSaved from './SessionSaved.jsx'
+import BootSkeleton from '../Skeleton.jsx'
+import preloadable from '../preloadable.jsx'
 import { isNativeApp, nativeRequest } from '../../lib/native.js'
+
+// The players download in the background after the app opens (see App).
+const WorkoutPlayer = preloadable(() => import('./WorkoutPlayer.jsx'))
+const BaselinePlayer = preloadable(() => import('../baseline/BaselinePlayer.jsx'))
+const SessionSaved = preloadable(() => import('./SessionSaved.jsx'))
+export const WORKOUT_SCREENS = [WorkoutPlayer, SessionSaved, BaselinePlayer]
+// Only a player opened before it has downloaded (a reload mid-workout) shows this.
+const playerLoading = (
+  <div className="fixed inset-0 z-40 overflow-hidden bg-bg">
+    <BootSkeleton />
+  </div>
+)
 
 const IDLE_PAUSE_MS = 30 * 60_000
 // Credit a few minutes after the last tap: the set or rest was likely still going.
@@ -167,18 +178,29 @@ export default function WorkoutHost({ open, setOpen, showMiniBar = true }) {
     if (!session && open) setOpen(false)
   }, [session, open, setOpen])
 
-  if (savedWorkout) return <SessionSaved workout={savedWorkout} onClose={() => setSavedWorkout(null)} />
+  if (savedWorkout)
+    return (
+      <Suspense fallback={null}>
+        <SessionSaved workout={savedWorkout} onClose={() => setSavedWorkout(null)} />
+      </Suspense>
+    )
   if (!session) return null
   if (open && session.kind === 'baseline')
-    return <BaselinePlayer session={session} onMinimize={() => setOpen(false)} onSaved={setSavedWorkout} />
+    return (
+      <Suspense fallback={playerLoading}>
+        <BaselinePlayer session={session} onMinimize={() => setOpen(false)} onSaved={setSavedWorkout} />
+      </Suspense>
+    )
   if (open)
     return (
-      <WorkoutPlayer
-        session={session}
-        now={now}
-        onMinimize={() => setOpen(false)}
-        onSaved={setSavedWorkout}
-      />
+      <Suspense fallback={playerLoading}>
+        <WorkoutPlayer
+          session={session}
+          now={now}
+          onMinimize={() => setOpen(false)}
+          onSaved={setSavedWorkout}
+        />
+      </Suspense>
     )
   return showMiniBar ? <MiniBar session={session} now={now} onOpen={() => setOpen(true)} /> : null
 }

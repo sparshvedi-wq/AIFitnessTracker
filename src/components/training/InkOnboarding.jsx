@@ -110,13 +110,14 @@ function Hook({ headingRef }) {
     <>
       <svg className="ink-open-mark" viewBox="0 0 240 236" role="img" aria-label="The Tally mark turns into a rising graph">
         <g className="ink-open-logo">
-          <g transform="translate(25 45) scale(6.8)" fill="none" strokeLinecap="round">
+          <g transform="translate(25 77) scale(6.8)" fill="none" strokeLinecap="round">
             <path d="M5 3c.4 5 .2 11-.3 16M11 2c.3 6 .1 12-.2 17M17 3c.2 5 .3 11 0 16M23 2c.3 6 0 12-.3 17" stroke="#ECE9E2" strokeWidth="2.2" />
           </g>
         </g>
         <g className="ink-open-graph">
+          {/* Each bar starts exactly over one stroke of the mark, so the strokes become the bars. */}
           {[60, 90, 120, 150].map((height, i) => (
-            <rect key={height} className="ink-open-bar" x={30 + i * 50} y={56} width={18} height={150} rx={9}
+            <rect key={height} className="ink-open-bar" x={50 + i * 40.8} y={56} width={18} height={150} rx={9}
               style={{ '--rise': height / 150, animationDelay: i * 0.1 + 's' }} />
           ))}
           <path className="ink-open-base" d="M9 216h222" />
@@ -129,6 +130,7 @@ function Hook({ headingRef }) {
       <Title headingRef={headingRef} big className="ink-rise ink-open-title">
         Build a plan that fits you.
       </Title>
+      <p className="ink-open-sub ink-rise">Tell Tally about your week. It writes the workouts around it.</p>
     </>
   )
 }
@@ -193,6 +195,15 @@ function Bars({ even, label }) {
     </div>
   )
 }
+// Above the bars, so they read as an example of what they picked, not a measurement.
+const EXAMPLE_WEEK = {
+  random: 'An example week of picking workouts as you go',
+  videos: 'An example week of following videos',
+  friend: 'An example week of a friend’s routine',
+  app: 'An example week of a one-size app plan',
+  classes: 'An example week of classes',
+  none: 'An example week without a plan',
+}
 function Stakes({ headingRef, profile }) {
   const tried = profile.triedBefore || []
   const first = tried[0]
@@ -208,8 +219,9 @@ function Stakes({ headingRef, profile }) {
   return (
     <>
       <Title headingRef={headingRef} big className="ink-rise" style={{ marginTop: 18 }}>
-        A routine has to fit your week.
+        One-size plans leave gaps.
       </Title>
+      <p className="ink-open-note">{EXAMPLE_WEEK[first] || 'An example week'}</p>
       <Bars label="Illustration: chest and arms get most of the work, while back, core and legs get little" />
       <ul className="ink-open-costs">
         {signals.map((line, i) => (
@@ -219,10 +231,14 @@ function Stakes({ headingRef, profile }) {
           </li>
         ))}
       </ul>
-      <p className="ink-open-note">An illustration.</p>
     </>
   )
 }
+const ADAPTS = [
+  ['Short on time?', 'A shorter session.'],
+  ['At home?', 'Moves for your gear.'],
+  ['Getting stronger?', 'Heavier sets.'],
+]
 function Adapts({ headingRef }) {
   return (
     <>
@@ -230,7 +246,17 @@ function Adapts({ headingRef }) {
         Tally trains all of you.
       </Title>
       <Bars even label="The same muscle groups, now trained evenly" />
-      <p className="ink-open-line">The plan adjusts as your time, equipment, and training change.</p>
+      <p className="ink-open-line">The plan adjusts as your week changes.</p>
+      <ul className="ink-open-costs ink-open-costs--fix">
+        {ADAPTS.map(([when, then], i) => (
+          <li key={when} style={{ animationDelay: `${1.6 + i * 0.25}s` }}>
+            <i />
+            <span>
+              {when} <b>{then}</b>
+            </span>
+          </li>
+        ))}
+      </ul>
     </>
   )
 }

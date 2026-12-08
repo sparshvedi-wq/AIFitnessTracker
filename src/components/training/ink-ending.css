@@ -375,10 +375,11 @@
   animation: ink-draw 0.3s ease-out both;
 }
 .ink-end-weeks b {
+  /* Grows from its left end; placed so it crosses the middle of the four strokes. */
   position: absolute;
-  top: 50%;
-  left: -5px;
-  width: 38px;
+  top: calc(50% + 11px);
+  left: -3.5px;
+  width: 44px;
   height: 4px;
   border-radius: 2px;
   background: var(--ink-accent-on-dark, #9db9ff);

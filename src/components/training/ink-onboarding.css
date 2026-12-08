@@ -584,7 +584,7 @@
   min-height: 32px;
 }
 .ink--dark .ink-legal {
-  color: #c8c5bd;
+  color: #a19e96;
 }
 .ink--dark .ink-legal-links a,
 .ink--dark .ink-legal-links button {
@@ -1579,14 +1579,16 @@
 .ink-open-graph {
   animation: ink-open-graph var(--fly) ease-in-out infinite both;
 }
+/* The mark and the bars cross-fade while the bars stand exactly where the
+   strokes are, so the picture is never just a lone slash. */
 @keyframes ink-open-logo {
   0%, 24% { opacity: 1; }
-  32%, 92% { opacity: 0; }
+  30%, 92% { opacity: 0; }
   100% { opacity: 1; }
 }
 @keyframes ink-open-graph {
-  0%, 40% { opacity: 0; }
-  46%, 87% { opacity: 1; }
+  0%, 24% { opacity: 0; }
+  30%, 87% { opacity: 1; }
   92%, 100% { opacity: 0; }
 }
 .ink-open-bar {
@@ -1610,15 +1612,16 @@
   stroke-linecap: round;
   stroke-linejoin: round;
   transform-origin: 0 0;
-  transform: translate(25px, 45px) scale(6.8);
+  transform: translate(25px, 77px) scale(6.8);
   animation: ink-open-arrow var(--fly) cubic-bezier(0.6, 0, 0.2, 1) infinite both;
 }
 .ink-open-head {
   animation: ink-open-head var(--fly) infinite both;
 }
 @keyframes ink-open-bar {
+  /* 116 of 150: the height of a stroke of the mark. */
   0% { transform: scaleY(0); }
-  8%, 30% { transform: scaleY(1); }
+  8%, 30% { transform: scaleY(0.773); }
   44%, 100% { transform: scaleY(var(--rise)); }
 }
 @keyframes ink-open-base {
@@ -1627,7 +1630,7 @@
 }
 @keyframes ink-open-arrow {
   0%, 24%, 100% {
-    transform: translate(25px, 45px) scale(6.8);
+    transform: translate(25px, 77px) scale(6.8);
     stroke-width: 2.6;
   }
   40%, 92% {
@@ -1729,14 +1732,64 @@
   background: #ff8a6b;
 }
 .ink-open-note {
-  margin: 10px 0 0;
+  margin: 14px 0 -14px;
   color: #b9b7b0;
   font-size: 13px;
+  font-weight: 600;
+}
+.ink-open-sub {
+  margin: 14px 0 0;
+  max-width: 30ch;
+  color: #b9b7b0;
+  font-size: 18px;
+  line-height: 1.4;
+  animation-delay: 0.15s;
+}
+/* What adapts, after "Tally trains all of you": quieter than the costs list. */
+.ink-open-costs--fix {
+  margin-top: 14px;
+}
+.ink-open-costs--fix li {
+  padding: 7px 0;
+  font: 500 19px/1.25 'Hanken Grotesk Variable', system-ui, sans-serif;
+  letter-spacing: 0;
+}
+.ink-open-costs--fix i {
+  width: 14px;
+  background: rgb(var(--accent));
+}
+.ink-open-costs--fix b {
+  font-weight: 700;
 }
 .ink-open-line {
   margin: 34px 0 0;
   font: 600 26px/1.15 'Fraunces Variable', Georgia, serif;
   letter-spacing: -0.025em;
+}
+/* Short phones: the opening's bars and lists tighten so Continue never covers them. */
+@media (max-height: 740px) {
+  .ink-open-bars {
+    gap: 10px;
+    margin-top: 22px;
+  }
+  .ink-open-note {
+    margin-bottom: -10px;
+  }
+  .ink-open-costs {
+    margin-top: 16px;
+  }
+  .ink-open-costs li {
+    padding: 7px 0;
+    font-size: 22px;
+  }
+  .ink-open-line {
+    margin-top: 24px;
+    font-size: 23px;
+  }
+  .ink-open-costs--fix li {
+    padding: 5px 0;
+    font-size: 17px;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .ink-open-logo, .ink-open-graph, .ink-open-arrow, .ink-open-head { animation: none; }

@@ -241,11 +241,12 @@ const OPENING = {
   places: 'It has to follow you when your training spot changes.',
   consistency: 'You want a way to pick up again after a busy week.',
 }
+// The paywall's headline: what the plan does about the reason they came.
 const PLAN_THREAD = {
-  time: ['The day fills up. There’s still a moment that’s yours.', 'Make a little room for yourself.'],
-  lift: ['You walk in knowing what to do.', 'Walk in like you belong there.'],
-  places: ['The day changes. Your plan changes with it.', 'Keep going when life changes.'],
-  consistency: ['A busy week. You pick it back up.', 'Something you can come back to.'],
+  time: ['The day fills up. There’s still a moment that’s yours.', 'Workouts that fit your busiest weeks.'],
+  lift: ['You walk in knowing what to do.', 'Walk in knowing exactly what to do.'],
+  places: ['The day changes. Your plan changes with it.', 'One plan for every place you train.'],
+  consistency: ['A busy week. You pick it back up.', 'A plan you can always pick back up.'],
 }
 
 const PRIOR_TRY = {

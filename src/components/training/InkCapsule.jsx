@@ -236,7 +236,7 @@ function ScanBody({ side, at, id }) {
   )
 }
 
-/** Tally marks, one per area: four down, the fifth across. */
+/** Tally marks, one per area: four down, the fifth across their middle. */
 function Marks({ on }) {
   const marks = []
   for (let i = 0; i < SCAN.length; i++) {
@@ -245,14 +245,14 @@ function Marks({ on }) {
     const strike = i % 5 === 4
     marks.push(
       strike ? (
-        <line key={i} x1={x - 40} y1="24" x2={x + 2} y2="6" className={`is-strike ${i < on ? 'is-on' : ''}`} pathLength="1" />
+        <line key={i} x1={x - 41.5} y1="24" x2={x - 3.5} y2="6" className={`is-strike ${i < on ? 'is-on' : ''}`} pathLength="1" />
       ) : (
         <line key={i} x1={x} y1="3" x2={x} y2="27" className={i < on ? 'is-on' : ''} pathLength="1" />
       ),
     )
   }
   return (
-    <svg className="scan-marks" viewBox="-6 0 128 30" aria-hidden="true">
+    <svg className="scan-marks" viewBox="-8 0 128 30" aria-hidden="true">
       <g className="scan-ghost">{marks}</g>
       <g>{marks}</g>
     </svg>

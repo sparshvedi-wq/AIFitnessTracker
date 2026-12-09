@@ -3,7 +3,7 @@ import type { HTTPMethods } from 'fastify'
 import { buildApp } from './app.js'
 
 const MAX_BODY = 4_000_000
-export function createHttpHandler(app = buildApp({ allowSynthetic: false })) {
+export function createHttpHandler(app = buildApp({ allowSynthetic: false, allowLocalAI: false })) {
   const ready = app.ready()
   return async (req: IncomingMessage & { body?: unknown }, res: ServerResponse) => {
     try {

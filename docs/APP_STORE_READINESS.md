@@ -12,7 +12,7 @@ Checked the store build (`claude/ink-design`) against the current App Review Gui
 
 ### Blockers
 
-1. **The hosted service is back up (checked later on December 9).** `/`, `/privacy`, `/support`, `/consumer-health-privacy` and `/api/health` return 200; activity interpretation, photo quality and photo review all answered through OpenAI, and teen requests are refused. Railway is still serving an older build, so **redeploy from the latest `claude/ink-design`** to publish the new privacy policy, the subscription section and the pages-only web address.
+1. **Hosted AI is paused for launch security.** Railway serves the landing page, privacy and support pages, and health endpoint. Public AI requests are blocked because the server cannot independently verify age or access. Restore the AI routes only after server-side caller and age authorization and durable usage limits are in place. Local workouts and check-ins are available during this pause.
 2. **No signed build has been tested.** Run one EAS production build and test it through TestFlight on an iPhone. The custom Swift module `expo/modules/tally-age-range` has not been compiled (Windows can't build iOS); its Apple API names match Apple's and Expo's docs. Test: first launch in airplane mode, setup without photos or measurements, a full workout with timer cues in the background, an adult photo AI review and its cancellation, backup export and restore, erase, and VoiceOver on the main screens.
 
 ### Changed in this pass
@@ -56,7 +56,7 @@ The store build now has a hard paywall: setup ends with the plans, and Tally wor
 
 **You need to set up (in this order):**
 
-1. **App Store Connect → Tally → Subscriptions:** one subscription group with two auto-renewable products, for example `tally.pro.yearly` ($59.99/year, with a 7-day free trial introductory offer) and `tally.pro.monthly` ($12.99/month, no trial). Add a display name, description and review screenshot (the paywall) to each. Sign the Paid Apps agreement and add banking and tax details, or products stay unavailable.
+1. **App Store Connect → Tally → Subscriptions:** the existing Tally Membership group contains `tally.membership.yearly` and `tally.membership.monthly`. Verify the U.S. prices ($59.99/year and $12.99/month) and the yearly 7-day introductory offer. Each product needs a display name, description and review screenshot. The account holder completes any outstanding Paid Apps agreement, banking and tax requirements.
 2. **RevenueCat:** create a free account and an iOS app with bundle ID `com.tallyfitness.app`. Connect it to App Store Connect with an In-App Purchase key. Import both products, create an entitlement named **`pro`** that both grant, and a **default (current) offering** with an Annual and a Monthly package.
 3. **EAS:** set `EXPO_PUBLIC_REVENUECAT_IOS_KEY` to RevenueCat's **public** iOS SDK key (starts with `appl_`) in the production environment (`eas env:create`). A production build refuses to start without it (`expo/app.config.js`).
 4. **Test in TestFlight with a Sandbox Apple ID:** start the free week, cancel it in Settings, let the sandbox subscription expire and check the gate appears, then Restore. Expo Go only shows RevenueCat's preview mode; real purchases need the EAS build.

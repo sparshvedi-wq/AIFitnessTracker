@@ -48,3 +48,24 @@ test('store build requires a deployed HTTPS URL while LAN development stays avai
     }
   }
 })
+
+test('the store bundle accepts only a RevenueCat public App Store SDK key', () => {
+  const names = ['EAS_BUILD_PROFILE', 'EXPO_PUBLIC_REVENUECAT_IOS_KEY']
+  const previous = names.map((name) => process.env[name])
+  try {
+    process.env.EAS_BUILD_PROFILE = 'production'
+    delete process.env.EXPO_PUBLIC_REVENUECAT_IOS_KEY
+    assert.throws(() => config({ config: {} }), /public RevenueCat App Store SDK key/)
+    for (const key of ['sk_fixture', 'test_fixture', 'goog_fixture']) {
+      process.env.EXPO_PUBLIC_REVENUECAT_IOS_KEY = key
+      assert.throws(() => config({ config: {} }), /public RevenueCat App Store SDK key/)
+    }
+    process.env.EXPO_PUBLIC_REVENUECAT_IOS_KEY = 'appl_TestFixture123'
+    assert.doesNotThrow(() => config({ config: {} }))
+  } finally {
+    names.forEach((name, index) => {
+      if (previous[index] === undefined) delete process.env[name]
+      else process.env[name] = previous[index]
+    })
+  }
+})

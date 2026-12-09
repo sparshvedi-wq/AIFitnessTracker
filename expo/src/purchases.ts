@@ -47,7 +47,7 @@ export function createPurchases() {
 
   function ready() {
     if (Platform.OS !== 'ios') throw new Error('Subscriptions are only on iPhone for now.')
-    if (!API_KEY) throw new Error('Subscriptions aren’t set up in this build.')
+    if (!/^appl_[A-Za-z0-9]+$/.test(API_KEY)) throw new Error('Subscriptions aren’t set up in this build.')
     if (!configured) {
       Purchases.configure({ apiKey: API_KEY })
       configured = true
@@ -71,7 +71,7 @@ export function createPurchases() {
       const pkg = packages.get(plan)
       if (!pkg) return null
       const status = (eligibility as Record<string, { status: INTRO_ELIGIBILITY_STATUS }>)[pkg.product.identifier]?.status
-      const eligible = status !== INTRO_ELIGIBILITY_STATUS.INTRO_ELIGIBILITY_STATUS_INELIGIBLE
+      const eligible = status === INTRO_ELIGIBILITY_STATUS.INTRO_ELIGIBILITY_STATUS_ELIGIBLE
       return {
         price: pkg.product.price,
         priceString: pkg.product.priceString,

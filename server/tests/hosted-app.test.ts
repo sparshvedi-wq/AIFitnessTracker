@@ -21,7 +21,14 @@ test('single-container host serves the UI and SPA paths without swallowing missi
       assert.equal(response.statusCode,200)
       assert.match(response.body,/Tally fixture/)
     }
-    assert.equal((await app.inject({url:'/api/health'})).json().service,'tally-ink-photos')
+    assert.deepEqual((await app.inject({ url: '/api/health' })).json(), {
+      service: 'tally-ink-photos', configured: false,
+    })
+    for (const url of ['/api/photo-quality', '/api/photo-assessments', '/api/activity-impact', '/api/assistant/interpret']) {
+      const response = await app.inject({ method: 'POST', url, payload: {} })
+      assert.equal(response.statusCode, 503)
+      assert.equal(response.json().code, 'disabled')
+    }
     const illustration = await app.inject({url:'/exercise-guides/fixture.png'})
     assert.equal(illustration.statusCode,200)
     assert.match(illustration.headers['content-type'] || '', /^image\/png/)

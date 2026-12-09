@@ -68,11 +68,14 @@ export function buildApp(
     activity?: ActivityAnalyzer
     assist?: ReturnType<typeof createAssistService> | null
     allowSynthetic?: boolean
+    allowLocalAI?: boolean
     dailyCalls?: number
   } = {},
 ) {
   // No request logger: images, goals, provider errors and credentials must never be logged.
   const app = Fastify({ logger: false })
+  // Public deployments have no server-verified identity or age check yet.
+  const allowLocalAI = options.allowLocalAI ?? process.env.NODE_ENV !== 'production'
   // These hosts (and the bundled Nginx) overwrite X-Real-IP with the real client
   // address. Anywhere else the header could be forged, so it is ignored.
   const trustRealIP = Boolean(process.env.RAILWAY_SERVICE_ID || process.env.VERCEL) || process.env.TRUST_REAL_IP === 'true'
@@ -107,7 +110,7 @@ export function buildApp(
   })
   app.get('/api/health', async () => ({
     service: 'tally-ink-photos',
-    configured: Boolean(process.env.OPENAI_API_KEY?.trim()),
+    configured: allowLocalAI && Boolean(process.env.OPENAI_API_KEY?.trim()),
   }))
   app.addHook('onRequest', async (request, reply) => {
     reply.headers({ ...SECURITY_HEADERS, 'Cache-Control': 'no-store' })
@@ -130,6 +133,15 @@ export function buildApp(
     }
   })
   app.register(async (routes) => {
+    if (!allowLocalAI) {
+      routes.addHook('onRequest', async (_request, reply) => {
+        return reply.code(503).send({
+          code: 'disabled',
+          error: 'Online AI is unavailable. You can still train and record check-ins on this device.',
+        })
+      })
+    }
+
     routes.post('/api/activity-impact', { bodyLimit:4096, config:{rateLimit:{max:8,timeWindow:'10 minutes'}} }, async (request,reply) => {
       const parsed=activityRequest.safeParse(request.body)
       if (!parsed.success) return reply.code(400).send({error:'Describe the activity in 8–700 characters and allow AI interpretation.'})

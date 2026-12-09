@@ -8,8 +8,8 @@ export default ({ config }) => {
   if (process.env.EAS_BUILD && (!url || new URL(url).protocol !== 'https:')) {
     throw new Error('Set EXPO_PUBLIC_INK_URL to your deployed HTTPS app URL in this EAS environment before building.')
   }
-  if (process.env.EAS_BUILD_PROFILE === 'production' && !process.env.EXPO_PUBLIC_REVENUECAT_IOS_KEY?.trim()) {
-    throw new Error('Set EXPO_PUBLIC_REVENUECAT_IOS_KEY (RevenueCat public iOS key) in the production EAS environment before building.')
+  if (process.env.EAS_BUILD_PROFILE === 'production' && !/^appl_[A-Za-z0-9]+$/.test(process.env.EXPO_PUBLIC_REVENUECAT_IOS_KEY?.trim() || '')) {
+    throw new Error('Set EXPO_PUBLIC_REVENUECAT_IOS_KEY to the public RevenueCat App Store SDK key (appl_) before building.')
   }
   const identifier = process.env.TALLY_APP_IDENTIFIER || 'com.tallyfitness.app'
   return {

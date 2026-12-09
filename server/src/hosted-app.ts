@@ -6,7 +6,7 @@ import { buildApp } from './app.js'
 export async function createHostedApp(directory: string) {
   const root = resolve(directory)
   await access(resolve(root, 'index.html'))
-  const app = buildApp({ allowSynthetic: false })
+  const app = buildApp({ allowSynthetic: false, allowLocalAI: false })
   const assets = resolve(root, 'assets') + sep
   await app.register(fastifyStatic, {
     root,

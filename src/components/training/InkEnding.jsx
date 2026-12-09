@@ -7,14 +7,13 @@ import {
   LONG_OPTIONS,
   STORY_VERSION,
   endingStory,
-  isAdult,
   isTeen,
   targetMoment,
   toggleAvoid,
   wearOptions,
   whoOptions,
 } from '../../lib/ending.js'
-import { OFFER_PRICES, TRIAL_DAYS, offerPricing } from '../../lib/onboarding-demo.js'
+import PlanSheet from './PlanSheet.jsx'
 import { CHECK, Svg } from './ink-kit.jsx'
 import './ink-ending.css'
 import './ink-look.css'
@@ -75,7 +74,7 @@ function Question({ headingRef, title, hint, compact, children }) {
   )
 }
 
-/* ── Paywall (development preview until a store is connected) ──────── */
+/* ── Paywall ──────────────────────────────────────────────────────── */
 
 /** Four strokes and the slash: the Tally mark that closes the card. */
 function CardMark() {
@@ -90,13 +89,8 @@ function CardMark() {
   )
 }
 
-function Paywall({ headingRef, profile, story, onSubscribe }) {
-  const [plan, setPlan] = useState('year')
-  const { year, month } = offerPricing()
-  const yearly = plan === 'year'
-  const teen = !isAdult(profile)
+function Paywall({ headingRef, story, onSubscribe }) {
   const { card, title, line } = story.pay
-
   return (
     <>
       <div className="ink-pay-pitch">
@@ -109,36 +103,7 @@ function Paywall({ headingRef, profile, story, onSubscribe }) {
         </h1>
         <p className="ink-pay-line">{line}</p>
       </div>
-      <div className="ink-end-sheet">
-        <div className="ink-pay-plans" role="radiogroup" aria-label="Plan">
-          {[
-            ['year', `Yearly, ${TRIAL_DAYS} days free`, `${year.perWeek} a week`, year.price],
-            ['month', 'Monthly', null, month.price],
-          ].map(([id, label, sub, price]) => (
-            <button key={id} type="button" role="radio" aria-checked={plan === id} onClick={() => setPlan(id)}>
-              <i aria-hidden="true" />
-              <span>
-                {label}
-                {sub && <small>{sub}</small>}
-              </span>
-              <b>{price}</b>
-            </button>
-          ))}
-        </div>
-        <button
-          type="button"
-          className="ink-cta"
-          onClick={() =>
-            onSubscribe({ plan, trial: yearly, price: yearly ? OFFER_PRICES.year : OFFER_PRICES.month })
-          }
-        >
-          {yearly ? 'Start my free week' : `Subscribe for ${month.price}`}
-        </button>
-        <p className="ink-end-note">
-          {yearly ? `$0 today, then ${year.price} a year.` : `${month.price} a month.`}
-          {teen ? ' A parent or guardian approves it.' : ''} Cancel any time.
-        </p>
-      </div>
+      <PlanSheet onSubscribed={onSubscribe} />
     </>
   )
 }
@@ -219,7 +184,7 @@ export default function InkEnding({
   } else if (step === 'end-long') {
     body = optionsFor(LONG_OPTIONS, 'long', null)
   } else if (pay) {
-    body = <Paywall {...{ headingRef, profile, story, onSubscribe }} />
+    body = <Paywall {...{ headingRef, story, onSubscribe }} />
   } else if (target) {
     const marks = Math.min(target.weeks || 4, 30)
     // The line lands once the marks are drawn, then the heading.
@@ -282,7 +247,8 @@ export default function InkEnding({
     )
   }
   const paced = !privacy && !pay
-  const close = pay ? () => choose({ offerChoice: null }) : onExit
+  // The App Store build has no way past the paywall but a plan; development can skip it.
+  const close = pay ? (DEV ? () => choose({ offerChoice: null }) : null) : onExit
   const look = answersLook(profile)
   return (
     <div

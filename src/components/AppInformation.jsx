@@ -57,6 +57,9 @@ function Information({ page }) {
         <p>AI is available only after you confirm you are 18 or older. Each request requires permission. A photo quality check sends the selected images, view labels and age band. A full review also sends your training goal. Activity interpretation sends the description you choose to share. Tally’s server checks the age band for every AI request. Where available, Ask can send the request, calendar date, time zone, place and exercise names to interpret it. An identifier sent to our server helps limit repeated requests. The assistant service can temporarily reuse recent results.</p>
         <p>Our hosting provider, Railway, processes requests for Tally. We send the inputs needed for analysis to OpenAI. We use these providers to operate the requested features. They may use these inputs only to provide their services to us, under terms that protect them at least as well as this policy. Like any internet request, each request reaches Tally’s server with your IP address. The server uses it only to limit repeated requests, keeps it in memory for up to 10 minutes and does not log it. Tally does not save uploads on its server. OpenAI’s default abuse-monitoring logs may retain inputs or outputs for up to 30 days, subject to exceptions. We do not sell this information, use it for targeted advertising or track you across apps.</p>
       </Section>
+      <Section title="Subscriptions">
+        <p>Apple handles payment for Tally’s subscription. Tally never sees your card or Apple ID details. Tally uses RevenueCat to confirm with Apple whether your subscription is active. RevenueCat receives a random app user ID that RevenueCat creates, your purchase and renewal history, the product you bought, your device type and app version, and the country of your App Store account. It does not receive your training, photos or health information. RevenueCat may use this information only to provide its service to us. Manage or cancel your subscription in your iPhone’s Settings under your Apple Account.</p>
+      </Section>
       <Section title="Consent, retention and deletion">
         <p>Decline AI or cancel a review to stop sending additional data. An input already transmitted may be retained under the provider’s policy. Use You → Your data to delete local data or export a copy. Copies you saved or shared outside Tally remain under your control.</p>
       </Section>
@@ -89,6 +92,72 @@ export function InfoButton({ page, className = 'text-link', children, publicLink
         </Modal>
       )}
     </>
+  )
+}
+
+const APP_STORE_URL = 'https://apps.apple.com/app/id6835255367'
+
+/** A browser that still has Tally training saved from the old web app. */
+function browserHasTraining() {
+  try {
+    return Boolean(localStorage.getItem('tally:v1') || localStorage.getItem('calorie-tracker:v1'))
+  } catch {
+    return false
+  }
+}
+
+/**
+ * The public web address: Tally is an iPhone app, so this serves its
+ * information pages. Training saved here by the old web app can still be
+ * taken along as a backup.
+ */
+export function WebHome() {
+  const [saved] = useState(browserHasTraining)
+  const [status, setStatus] = useState(null)
+  const backup = async () => {
+    setStatus('Saving…')
+    try {
+      const [{ loadState }, { exportData, BackupTooLargeError }] = await Promise.all([
+        import('../lib/storage.js'),
+        import('../lib/backup.js'),
+      ])
+      const state = loadState()
+      try {
+        await exportData(state)
+      } catch (error) {
+        if (!(error instanceof BackupTooLargeError)) throw error
+        await exportData(state, { includePhotos: false })
+      }
+      setStatus('Saved. In the iPhone app, open You and tap Restore a backup.')
+    } catch (error) {
+      setStatus(error.message || 'The backup couldn’t be saved. Try again.')
+    }
+  }
+  return (
+    <main className="mx-auto max-w-xl px-[22px] py-10">
+      <h1 className="h-page mb-4 mt-4">Tally</h1>
+      <div className="space-y-3 text-[15px] leading-relaxed text-ink2">
+        <p>Tally is a strength training app for iPhone. It writes your plan, adapts every workout to how the last one went, and keeps your training on your phone.</p>
+        <p>
+          <a className="text-link" href={APP_STORE_URL} target="_blank" rel="noopener noreferrer">Get Tally on the App Store</a>
+        </p>
+      </div>
+      {saved && (
+        <section className="mt-8 rounded-2xl bg-surface p-5 text-[15px] leading-relaxed text-ink2">
+          <h2 className="text-[17px] font-semibold text-ink">Your training in this browser</h2>
+          <p className="mt-2">This browser has Tally training saved. Save a backup, then restore it in the iPhone app to keep your history.</p>
+          <button type="button" className="btn-primary mt-4 h-12 w-full" disabled={status === 'Saving…'} onClick={() => void backup()}>
+            Save a backup
+          </button>
+          {status && <p className="mt-3" role="status">{status}</p>}
+        </section>
+      )}
+      <nav className="mt-8 flex flex-wrap gap-4 border-t border-line pt-4" aria-label="Tally information">
+        {Object.entries(INFO_ROUTES).map(([path, value]) => (
+          <a key={path} className="text-link" href={path}>{TITLES[value]}</a>
+        ))}
+      </nav>
+    </main>
   )
 }
 

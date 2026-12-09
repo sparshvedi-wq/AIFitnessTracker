@@ -54,7 +54,24 @@ export function isMailLink(url) {
   try { return new URL(url).protocol === 'mailto:' } catch { return false }
 }
 
-const methods = new Set(['appearance.set', 'storage.load', 'storage.save', 'storage.erase', 'photoDraft.read', 'photoDraft.write', 'photoDraft.clear', 'photos.load', 'photos.save', 'photos.delete', 'timer.schedule', 'timer.cancel', 'speech.say', 'haptics.buzz', 'screen.keepAwake', 'share.text', 'backup.export', 'backup.pick', 'photo.pick', 'age.range', 'api.request', 'api.cancel'])
+const methods = new Set(['appearance.set', 'storage.load', 'storage.save', 'storage.erase', 'photoDraft.read', 'photoDraft.write', 'photoDraft.clear', 'photos.load', 'photos.save', 'photos.delete', 'timer.schedule', 'timer.cancel', 'speech.say', 'haptics.buzz', 'screen.keepAwake', 'share.text', 'backup.export', 'backup.pick', 'photo.pick', 'age.range', 'api.request', 'api.cancel', 'subscription.offer', 'subscription.buy', 'subscription.status', 'subscription.restore', 'subscription.manage', 'link.open'])
+
+/** Apple's standard Terms of Use, which cover Tally's subscription. */
+export const TERMS_URL = 'https://www.apple.com/legal/internet-services/itunes/dev/stdeula/'
+
+/**
+ * The only pages the app opens outside itself, by name: the web page can ask
+ * for one, never for an address of its own choosing.
+ * @param {unknown} to @param {string | undefined} site
+ */
+export function outsideLink(to, site) {
+  if (to === 'terms') return TERMS_URL
+  if (to !== 'privacy' || !site?.trim()) return null
+  try {
+    const url = new URL('/privacy', site.trim())
+    return url.protocol === 'https:' ? url.href : null
+  } catch { return null }
+}
 
 /** @param {string} raw @param {string} url @param {string} origin */
 export function parseRequest(raw, url, origin) {

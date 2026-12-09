@@ -18,6 +18,7 @@ import { endForSwitch } from './lib/workout-switch.js'
 import { feel } from './lib/coach.js'
 import { firstSessionAchievement } from './lib/milestones.js'
 import { isNativeApp, nativeRequest } from './lib/native.js'
+import { storeBuild } from './lib/subscription.js'
 import { isAdult, isAgeBlocked } from './lib/ai-privacy.js'
 import AgeBlocked from './components/AgeBlocked.jsx'
 
@@ -31,6 +32,7 @@ const TrainingProfile = preloadable(() => import('./components/training/Training
 const PhotoCheckins = preloadable(() => import('./components/training/PhotoCheckins.jsx'))
 const PersonalSettings = preloadable(() => import('./components/training/PersonalSettings.jsx'))
 const TrainingEvents = preloadable(() => import('./components/training/TrainingEvents.jsx'))
+const SubscriptionGate = preloadable(() => import('./components/SubscriptionGate.jsx'))
 // Roughly in the order they are usually needed after Home.
 const LATER_SCREENS = [
   SessionSetup,
@@ -243,6 +245,12 @@ export default function App() {
         </nav>
 
         <WorkoutHost open={playerOpen} setOpen={setPlayerOpen} showMiniBar={tab !== 'home'} />
+        {/* Checks quietly: nothing shows unless a subscription has ended. */}
+        {storeBuild() && state.settings.training.completed && (
+          <Suspense fallback={null}>
+            <SubscriptionGate />
+          </Suspense>
+        )}
         <Suspense fallback={<div className="fixed inset-0 z-40 overflow-hidden bg-bg"><BootSkeleton /></div>}>
         {setup && (
           <SessionSetup

@@ -1,11 +1,15 @@
 // Optional AI requests can contain identifiable photos, activity text and fitness goals.
-const aiData = ['PhotosorVideos', 'Fitness', 'OtherUserContent', 'OtherDataTypes']
+// The subscription check (RevenueCat) uses purchase history and a random app user ID.
+const aiData = ['PhotosorVideos', 'Fitness', 'OtherUserContent', 'OtherDataTypes', 'PurchaseHistory', 'UserID']
 if (process.env.VITE_ASSIST_AI === 'on') aiData.push('DeviceID')
 
 export default ({ config }) => {
   const url = process.env.EXPO_PUBLIC_INK_URL?.trim()
   if (process.env.EAS_BUILD && (!url || new URL(url).protocol !== 'https:')) {
     throw new Error('Set EXPO_PUBLIC_INK_URL to your deployed HTTPS app URL in this EAS environment before building.')
+  }
+  if (process.env.EAS_BUILD_PROFILE === 'production' && !process.env.EXPO_PUBLIC_REVENUECAT_IOS_KEY?.trim()) {
+    throw new Error('Set EXPO_PUBLIC_REVENUECAT_IOS_KEY (RevenueCat public iOS key) in the production EAS environment before building.')
   }
   const identifier = process.env.TALLY_APP_IDENTIFIER || 'com.tallyfitness.app'
   return {

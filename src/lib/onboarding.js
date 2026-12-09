@@ -193,7 +193,7 @@ export function beforeAgeConfirmation(step, steps, profile) {
   return !isAdult(profile) && !isTeen(profile) && age !== -1 && steps.indexOf(step) > age ? 'age' : step
 }
 
-/** The paywall. Development builds only until a store is connected. */
+/** The paywall: the App Store build, and development as a preview. */
 export const PAYWALL_STEPS = ['paywall-plans']
 // Six internal chapters keep progress stable across conditional branches.
 // Steps no longer in the flow stay listed so older saved drafts still resume.

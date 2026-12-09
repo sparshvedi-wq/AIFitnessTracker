@@ -19,8 +19,9 @@ import bundledWeb from './src/bundled-web'
 import { openOfflineWeb } from './src/offline-web'
 import { createAppAPI } from './src/api'
 import { createAgeRangeCheck } from './src/age-range'
+import { createPurchases, type Plan } from './src/purchases'
 import { createDeviceService, type HapticStyle } from './src/device-service'
-import { isAppOrigin, isMailLink, MAX_SNAPSHOT, parseRequest, resolveInkUrl, responseScript } from './src/protocol'
+import { isAppOrigin, isMailLink, MAX_SNAPSHOT, outsideLink, parseRequest, resolveInkUrl, responseScript } from './src/protocol'
 
 const AWAKE_TAG = 'tally-ink-workout'
 const CUE_CHANNEL = 'workout-timers'
@@ -96,6 +97,7 @@ function InkApp() {
   const origin = offline?.url || (devAddress.url ? new URL(devAddress.url).origin : '')
   const ageRange = useMemo(() => createAgeRangeCheck(), [])
   const api = useMemo(() => createAppAPI(process.env.EXPO_PUBLIC_INK_URL, ageRange.allowsAdultAI), [ageRange])
+  const purchases = useMemo(() => createPurchases(), [])
   useEffect(() => () => api.close(), [api])
   useEffect(() => {
     if (!bundled) return
@@ -234,6 +236,29 @@ function InkApp() {
         case 'api.cancel':
           result = api.cancel(request.payload.token)
           break
+        case 'subscription.offer':
+          result = await purchases.offer()
+          break
+        case 'subscription.buy':
+          if (request.payload.plan !== 'year' && request.payload.plan !== 'month') throw new Error('Choose a plan.')
+          result = await purchases.buy(request.payload.plan as Plan)
+          break
+        case 'subscription.status':
+          result = await purchases.status()
+          break
+        case 'subscription.restore':
+          result = await purchases.restore()
+          break
+        case 'subscription.manage':
+          result = await purchases.manage()
+          break
+        case 'link.open': {
+          const url = outsideLink(request.payload.to, process.env.EXPO_PUBLIC_INK_URL)
+          if (!url) throw new Error('This link can’t be opened.')
+          await Linking.openURL(url)
+          result = null
+          break
+        }
         default:
           result = await service.handle(request.method, request.payload)
       }

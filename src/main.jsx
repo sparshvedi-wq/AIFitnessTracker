@@ -7,12 +7,12 @@ import '@fontsource-variable/hanken-grotesk'
 import './index.css'
 import './look.css'
 import './components/dash/dash.css'
-import { restoreNativeState } from './lib/native.js'
+import { isNativeApp, restoreNativeState } from './lib/native.js'
 import { loadState } from './lib/storage.js'
 import { openPreviews } from './lib/photo-store.js'
 import BootSkeleton from './components/Skeleton.jsx'
 import ErrorBoundary from './components/ErrorBoundary.jsx'
-import { INFO_ROUTES, PublicInformation } from './components/AppInformation.jsx'
+import { INFO_ROUTES, PublicInformation, WebHome } from './components/AppInformation.jsx'
 
 // Every image shows a shimmer until it has loaded (or failed), so artwork and
 // photos never pop into an empty box. Capture-phase: load events don't bubble.
@@ -42,7 +42,11 @@ new MutationObserver((records) => {
 
 const root = ReactDOM.createRoot(document.getElementById('root'))
 const information = INFO_ROUTES[window.location.pathname.replace(/\/$/, '')]
+// Tally is an iPhone app. A released web build serves only its information
+// pages; development and the iPhone shell run the app itself.
+const webOnly = import.meta.env.PROD && import.meta.env.MODE !== 'native' && !isNativeApp()
 if (information) root.render(<PublicInformation page={information} />)
+else if (webOnly) root.render(<WebHome />)
 else {
   root.render(<BootSkeleton />)
   restoreNativeState()

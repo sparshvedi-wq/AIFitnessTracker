@@ -509,3 +509,60 @@
     transform: translateY(14px);
   }
 }
+
+/* The paywall's fine print: errors, Restore, Terms and Privacy. */
+.ink-pay-error {
+  margin: 8px 0 0;
+  color: #a2321f;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: center;
+}
+.ink-pay-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2px 14px;
+  margin: 6px 0 0;
+}
+.ink-pay-links button {
+  min-height: 32px;
+  padding: 0 2px;
+  border: 0;
+  background: none;
+  color: #5c5850;
+  font: 600 12px 'Hanken Grotesk Variable', ui-sans-serif, system-ui, sans-serif;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.ink-pay-links button:disabled {
+  opacity: 0.5;
+}
+.ink-pay-plan-wait {
+  min-height: 56px;
+  border-radius: 18px;
+  background: #ebe7de;
+}
+.ink-end-sheet .ink-cta:disabled {
+  opacity: 0.6;
+}
+
+/* A subscription that ended: above everything, with a way to take the data along. */
+.ink.ink-gate {
+  z-index: 90;
+}
+.ink-gate-backup {
+  align-self: flex-start;
+  min-height: 40px;
+  margin: 10px 0 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: 600 14px 'Hanken Grotesk Variable', ui-sans-serif, system-ui, sans-serif;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  opacity: 0.85;
+  cursor: pointer;
+}

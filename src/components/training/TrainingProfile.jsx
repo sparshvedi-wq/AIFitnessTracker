@@ -59,6 +59,7 @@ import { capsuleOpensOn } from '../../lib/capsule.js'
 import { Choice, Field } from './Fields.jsx'
 import { hasTrainingTarget } from '../../lib/preferences.js'
 import { experienceSuggestion } from '../../lib/strength/index.js'
+import { paywallOn } from '../../lib/subscription.js'
 export { Choice, Field } from './Fields.jsx'
 
 const TITLES = {
@@ -143,7 +144,12 @@ const PLACE_DETAIL = { gym: 'Full kit', home: 'Your own kit', 'on-the-go': 'No k
 const timePatch = (minutes) => (minutes === 'flexible' ? { flexibleTime: true } : { minutes, flexibleTime: false })
 const placePatch = (location) => ({ location, ...(location === 'home' ? { hasHomeSetup: true } : {}) })
 const DEV = import.meta.env.DEV
-const ONBOARDING_OPTIONS = { previewPaywall: DEV }
+// The paywall: the App Store build, and development as a preview.
+const ONBOARDING_OPTIONS = {
+  get previewPaywall() {
+    return paywallOn()
+  },
+}
 // `initialGroup` opens a returning person straight at one answer to edit
 // (a row on You), instead of the plan review.
 export default function TrainingProfile({ onClose, onStart, initialGroup = null }) {
@@ -179,7 +185,8 @@ export default function TrainingProfile({ onClose, onStart, initialGroup = null 
     const saved = draft?.step || (returning ? initialGroup || 'review' : 'welcome')
     const restored = firstRunStep(saved)
     const inEnding = restored.startsWith('end-') || PAYWALL_STEPS.includes(restored)
-    if (!DEV && (inEnding || ['value-demo', ...TRIAL_INTRO_STEPS].includes(saved))) {
+    // A draft left on the way to the paywall resumes there, never past it.
+    if (!paywallOn() && (inEnding || ['value-demo', ...TRIAL_INTRO_STEPS].includes(saved))) {
       return !returning && !p.onboardingAgeConfirmed ? 'age' : returning ? 'review' : 'starting-weights'
     }
     if (returning) return saved

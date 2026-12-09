@@ -12,7 +12,7 @@ Checked the store build (`claude/ink-design`) against the current App Review Gui
 
 ### Blockers
 
-1. **The hosted service is down.** Every path on `https://aifitnesstracker-production.up.railway.app` (including `/api/health`, `/privacy`, `/support`) returns Railway's `404 Application not found`. In review, photo review and "Interpret with OpenAI" would fail (2.1), and App Store Connect needs a live privacy policy URL and support URL (5.1.1(i)). Redeploy the service from the root `Dockerfile` / `railway.json`, or point `EXPO_PUBLIC_INK_URL` in `expo/eas.json` at another live HTTPS host that serves the same build.
+1. **The hosted service is back up (checked later on December 9).** `/`, `/privacy`, `/support`, `/consumer-health-privacy` and `/api/health` return 200; activity interpretation, photo quality and photo review all answered through OpenAI, and teen requests are refused. Railway is still serving an older build, so **redeploy from the latest `claude/ink-design`** to publish the new privacy policy, the subscription section and the pages-only web address.
 2. **No signed build has been tested.** Run one EAS production build and test it through TestFlight on an iPhone. The custom Swift module `expo/modules/tally-age-range` has not been compiled (Windows can't build iOS); its Apple API names match Apple's and Expo's docs. Test: first launch in airplane mode, setup without photos or measurements, a full workout with timer cues in the background, an adult photo AI review and its cancellation, backup export and restore, erase, and VoiceOver on the main screens.
 
 ### Changed in this pass
@@ -22,7 +22,7 @@ Checked the store build (`claude/ink-design`) against the current App Review Gui
 
 ### Passes (checked in code on this date)
 
-- **No purchases in the store build.** The paywall, trial screens and the "ending" questions are included only when `import.meta.env.DEV` is true (`ONBOARDING_OPTIONS.previewPaywall`), so 3.1 does not apply. Setup ends at **Start training**.
+- **Purchases (superseded).** As of this pass the store build had no paywall. It now has one; see *Payments* below.
 - **Third-party AI (5.1.2(i)).** Every AI feature names OpenAI, says what is sent, and asks each time. The server accepts only `ageGroup: '18+'`, and the native app also checks Apple's age range before sending.
 - **Privacy and health notices.** The privacy policy and consumer health data notice open inside the app, and the first screen shows the general-fitness health notice (1.4.1).
 - **Teens.** Under-13 blocks the app on that device. The age question has no preselected answer. 13–17s never see the weight-loss goal, body photos or AI; their photo moment is one optional workout photo kept on the phone. The Declared Age Range entitlement and module are in place for Texas.
@@ -45,14 +45,25 @@ Checked the store build (`claude/ink-design`) against the current App Review Gui
 - **Seller name:** an individual enrolment shows your legal name as the seller on the App Store page. The app itself says "Tally" (`VITE_TALLY_PUBLISHER` unset). Ask a lawyer whether your EU and state privacy duties need a named controller in the policy.
 - **EU trader status:** declare it before choosing EU storefronts. Traders have their address, phone and email shown publicly in the EU.
 
-### Before the paywall is turned on in a store build
+### Payments — added December 9, 2026
 
-- Use Apple in-app purchase (StoreKit) with the subscriptions and the free trial set up in App Store Connect, plus a **Restore purchases** button (3.1.1, 3.1.2).
-- Show Terms of Use (EULA) and privacy policy links on the paywall.
-- Back the "We remind you it's ending" promise with a real reminder, or remove it.
-- Drop "A parent or guardian approves it": that only happens when Ask to Buy is on.
-- The 13–17 pitch is appearance-based ("showing your friends the new you", outfits). That goes against the app's own no-body-framing rule for under-18s and will draw reviewer attention.
-- For later updates: Texas requires parental consent for significant app changes for minors (`significantAppChangeRequiresParentalConsent` in the age-range API). Not handled yet.
+The store build now has a hard paywall: setup ends with the plans, and Tally works only with an active subscription or free trial. Development keeps it as a preview that charges nothing.
+
+- **How it works.** `expo/src/purchases.ts` uses RevenueCat (`react-native-purchases`) through the native bridge (`subscription.offer|buy|status|restore|manage`, `link.open`). The paywall (`src/components/training/PlanSheet.jsx`) shows the App Store's own localized prices, the free week only to Apple IDs that haven't had it, how it renews, **Restore purchases**, **Terms of Use** (Apple's standard EULA) and **Privacy Policy**. If a subscription ends, `SubscriptionGate.jsx` asks for a plan again on launch or return, with a button to save a backup first. When the status can't be checked (offline), training carries on.
+- **Teens** get the same offer. Apple's Ask to Buy and its age-assurance rules handle parental approval; the app's own "A parent or guardian approves it" line is gone.
+- **The web address** (Railway) now serves only the privacy, support and health-privacy pages, a "Get Tally on the App Store" link, and a backup button for browsers that still have training saved from the old web app. Development is unchanged.
+- **No trial reminder is promised** on the live screens, so none is scheduled.
+
+**You need to set up (in this order):**
+
+1. **App Store Connect → Tally → Subscriptions:** one subscription group with two auto-renewable products, for example `tally.pro.yearly` ($59.99/year, with a 7-day free trial introductory offer) and `tally.pro.monthly` ($12.99/month, no trial). Add a display name, description and review screenshot (the paywall) to each. Sign the Paid Apps agreement and add banking and tax details, or products stay unavailable.
+2. **RevenueCat:** create a free account and an iOS app with bundle ID `com.tallyfitness.app`. Connect it to App Store Connect with an In-App Purchase key. Import both products, create an entitlement named **`pro`** that both grant, and a **default (current) offering** with an Annual and a Monthly package.
+3. **EAS:** set `EXPO_PUBLIC_REVENUECAT_IOS_KEY` to RevenueCat's **public** iOS SDK key (starts with `appl_`) in the production environment (`eas env:create`). A production build refuses to start without it (`expo/app.config.js`).
+4. **Test in TestFlight with a Sandbox Apple ID:** start the free week, cancel it in Settings, let the sandbox subscription expire and check the gate appears, then Restore. Expo Go only shows RevenueCat's preview mode; real purchases need the EAS build.
+5. **App Privacy in App Store Connect:** also add **Purchases → Purchase history** and **Identifiers → User ID** (RevenueCat's random app user ID), linked, app functionality only, no tracking. The privacy manifest and the privacy policy already say this.
+6. **Review notes:** say the app needs a subscription after setup and that reviewers can use the sandbox free week. Attach the subscriptions to the version you submit (first subscriptions must go in with an app version).
+
+Still open: the 13–17 pitch leads with clothing ("That pair of leggings", "Imagine showing your friends the new you"). It avoids body words, but a reviewer may still read it as appearance-based for minors. For later updates, Texas requires parental consent for significant app changes for minors (`significantAppChangeRequiresParentalConsent` in the age-range API); not handled yet.
 
 ---
 

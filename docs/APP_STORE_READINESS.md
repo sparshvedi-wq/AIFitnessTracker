@@ -63,7 +63,7 @@ The store build now has a hard paywall: setup ends with the plans, and Tally wor
 5. **App Privacy in App Store Connect:** also add **Purchases → Purchase history** and **Identifiers → User ID** (RevenueCat's random app user ID), linked, app functionality only, no tracking. The privacy manifest and the privacy policy already say this.
 6. **Review notes:** say the app needs a subscription after setup and that reviewers can use the sandbox free week. Attach the subscriptions to the version you submit (first subscriptions must go in with an app version).
 
-Still open: the 13–17 pitch leads with clothing ("That pair of leggings", "Imagine showing your friends the new you"). It avoids body words, but a reviewer may still read it as appearance-based for minors. For later updates, Texas requires parental consent for significant app changes for minors (`significantAppChangeRequiresParentalConsent` in the age-range API); not handled yet.
+Decided: the 13–17 pitch keeps leading with clothing ("That pair of leggings", "Imagine showing your friends the new you"). It avoids body words; the owner chose to keep it on December 9, 2026, accepting that a reviewer may ask about it. For later updates, Texas requires parental consent for significant app changes for minors (`significantAppChangeRequiresParentalConsent` in the age-range API); not handled yet.
 
 ---
 

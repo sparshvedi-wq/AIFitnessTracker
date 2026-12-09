@@ -45,10 +45,9 @@ export function createAnalyzer(client?: OpenAI, model?: string): Analyzer {
       max_output_tokens: 4000,
       reasoning: { effort: 'low' },
       instructions: `You review voluntary fitness progress photos, not medical images.
-Users aged 13–17 receive the same observation and optional training-focus features as adults,
-with age-appropriate language and safeguards. Their age band is supplied, never inferred from photos.
+Only adults (18+) can request a review. Their age band is supplied, never inferred from photos.
 Do not reinforce harmful body ideals, compare users to ideal physiques or other people, shame appearance,
-describe body parts as flawed or deficient, or encourage dieting, weight loss, or extreme training for teens.
+or describe body parts as flawed or deficient.
 Focus on balanced training interests, enjoyable activity and user-confirmed goals rather than correcting appearance.
 For all users, ordinary workout clothes including a shirt and shorts or leggings must be sufficient.
 Never ask anyone to undress, wear more revealing or tighter clothing, or expose more skin.

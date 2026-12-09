@@ -6,6 +6,56 @@ Audit date: 10 November 2026 · Branch `claude/ink-design` @ `5043836` · Scope:
 
 Status key: **PASS** = evidence in the code meets the item · **FAIL** = missing or contradicts the rule · **PARTIAL** = some of it is there · **UNKNOWN** = cannot be decided from the repo (store-console setting, legal judgement or build output) · **N/A** = does not apply to this app as built.
 
+## Readiness pass — December 9, 2026
+
+Checked the store build (`claude/ink-design`) against the current App Review Guidelines (2026 revisions included: 2.3.14, 2.5.19, 4.3(b), 5.1.2(i)) and the state age-assurance laws. **Verdict: not ready to submit until the two blockers below are done.** The code itself passes every item that can be checked from the repo.
+
+### Blockers
+
+1. **The hosted service is down.** Every path on `https://aifitnesstracker-production.up.railway.app` (including `/api/health`, `/privacy`, `/support`) returns Railway's `404 Application not found`. In review, photo review and "Interpret with OpenAI" would fail (2.1), and App Store Connect needs a live privacy policy URL and support URL (5.1.1(i)). Redeploy the service from the root `Dockerfile` / `railway.json`, or point `EXPO_PUBLIC_INK_URL` in `expo/eas.json` at another live HTTPS host that serves the same build.
+2. **No signed build has been tested.** Run one EAS production build and test it through TestFlight on an iPhone. The custom Swift module `expo/modules/tally-age-range` has not been compiled (Windows can't build iOS); its Apple API names match Apple's and Expo's docs. Test: first launch in airplane mode, setup without photos or measurements, a full workout with timer cues in the background, an adult photo AI review and its cancellation, backup export and restore, erase, and VoiceOver on the main screens.
+
+### Changed in this pass
+
+- **iPad support is off** (`expo/app.json` `supportsTablet: false`). Review happens on iPhone only, no iPad screenshots are needed, and iPads run the app in iPhone mode. The web layout does work on iPad in both orientations (centered phone column) if this is turned back on later.
+- **The photo AI instructions no longer mention 13–17 users** (`server/src/photo/analyze.ts`). The server already rejects any AI request whose age band isn't `18+`, matching the privacy policy. Takes effect on the next server deploy.
+
+### Passes (checked in code on this date)
+
+- **No purchases in the store build.** The paywall, trial screens and the "ending" questions are included only when `import.meta.env.DEV` is true (`ONBOARDING_OPTIONS.previewPaywall`), so 3.1 does not apply. Setup ends at **Start training**.
+- **Third-party AI (5.1.2(i)).** Every AI feature names OpenAI, says what is sent, and asks each time. The server accepts only `ageGroup: '18+'`, and the native app also checks Apple's age range before sending.
+- **Privacy and health notices.** The privacy policy and consumer health data notice open inside the app, and the first screen shows the general-fitness health notice (1.4.1).
+- **Teens.** Under-13 blocks the app on that device. The age question has no preselected answer. 13–17s never see the weight-loss goal, body photos or AI; their photo moment is one optional workout photo kept on the phone. The Declared Age Range entitlement and module are in place for Texas.
+- **No accounts**, so in-app account deletion (5.1.1(v)) doesn't apply; local erase is in You → Your data.
+- **Permissions.** Camera and Photos explanations mention the separate AI permission. Notifications are asked only when a timer cue is first scheduled, and the app works without them. No tracking, and encryption is declared exempt.
+- **Packaged app.** The whole interface ships inside the binary and works offline (helps with 4.2 and 2.5.2). `node scripts/bundle-native-web.mjs` builds cleanly (285 files, 12.8 MiB, onboarding art included).
+- **Assets.** `expo/assets/icon.png` is 1024×1024 with no alpha; splash is set.
+- **No test leftovers.** Every "Exit setup for testing" button and the test-photo tools are development-only.
+
+### Remaining risks (reviewer judgment)
+
+- **4.2 Minimum functionality.** The interface is a web app in a WebView. In the review notes, list what is native: offline use, timer cues in the background, haptics, spoken cues, camera, keep-awake and backup files through the share sheet.
+- **Support contact** is a personal Gmail address. It's allowed; a Tally address would look more trustworthy.
+
+### App Store Connect, to fill in
+
+- **App privacy:** Photos or videos, Fitness, Other user content, Other data; all linked to the user, used for app functionality only, not used for tracking (matches the privacy manifest in `expo/app.config.js`). Add Device ID only if `VITE_ASSIST_AI=on` is ever set.
+- **Age rating:** answer health and wellness topics honestly; expect **13+**.
+- **Review notes:** no account or sign-in; everything is stored on the device; photos and measurements are optional; AI needs an adult age band, a network connection and a yes each time; privacy, support and erase are in You → Your data.
+- **Seller name:** an individual enrolment shows your legal name as the seller on the App Store page. The app itself says "Tally" (`VITE_TALLY_PUBLISHER` unset). Ask a lawyer whether your EU and state privacy duties need a named controller in the policy.
+- **EU trader status:** declare it before choosing EU storefronts. Traders have their address, phone and email shown publicly in the EU.
+
+### Before the paywall is turned on in a store build
+
+- Use Apple in-app purchase (StoreKit) with the subscriptions and the free trial set up in App Store Connect, plus a **Restore purchases** button (3.1.1, 3.1.2).
+- Show Terms of Use (EULA) and privacy policy links on the paywall.
+- Back the "We remind you it's ending" promise with a real reminder, or remove it.
+- Drop "A parent or guardian approves it": that only happens when Ask to Buy is on.
+- The 13–17 pitch is appearance-based ("showing your friends the new you", outfits). That goes against the app's own no-body-framing rule for under-18s and will draw reviewer attention.
+- For later updates: Texas requires parental consent for significant app changes for minors (`significantAppChangeRequiresParentalConsent` in the age-range API). Not handled yet.
+
+---
+
 ## Non-payment changes — November 20, 2026
 
 The store build now ends setup at **Start training**. The pricing and purchase previews are available only in development. Tally asks for age before showing the weight-loss goal. Users ages 13–17 retain local training, workout history, manual activity entry and optional local photo check-ins. The iOS build includes the Declared Age Range capability and a privacy manifest for optional AI collection. Verify the capability in the signed profile and test Apple’s age-range sharing and unavailability cases in the sandbox. [Apple age assurance testing](https://developer.apple.com/support/age-assurance/)

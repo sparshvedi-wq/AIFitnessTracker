@@ -98,7 +98,7 @@ export default function InkTrialIntro({ step, profile, name, headingRef, goalMod
             ))}
             <b className={index >= 4 ? 'is-on' : ''} />
           </div>
-          {onExit ? (
+          {import.meta.env.DEV && onExit ? (
             <button type="button" className="ink-round ink-round--ghost" aria-label="Exit setup for testing" onClick={onExit}>
               <Svg d="M6 6l12 12M18 6L6 18" size={14} width={2.4} />
             </button>

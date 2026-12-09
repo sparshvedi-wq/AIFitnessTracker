@@ -397,6 +397,8 @@ export function startingSessionPreview(state, profile, { today, now }) {
   return {
     name: BASELINE_NAME,
     minutes: BASELINE_MINUTES,
+    // Bodyweight-only places find starting reps, not weights.
+    weighted: moves.some(({ exId }) => findExercise(exId, state.customExercises)?.weighted),
     moves: moves.map(({ exId }) => ({
       ...moveOf(exId, state.customExercises),
       muscle: findExercise(exId, state.customExercises)?.muscle,

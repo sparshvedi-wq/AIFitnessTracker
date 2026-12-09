@@ -57,6 +57,29 @@ const preloadFonts = () => {
   }
 }
 
+// Testing tools exist only in development. A release build that still holds
+// one of their labels fails, so none can reach the store or the website.
+const TESTING_LABELS = [
+  'Exit setup for testing',
+  'Testing tools',
+  'Sample history',
+  'Reset test run',
+  'test photos',
+  'nothing is charged',
+  'No trial starts',
+]
+const noTestingTools = {
+  name: 'tally-no-testing-tools',
+  apply: 'build',
+  generateBundle(_options, bundle) {
+    for (const file of Object.values(bundle)) {
+      const text = file.type === 'chunk' ? file.code : null
+      const found = text && TESTING_LABELS.find((label) => text.includes(label))
+      if (found) this.error(`A testing tool reached the release build: "${found}" in ${file.fileName}`)
+    }
+  },
+}
+
 // https://vitejs.dev/config/
 export default defineConfig(({ command, mode }) => ({
   ...(mode === 'native' ? {
@@ -69,7 +92,7 @@ export default defineConfig(({ command, mode }) => ({
     },
   } : {}),
   // The packaged phone app runs from a file address, where 'self' has no meaning.
-  plugins: [react(), mode !== 'native' && contentSecurityPolicy, mode !== 'native' && preloadFonts()],
+  plugins: [react(), noTestingTools, mode !== 'native' && contentSecurityPolicy, mode !== 'native' && preloadFonts()],
   resolve: {
     // Development test photos stay out of production builds entirely.
     alias:

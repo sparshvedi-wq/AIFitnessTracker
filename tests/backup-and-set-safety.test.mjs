@@ -171,5 +171,9 @@ test('an idle pause on the first-session intro does not erase the workout’s du
   s = completeSet(s, go + 30 * M)
   assert.equal(toWorkoutRecord(s, [], { now: go + 31 * M }).durationSec, 30 * 60)
   const prepared = prepareSession(buildSession({ id: 'r2', name: 'Routine', items: [{ exId: 'push-up', sets: 1, reps: 5 }] }))
-  assert.equal(startAfterIntro(prepared, go).startedAt, null, 'a prepared session starts on its own button')
+  // The intro's "Let's go" is the start: no second "Ready?" for a waiting session.
+  const begun = startAfterIntro(prepared, go)
+  assert.equal(begun.startedAt, go)
+  assert.equal(begun.phase, 'work')
+  assert.equal(begun.introSeen, true)
 })

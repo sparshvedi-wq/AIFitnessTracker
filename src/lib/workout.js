@@ -385,8 +385,11 @@ export function beginPrepared(session, now = Date.now()) {
 }
 
 // Leaving the first-session intro starts the clock afresh. Time spent reading
-// it, including an idle pause that began there, is not training time.
+// it, including an idle pause that began there, is not training time. Its
+// "Let's go" is already the start, so a session still waiting begins here
+// rather than asking "Ready?" a second time.
 export function startAfterIntro(session, now = Date.now()) {
+  if (session.phase === 'prepared') return beginPrepared({ ...session, introSeen: true }, now)
   if (!session.startedAt) return { ...session, introSeen: true }
   return {
     ...session,

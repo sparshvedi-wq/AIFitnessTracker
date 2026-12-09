@@ -197,7 +197,9 @@
   --v-tight: 0em;
   --v-family: 'Fraunces Variable', Georgia, serif;
 }
-.ink[data-letters='fine'] { --v-base: 520; --v-opsz: 'opsz' 144; --v-space: -0.025em; }
+/* The display cut is already tight, so it takes little tracking off and opens the word gaps. */
+.ink[data-letters='fine'] { --v-base: 520; --v-opsz: 'opsz' 144; --v-space: -0.008em; }
+.ink[data-letters='fine'] :is(.ink-title, .ink-end-title, .ink-end-big, h1) { word-spacing: 0.06em; }
 .ink[data-letters='clear'] { --v-base: 580; --v-opsz: 'opsz' 24; --v-space: -0.015em; }
 .ink[data-tone='soft'] { --v-soft: 100; --v-tone: -20; }
 .ink[data-tone='sharp'] { --v-soft: 0; --v-tone: 40; --v-tight: -0.008em; }

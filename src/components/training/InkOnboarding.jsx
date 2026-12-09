@@ -1194,13 +1194,15 @@ function StartingWeights({ headingRef, profile, set, startingPreview }) {
       <Kicker accent>Quick setup</Kicker>
       {startingPreview ? (
         <>
-          <Title headingRef={headingRef}>Find your starting weights first?</Title>
+          <Title headingRef={headingRef}>
+            {startingPreview.weighted === false ? 'Find your starting point first?' : 'Find your starting weights first?'}
+          </Title>
           <div className="ink-opts" role="radiogroup" aria-label="Starting weights" style={{ marginTop: 18 }}>
             <Option on={choice === 'baseline'} onClick={() => set({ firstSessionMode: 'baseline', baseline: null })}>
               <Text title="Yes, find them first" sub={`One easy ${BASELINE_MINUTES}-minute session, then you’re set`} />
             </Option>
             <Option on={choice === 'training'} onClick={() => set({ firstSessionMode: 'training', baseline: null })}>
-              <Text title="No, just start" sub="Weights get picked as you go" />
+              <Text title="No, just start" sub={startingPreview.weighted === false ? 'Reps get picked as you go' : 'Weights get picked as you go'} />
             </Option>
           </div>
         </>
@@ -1396,7 +1398,7 @@ export default function InkOnboarding(props) {
               <span className="ink-spacer" />
             )}
             {NO_TALLY.includes(step) ? <span /> : <Tally chapter={chapter} marks={marks} />}
-            {onExit ? (
+            {import.meta.env.DEV && onExit ? (
               <button type="button" className="ink-round ink-round--ghost" aria-label="Exit setup for testing" title="Exit setup for testing" onClick={onExit}>
                 <Svg d="M6 6l12 12M18 6L6 18" size={14} width={2.4} />
               </button>

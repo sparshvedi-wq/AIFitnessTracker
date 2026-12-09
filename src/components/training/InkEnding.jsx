@@ -20,6 +20,8 @@ import './ink-ending.css'
 import './ink-look.css'
 import { answersLook } from '../../lib/look.js'
 
+const DEV = import.meta.env.DEV
+
 const PRIVATE_QUESTIONS = ['end-why', 'end-who', 'end-wear', 'end-hide', 'end-long']
 const COLORED = ['end-wear-dream', 'end-capsule', 'end-day', 'end-them', 'end-feel', 'end-regret', 'paywall-plans']
 export const isEndingScreen = (step) =>
@@ -305,7 +307,7 @@ export default function InkEnding({
             <button
               type="button"
               className={'ink-round' + (pay ? '' : ' ink-round--ghost')}
-              aria-label={pay ? 'Close' : 'Exit setup for testing'}
+              aria-label={pay || !DEV ? 'Close' : 'Exit setup for testing'}
               onClick={close}
             >
               <Svg d="M6 6l12 12M18 6L6 18" size={pay ? 20 : 14} width={2.4} />

@@ -4,6 +4,7 @@
   font-weight: var(--big-weight);
   font-variation-settings: var(--big-size);
   letter-spacing: var(--big-space);
+  word-spacing: var(--big-words, normal);
   font-variant-numeric: lining-nums;
 }
 .dash-title {

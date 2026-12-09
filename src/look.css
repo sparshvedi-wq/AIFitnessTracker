@@ -211,7 +211,9 @@
 :root[data-letters='fine'] {
   --big-weight: 520;
   --big-size: 'opsz' 144;
-  --big-space: -0.025em;
+  /* The display cut is already tight: little tracking off, wider word gaps. */
+  --big-space: -0.008em;
+  --big-words: 0.06em;
 }
 :root[data-letters='clear'] {
   --big-weight: 580;

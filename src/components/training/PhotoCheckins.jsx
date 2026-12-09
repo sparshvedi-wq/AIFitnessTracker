@@ -613,7 +613,7 @@ export default function PhotoCheckins({
               <div className="mt-5 space-y-3">
                 <label className="photo-consent">
                   <input className="h-5 w-5 shrink-0" type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
-                  <span>{synthetic ? 'Review test photos with OpenAI' : 'I confirm these are my photos and agree to share them with OpenAI'}</span>
+                  <span>{DEV && synthetic ? 'Review test photos with OpenAI' : 'I confirm these are my photos and agree to share them with OpenAI'}</span>
                 </label>
                 <p className="text-[13px] leading-relaxed text-muted">
                   OpenAI receives the photos, view labels and age band through Tally’s server. Full review also sends your training goal.

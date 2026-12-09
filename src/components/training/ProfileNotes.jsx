@@ -12,7 +12,7 @@ export default function ProfileNotes({ value, onChange }) {
         <h4 className="text-[17px] font-semibold">Anything else?</h4>
       </div>
       <label className="sr-only" htmlFor="profile-note">
-        Tell M1 about your starting point
+        Tell Tally about your starting point
       </label>
       <textarea
         id="profile-note"

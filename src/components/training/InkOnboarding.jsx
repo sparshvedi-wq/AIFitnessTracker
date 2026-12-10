@@ -858,7 +858,7 @@ function Sports({ headingRef, profile, set }) {
   )
 }
 
-function SportChoice({ headingRef, profile, set }) {
+function SportChoice({ headingRef, profile, set, onPrimary }) {
   const [search, setSearch] = useState('')
   const [all, setAll] = useState(false)
   const q = search.trim().toLowerCase()
@@ -885,7 +885,19 @@ function SportChoice({ headingRef, profile, set }) {
           {all ? 'Fewer sports' : 'More sports'}
         </button>
       )}
-      {q && !shown.length && <p className="ink-hint">No match. Try another name.</p>}
+      {q && !shown.length && (
+        <>
+          <p className="ink-hint" style={{ textAlign: 'center' }}>
+            {profile.sports.length ? 'No match. Try another name.' : 'No match. Not every sport is listed yet.'}
+          </p>
+          {/* An unlisted sport is still a yes: go on without naming it. */}
+          {!profile.sports.length && (
+            <button type="button" className="ink-link" onClick={onPrimary}>
+              Continue without picking one
+            </button>
+          )}
+        </>
+      )}
     </>
   )
 }
@@ -1112,30 +1124,33 @@ function Projection({ headingRef, name, profile }) {
   const first = firstName(name)
   const finish = { 'Build muscle': 'Build on those sets', 'Get stronger': 'Build strength steadily', 'Lose weight': 'Find a routine that fits' }[profile.goal] || 'Feel fitter over time'
   const art = (isTeen(profile) && TEEN_GOAL_ART[profile.goal]) || 'strength'
+  const stages = [
+    { src: ART.neutral, label: 'Starting point', caption: 'Get started' },
+    { src: ART.goal, label: 'Practice the moves', caption: 'Find a rhythm', crop: true },
+    { src: ART[art], label: finish, caption: 'Build on it' },
+  ]
   return (
     <>
       <Title headingRef={headingRef} style={{ marginTop: 26 }}>
         {first ? `Here’s where this goes, ${first}.` : 'Here’s where this goes.'}
       </Title>
-      <div className="ink-projection" style={{ height: 'min(390px, 46dvh)' }} role="img" aria-label={'Get started, find your rhythm, then ' + finish.toLowerCase()}>
-        <div className="ink-projection-cols">
-          {[
-            [ART.neutral, 'Starting point', 0, ''],
-            [ART.goal, 'Practice the moves', 0.12, ''],
-            [ART[art], finish, 0.24, 'is-ink'],
-          ].map(([src, label, lift, tone], i) => (
-            <div key={label} style={{ paddingBottom: `${lift * 200}px` }}>
-              <span className={`ink-projection-chip ${tone}`} style={delay(0.6 + i * 0.35)}>
-                {label}
-              </span>
-              <img src={src} alt="" className={i === 1 ? 'is-cover' : ''} />
+      <div className="ink-projection" role="img" aria-label={'Get started, find your rhythm, then ' + finish.toLowerCase()}>
+        <div className="ink-projection-row">
+          {stages.map(({ label }, i) => (
+            <span key={label} className={`ink-projection-chip${i === 2 ? ' is-ink' : ''}`} style={delay(0.35 + i * 0.15)}>
+              {label}
+            </span>
+          ))}
+        </div>
+        <div className="ink-projection-row ink-projection-images">
+          {stages.map(({ src, caption, crop }) => (
+            <div key={caption} className={crop ? 'is-cropped' : undefined}>
+              <img src={src} alt="" />
             </div>
           ))}
         </div>
-        <div className="ink-projection-foot">
-          <span>Get started</span>
-          <span>Find a rhythm</span>
-          <span style={{ color: 'rgb(var(--accent-ink))' }}>Build on it</span>
+        <div className="ink-projection-row ink-projection-foot">
+          {stages.map(({ caption }) => <span key={caption}>{caption}</span>)}
         </div>
       </div>
     </>
@@ -1209,7 +1224,7 @@ function StartingWeights({ headingRef, profile, set, startingPreview }) {
       ) : (
         <>
           <Title headingRef={headingRef}>Your weights get picked as you go.</Title>
-          <p className="ink-hint" style={{ marginLeft: 0 }}>
+          <p className="ink-hint">
             Nothing to set up here.
           </p>
         </>

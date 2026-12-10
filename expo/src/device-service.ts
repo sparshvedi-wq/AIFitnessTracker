@@ -70,23 +70,28 @@ export function createDeviceService(device: DeviceServices) {
     return result
   }
 
-  async function save(raw: unknown) {
+  async function save(raw: unknown, replace = false) {
     const sequence = ++saveSequence
-    lastRaw = typeof raw === 'string' ? raw : null
+    if (!replace) lastRaw = typeof raw === 'string' ? raw : null
     try {
       if (typeof raw !== 'string') throw new Error('Invalid training data.')
       validateSnapshot(raw)
     } catch (error) {
-      device.saveStatus(true)
+      if (!replace) device.saveStatus(true)
       throw error
     }
     const work = queueWrite(() => device.save(STORAGE_KEY, raw))
     try {
       await work
-      if (sequence === saveSequence) device.saveStatus(false)
+      if (sequence === saveSequence) {
+        lastRaw = raw
+        device.saveStatus(false)
+      }
     } catch {
-      if (sequence === saveSequence) device.saveStatus(true)
-      throw new Error('Your latest changes could not be saved on this device. Use Retry save.')
+      if (sequence === saveSequence && !replace) device.saveStatus(true)
+      throw new Error(replace
+        ? 'The backup couldn’t be saved. Your current training is still here.'
+        : 'Your latest changes could not be saved on this device. Use Retry save.')
     }
     return null
   }
@@ -107,7 +112,7 @@ export function createDeviceService(device: DeviceServices) {
           if (raw !== null) validateSnapshot(raw)
           return raw
         }
-        case 'storage.save': return save(payload.raw)
+        case 'storage.save': return save(payload.raw, payload.replace === true)
         case 'storage.erase': {
           const sequence = ++saveSequence
           await queueWrite(async () => {

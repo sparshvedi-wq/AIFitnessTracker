@@ -18,8 +18,8 @@ import { hashString } from './rng.js'
 import { eligibilityContext, planningContext } from './recommend.js'
 import { ineligibility } from './eligibility.js'
 import { rankSubstitutes } from './substitute.js'
-import { extraSetSeconds, itemSeconds } from './session-time.js'
-import { enterWork, finish, makeSessionExercise, openRest } from '../workout.js'
+import { fitWorkoutSets } from './session-time.js'
+import { enterWork, finish, makeSessionExercise, nextStep, openRest, stepOrder } from '../workout.js'
 import { swapTarget } from '../workout-adjustments.js'
 import { availableLoads, fitAvailableLoad } from '../preferences.js'
 import { exerciseProfile } from '../strength/library.js'
@@ -137,23 +137,11 @@ export function previewReplan(state, session, change, { now = Date.now(), today,
   let minutes = null
   if (Number.isFinite(change.minutes) && change.minutes > 0) {
     minutes = change.minutes
-    let budget = change.minutes * 60 / (session.pace || ctx.pace)
-    exercises = exercises.map((e) => {
-      const item = { exId: e.exId, reps: e.sets[0]?.reps, sec: e.type === 'time' ? e.sets[0]?.sec || 30 : null, restSec: e.restSec, unilateral: e.unilateral }
-      const setup = itemSeconds({ ...item, sets: 1 }) - extraSetSeconds(item)
-      let first = !e.sets.some((s) => s.status === 'done')
-      let cut = 0
-      const sets = e.sets.map((s) => {
-        if (s.status !== 'todo') return s
-        const cost = extraSetSeconds({ ...item, reps: s.reps ?? item.reps, sec: e.type === 'time' ? s.sec || 30 : null }) + (first ? setup : 0)
-        if (budget >= cost) {
-          budget -= cost
-          first = false
-          return s
-        }
-        cut++
-        return { ...s, status: 'skipped' }
-      })
+    const budget = change.minutes * 60 / (session.pace || ctx.pace)
+    const order = session.circuit ? stepOrder({ ...session, exercises }) : null
+    const fitted = fitWorkoutSets(exercises, budget, order)
+    exercises = exercises.map((e, i) => {
+      const { cut, sets } = fitted[i]
       if (!cut) return e
       diff.shortened.push({ exId: e.exId, name: e.name, removedSets: cut })
       return { ...e, sets, skipReason: e.skipReason || 'time' }
@@ -174,14 +162,14 @@ export function previewReplan(state, session, change, { now = Date.now(), today,
     const ex = lastSet ? exercises.findIndex((e) => e.sets.includes(lastSet)) : -1
     next.lastLogged = ex < 0 ? null : { ex, set: exercises[ex].sets.indexOf(lastSet) }
   }
-  const firstTodo = exercises.findIndex((e) => pendingWork(e).length)
-  if (firstTodo < 0) next = finish(next, now)
+  const firstTodo = nextStep(next, null)
+  if (!firstTodo) next = finish(next, now)
   else {
     const cur = session.cursor && exercises[session.cursor.ex]?.exId === session.exercises[session.cursor.ex]?.exId
       ? session.cursor
       : null
     const valid = cur && exercises[cur.ex]?.sets[cur.set]?.status === 'todo'
-    const cursor = valid ? cur : { ex: firstTodo, set: exercises[firstTodo].sets.findIndex((s) => s.status === 'todo') }
+    const cursor = valid ? cur : firstTodo
     next = { ...next, cursor }
   }
   return {

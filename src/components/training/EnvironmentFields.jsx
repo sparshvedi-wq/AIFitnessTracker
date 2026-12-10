@@ -3,7 +3,7 @@
 import './onboarding.css'
 import { useEffect, useId, useState } from 'react'
 import { HOME_EQUIPMENT } from '../../lib/planner.js'
-import { GYM_EXTRAS, MORE_EQUIPMENT } from '../../lib/catalog/vocabulary.js'
+import { GYM_EXTRAS, MORE_HOME_EQUIPMENT } from '../../lib/catalog/vocabulary.js'
 import { BARBELL_MAX, DUMBBELL_SIZES, KETTLEBELL_SIZES, parseLoads } from '../../lib/preferences.js'
 import { Choice, Field } from './Fields.jsx'
 import { Toggle } from '../Ink.jsx'
@@ -104,7 +104,7 @@ export default function EnvironmentFields({
           </p>
           <ExtraEquipment
             label="More equipment"
-            options={MORE_EQUIPMENT}
+            options={MORE_HOME_EQUIPMENT}
             selected={place.equipment}
             onChange={(equipment) => onChange({ equipment })}
           />
@@ -226,7 +226,7 @@ function SizeField({ kit, label, each = '', presets, sizes: owned, bare, placeNa
     <Field
       hideLabel={bare}
       label={bare ? 'Available sizes' : label}
-      hint={bare ? null : owned.length ? `${owned.length} sizes saved${each}` : 'Optional. Leave empty if you’re not sure.'}
+      hint={bare ? null : owned.length ? `${owned.length} ${owned.length === 1 ? 'size' : 'sizes'} saved${each}` : 'Optional. Leave empty if you’re not sure.'}
     >
       <div className="mb-3 grid grid-cols-3 gap-2" role="group" aria-label={`Available ${kit} in ${unit}`}>
         {sizes.map((size) => (

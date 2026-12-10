@@ -77,6 +77,20 @@ function reducer(state, action) {
       }
     }
 
+    case 'ROLLBACK_CHECKIN': {
+      if (!state.checkins.includes(action.failed)) return state
+      const originals = new Map(action.before.map((checkin) => [checkin.id, checkin]))
+      const checkins = state.checkins.flatMap((checkin) => {
+        const original = originals.get(checkin.id)
+        if (checkin === action.failed) return original ? [original] : []
+        // A failed insertion must not evict an older preview.
+        return [original && original.hasPreviews !== false && checkin.hasPreviews === false
+          ? { ...checkin, hasPreviews: original.hasPreviews }
+          : checkin]
+      })
+      return { ...state, checkins }
+    }
+
     case 'DELETE_CHECKIN': {
       const checkins = state.checkins.filter((c) => c.id !== action.id)
       const training = { ...state.settings.training }
@@ -194,26 +208,64 @@ export function AppProvider({ children, initialState, initialPreviews = {} }) {
   const [photoPreviews, setPhotoPreviews] = useState(initialPreviews)
   const [committedCheckins, setCommittedCheckins] = useState(null)
   const [retryCleanup, setRetryCleanup] = useState(0)
-  const pendingRestore = useRef(null)
+  const savedRestore = useRef(null)
+  const pendingCheckin = useRef(null)
+  const restoring = useRef(false)
+  const [saveAttempt, setSaveAttempt] = useState(0)
+  const checkinsRef = useRef(state.checkins)
+  checkinsRef.current = state.checkins
   const restoreBackup = useCallback(
     async (data) => {
-      const restored = await prepareBackupRestore(data, state.checkins)
-      setPhotoPreviews((all) => ({ ...all, ...restored.previews }))
-      return new Promise((resolve, reject) => {
-        pendingRestore.current = { state: restored.state, resolve, reject }
+      if (pendingCheckin.current || restoring.current) throw new Error('Finish saving before restoring a backup.')
+      restoring.current = true
+      let restored
+      try {
+        restored = await prepareBackupRestore(data, state.checkins, state.settings.training?.firstWorkoutPhoto?.id)
+        await saveState(restored.state, { replace: true })
+        savedRestore.current = restored.state
+        setCommittedCheckins(restored.state.checkins)
+        setStorageError(false)
+        setPhotoPreviews((all) => ({ ...all, ...restored.previews }))
         dispatch({ type: 'IMPORT_STATE', state: restored.state })
-      })
+      } catch (error) {
+        if (restored?.stagedPhotoIds.length) await deletePreviews(restored.stagedPhotoIds).catch(() => {})
+        // Resume any local edits made while the import was being staged.
+        setSaveAttempt((attempt) => attempt + 1)
+        throw error
+      } finally {
+        restoring.current = false
+      }
     },
-    [state.checkins],
+    [state.checkins, state.settings.training?.firstWorkoutPhoto?.id],
   )
 
-  // Store the images first, then record the check-in, so a saved check-in never
-  // points at images that failed to save.
+  // Keep the draft until both the images and their training record are durable.
   const saveCheckin = useCallback(async (checkin) => {
+    if (pendingCheckin.current || restoring.current) throw new Error('Wait for the current save to finish.')
     const { previews, ...record } = checkin
-    if (previews) await savePreviews(record.id, previews)
-    dispatch({ type: 'SAVE_CHECKIN', checkin: { ...record, hasPreviews: Boolean(previews) } })
-    if (previews) setPhotoPreviews((all) => ({ ...all, [record.id]: previews }))
+    const pending = { checkin: { ...record, hasPreviews: Boolean(previews) } }
+    pendingCheckin.current = pending
+    let imagesWritten = false
+    try {
+      if (previews) {
+        await savePreviews(record.id, previews)
+        imagesWritten = true
+      }
+      pending.before = checkinsRef.current
+      await new Promise((resolve, reject) => {
+        Object.assign(pending, { resolve, reject })
+        dispatch({ type: 'SAVE_CHECKIN', checkin: pending.checkin })
+      })
+      if (previews) setPhotoPreviews((all) => ({ ...all, [record.id]: previews }))
+    } catch (error) {
+      if (pending.before) dispatch({ type: 'ROLLBACK_CHECKIN', failed: pending.checkin, before: pending.before })
+      if (imagesWritten && !pending.before?.some((item) => item.id === record.id)) {
+        await deletePreviews([record.id]).catch(() => {})
+      }
+      throw error
+    } finally {
+      pendingCheckin.current = null
+    }
   }, [])
 
   // A check-in removed from the UI can still be in the last successful save.
@@ -243,7 +295,6 @@ export function AppProvider({ children, initialState, initialPreviews = {} }) {
   const [toasts, setToasts] = useState([])
   const [today, setToday] = useState(todayKey)
   const [storageError, setStorageError] = useState(false)
-  const [saveAttempt, setSaveAttempt] = useState(0)
   const keepLocalNext = useRef(false)
   useEffect(() => {
     const refresh = (event) => {
@@ -299,17 +350,19 @@ export function AppProvider({ children, initialState, initialPreviews = {} }) {
   }, [])
 
   useEffect(() => {
+    const alreadySaved = savedRestore.current === state
+    savedRestore.current = null
+    if (alreadySaved) return
     let current = true
     const keepLocal = keepLocalNext.current
     keepLocalNext.current = false
-    const restore = pendingRestore.current?.state === state ? pendingRestore.current : null
     const run = () => {
       saveTimer.current = null
       saveNow.current = null
       pendingSince.current = 0
       save()
     }
-    if (state.activeWorkout && !restore && !keepLocal) {
+    if (state.activeWorkout && !keepLocal) {
       if (!pendingSince.current) pendingSince.current = Date.now()
       saveNow.current = run
       saveTimer.current = setTimeout(
@@ -318,11 +371,15 @@ export function AppProvider({ children, initialState, initialPreviews = {} }) {
       )
     } else run()
     function save() {
+      if (restoring.current) return
+      const pending = pendingCheckin.current
+      const checkin = pending?.resolve && state.checkins.includes(pending.checkin) ? pending : null
       Promise.resolve(saveState(state, { keepLocal }))
         .then(async (merged) => {
-          if (restore && pendingRestore.current === restore) {
-            pendingRestore.current = null
-            restore.resolve()
+          if (checkin) {
+            if (merged && !merged.checkins.some((item) => item.id === checkin.checkin.id)) {
+              checkin.reject(new Error('The check-in changed during save. Try again.'))
+            } else checkin.resolve()
           }
           if (!current) return
           setStorageError(false)
@@ -337,10 +394,7 @@ export function AppProvider({ children, initialState, initialPreviews = {} }) {
           }
         })
         .catch((error) => {
-          if (restore && pendingRestore.current === restore) {
-            pendingRestore.current = null
-            restore.reject(error)
-          }
+          if (current) checkin?.reject(error)
           if (current) setStorageError(error.message || 'Changes aren’t saved yet.')
         })
     }

@@ -465,7 +465,7 @@ export function completeSet(session, now = Date.now(), patch = {}) {
   if (!c) return session
   const ex = session.exercises[c.ex]
   // When the set was logged: places it in time for recovery and learns pace.
-  let next = { ...patchSet(session, c, { doneAt: now, location: session.location ?? null, ...patch, status: 'done' }), lastLogged: { ...c } }
+  let next = { ...patchSet(session, c, { doneAt: now, activeMs: elapsedMs(session, now), location: session.location ?? null, ...patch, status: 'done' }), lastLogged: { ...c } }
   // Carry a changed weight into the sets still to come, unless you've
   // already set those yourself.
   const weight = next.exercises[c.ex].sets[c.set].weight
@@ -694,7 +694,8 @@ function foldBests(best, workouts, exId, unit, place) {
         if (s.kind === 'warmup' || (place !== undefined && (s.location ?? e.location ?? w.location ?? null) !== place)) continue
         const load = convertWeight(s.weight || 0, w.unit || unit, unit || w.unit)
         if (assisted(exId)) {
-          if ((s.reps || 0) > 0) assistance = Math.min(assistance ?? Infinity, load)
+          if ((s.reps || 0) > 0 && Number.isFinite(s.weight) && s.weight >= 0)
+            assistance = Math.min(assistance ?? Infinity, load)
         } else {
           weight = Math.max(weight, load)
           e1rm = Math.max(e1rm, oneRepMax(load, s.reps || 0))
@@ -761,7 +762,7 @@ export function findRecords(session, workouts, index = null) {
       const sec = Math.max(...done.map((s) => s.sec || 0))
       if (sec > best.sec) out.push({ exId: e.exId, name: e.name, label: `${sec}s hold` })
     } else if (e.weighted && assisted(e.exId)) {
-      const least = Math.min(...done.filter((s) => (s.reps || 0) > 0).map((s) => s.weight || 0))
+      const least = Math.min(...done.filter((s) => (s.reps || 0) > 0 && Number.isFinite(s.weight) && s.weight >= 0).map((s) => s.weight))
       if (best.assistance != null && least < best.assistance)
         out.push({ exId: e.exId, name: e.name, label: `Least assistance: ${fmtNum(least)} ${unit}` })
     } else if (e.weighted) {
@@ -808,7 +809,7 @@ export function toWorkoutRecord(session, workouts, { now = Date.now(), effort = 
           location: s.location ?? session.location ?? null,
           reps: e.type === 'time' ? null : s.reps || 0,
           sec: e.type === 'time' ? s.sec || 0 : null,
-          weight: e.weighted ? s.weight || 0 : null,
+          weight: e.weighted ? assisted(e.exId) ? s.weight ?? null : s.weight || 0 : null,
           targetReps: s.targetReps,
           targetSec: s.targetSec,
           ...(e.weighted && Number.isFinite(s.targetWeight) ? { targetWeight: s.targetWeight } : {}),
@@ -819,6 +820,7 @@ export function toWorkoutRecord(session, workouts, { now = Date.now(), effort = 
           // A test set at the next weight up, and how it went.
           ...(['passed', 'missed'].includes(s.test) ? { test: s.test } : {}),
           ...(Number.isFinite(s.doneAt) ? { at: s.doneAt } : {}),
+          ...(Number.isFinite(s.activeMs) ? { activeMs: s.activeMs } : {}),
         })),
     }))
     .filter((e) => e.sets.length > 0)

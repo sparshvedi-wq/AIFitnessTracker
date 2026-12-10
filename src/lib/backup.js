@@ -163,12 +163,14 @@ export function validateBackup(data) {
 }
 
 /** Copy restored previews before replacing training. Imported copies get their own preview keys. */
-export async function prepareBackupRestore(data, currentCheckins) {
+export async function prepareBackupRestore(data, currentCheckins, currentMomentId) {
   const state = normalizeState(data)
   const currentIds = new Set(currentCheckins.map((c) => c.id))
   const retained = new Set(keptPreviewIds(state.checkins.filter((c) => c.previews || c.hasPreviews !== false)))
   const rekeyed = new Map()
   const previews = {}
+  const moment = state.settings.training?.firstWorkoutPhoto
+  let momentId
   try {
     for (const checkin of state.checkins) {
       if (!checkin.previews || !retained.has(checkin.id)) continue
@@ -177,11 +179,12 @@ export async function prepareBackupRestore(data, currentCheckins) {
       await savePreviews(id, checkin.previews)
       previews[id] = checkin.previews
     }
-    // The first-workout photo keeps its id: it belongs to the settings being restored.
-    const moment = state.settings.training?.firstWorkoutPhoto
-    if (moment?.image) await saveWorkoutPhoto(moment.id, moment.image)
+    if (moment?.image) {
+      momentId = moment.id === currentMomentId || currentIds.has(moment.id) || previews[moment.id] ? uid() : moment.id
+      await saveWorkoutPhoto(momentId, moment.image)
+    }
   } catch (error) {
-    await deletePreviews(Object.keys(previews)).catch(() => {})
+    await deletePreviews([...Object.keys(previews), ...(momentId ? [momentId] : [])]).catch(() => {})
     throw error
   }
   const recast = (profile) => {
@@ -189,7 +192,7 @@ export async function prepareBackupRestore(data, currentCheckins) {
     const next = { ...profile }
     if (profile.firstWorkoutPhoto?.image) {
       const { image: _image, ...photo } = profile.firstWorkoutPhoto
-      next.firstWorkoutPhoto = photo
+      next.firstWorkoutPhoto = { ...photo, id: momentId || photo.id }
     }
     for (const key of ['focusCheckinId', 'baselinePhotoId']) {
       if (rekeyed.has(profile[key])) next[key] = rekeyed.get(profile[key])
@@ -203,6 +206,7 @@ export async function prepareBackupRestore(data, currentCheckins) {
   }
   return {
     previews,
+    stagedPhotoIds: [...Object.keys(previews), ...(momentId ? [momentId] : [])],
     state: {
       ...state,
       settings: { ...state.settings, training: recast(state.settings.training) },

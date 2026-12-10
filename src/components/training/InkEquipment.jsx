@@ -2,7 +2,7 @@
 // for dumbbells, kettlebells and a barbell, and only for kit they own.
 import { useEffect, useState } from 'react'
 import { HOME_EQUIPMENT } from '../../lib/planner.js'
-import { MORE_EQUIPMENT } from '../../lib/catalog/vocabulary.js'
+import { MORE_HOME_EQUIPMENT } from '../../lib/catalog/vocabulary.js'
 import { BARBELL_MAX, DUMBBELL_SIZES, KETTLEBELL_SIZES, parseLoads } from '../../lib/preferences.js'
 import { resolvePlace, updatePlace } from '../../lib/places.js'
 import Icon from '../Icon.jsx'
@@ -15,7 +15,7 @@ const toggled = (list, value) => (list.includes(value) ? list.filter((v) => v !=
 
 export function InkEquipment({ headingRef, profile, setP }) {
   const { equipment } = resolvePlace(profile, 'home')
-  const [more, setMore] = useState(() => equipment.some((value) => MORE_EQUIPMENT.includes(value)))
+  const [more, setMore] = useState(() => equipment.some((value) => MORE_HOME_EQUIPMENT.includes(value)))
   const toggle = (value) => setP((prev) => updatePlace(prev, 'home', { equipment: toggled(prev.equipment || [], value) }))
   return (
     <>
@@ -34,7 +34,7 @@ export function InkEquipment({ headingRef, profile, setP }) {
       </div>
       {more ? (
         <div className="ink-pills ink-pills--sm" role="group" aria-label="More equipment">
-          {MORE_EQUIPMENT.map((value) => {
+          {MORE_HOME_EQUIPMENT.map((value) => {
             const on = equipment.includes(value)
             return (
               <button key={value} type="button" aria-pressed={on} className={`ink-pill ${on ? 'is-on' : ''}`} onClick={() => toggle(value)}>

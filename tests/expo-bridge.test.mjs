@@ -146,6 +146,20 @@ test('native AI skips the network when age is unconfirmed or the user cancels du
   assert.equal(fetchCall.mock.calls.length, 0)
 })
 
+test('hosted photo availability checks only the public health endpoint', async (context) => {
+  let configured = false
+  const fetchCall = context.mock.method(globalThis, 'fetch', async (url, options) => {
+    assert.equal(url, 'https://app.example.test/api/health')
+    assert.equal(options.body, undefined)
+    return Response.json({ service: 'tally-ink-photos', configured })
+  })
+  const api = createAppAPI('https://app.example.test', async () => assert.fail('A health check requested the user’s age.'))
+  assert.equal(await api.health(), false)
+  configured = true
+  assert.equal(await api.health(), true)
+  assert.equal(fetchCall.mock.calls.length, 2)
+})
+
 test('invalid or oversized training backups are never persisted', async () => {
   assert.deepEqual(validateSnapshot(snapshot).entries, [])
   const service = createDeviceService(
@@ -160,6 +174,25 @@ test('invalid or oversized training backups are never persisted', async () => {
     'x'.repeat(MAX_SNAPSHOT + 1),
   ])
     await assert.rejects(service.handle('storage.save', { raw }))
+})
+
+test('the native retry button cannot commit a previously failed backup restore', async () => {
+  const store = device()
+  const replacement = JSON.stringify({ ...JSON.parse(snapshot), workouts: [{ id: 'backup' }] })
+  let failures = 1
+  const service = createDeviceService({
+    ...store,
+    save: async (key, raw) => {
+      if (raw === replacement && failures-- > 0) throw new Error('Out of space')
+      return store.save(key, raw)
+    },
+  })
+  await service.handle('storage.save', { raw: snapshot })
+  await assert.rejects(service.handle('storage.save', { raw: replacement, replace: true }), /backup couldn’t be saved/)
+  await service.retrySave()
+  assert.equal(await service.handle('storage.load', {}), snapshot)
+  await service.handle('storage.save', { raw: replacement, replace: true })
+  assert.equal(await service.handle('storage.load', {}), replacement)
 })
 
 test('native saves survive bridge recreation and do not depend on a LAN address', async () => {

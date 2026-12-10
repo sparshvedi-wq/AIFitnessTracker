@@ -55,8 +55,8 @@ export async function restoreNativeState() {
   deviceSnapshot = raw
 }
 
-export async function persistNativeState(raw) {
+export async function persistNativeState(raw, { replace = false } = {}) {
   if (!isNativeApp()) return
+  await nativeRequest('storage.save', { raw, replace })
   deviceSnapshot = raw
-  await nativeRequest('storage.save', { raw })
 }

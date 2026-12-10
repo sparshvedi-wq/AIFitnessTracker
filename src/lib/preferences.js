@@ -15,7 +15,7 @@ export const DUMBBELL_SIZES = {
   kg: [2, 4, 6, 8, 10, 12, 14, 16, 20, 24],
 }
 export const KETTLEBELL_SIZES = {
-  lb: [10, 15, 20, 26, 35, 44, 53, 62, 70],
+  lb: [10, 15, 20, 25, 30, 35, 40, 45, 50],
   kg: [4, 6, 8, 12, 16, 20, 24, 28, 32],
 }
 export const BARBELL_MAX = { lb: [95, 135, 185, 225, 275, 315], kg: [40, 60, 80, 100, 120, 140] }
@@ -48,7 +48,13 @@ export function availableLoads(profile, location, exId = null) {
 }
 export function parseLoads(text) {
   if (!text.trim()) return []
-  const tokens = text.split(/[,;\n]+/).map((v) => Number(v.trim()))
+  // Commas separate weights, except a decimal comma: "12,5" is 12.5 (a phone's
+  // decimal keypad in many regions only has a comma), while "5,10" and
+  // "2,5,7" are lists.
+  const tokens = text
+    .split(/[;\n]+|,\s+|\s+,/)
+    .flatMap((part) => (/^\d+,\d$/.test(part.trim()) ? [part.trim().replace(',', '.')] : part.split(',')))
+    .map((v) => Number(v.trim()))
   if (tokens.some((v) => !Number.isFinite(v) || v <= 0 || v > 2000))
     throw new Error('Enter positive weights separated by commas, such as 5, 10, 15.')
   return [...new Set(tokens)].sort((a, b) => a - b).slice(0, 100)

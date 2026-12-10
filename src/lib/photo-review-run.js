@@ -1,7 +1,7 @@
 // One photo review: a quality check of each view, then the review itself.
 // Shared by the Photos screen and the onboarding steps. Adults only: callers
 // check canUseAI first, and the server checks the age band again.
-import { PHOTO_ANGLES, photoRequest } from './photos.js'
+import { PHOTO_ANGLES, PHOTO_REVIEW_UNAVAILABLE, photoRequest, photoReviewAvailable } from './photos.js'
 
 /** A view that needs retaking. `angle` says which one. */
 export class RetakeError extends Error {
@@ -29,7 +29,7 @@ export async function runPhotoReview({
 }) {
   if (new Set(PHOTO_ANGLES.map((a) => photos[a]?.base64)).size !== 3)
     throw new Error('Use three different photos: front, side and back.')
-  if (import.meta.env.DEV && simulate) {
+  if (import.meta.env?.DEV && simulate) {
     onStep('Reviewing your photos…')
     const { demoReview } = await import('./photo-demo.js')
     await new Promise((resolve) => {
@@ -45,6 +45,9 @@ export async function runPhotoReview({
     })
     return demoReview()
   }
+  const available = await photoReviewAvailable(signal)
+  if (signal?.aborted) return null
+  if (!available) throw new Error(PHOTO_REVIEW_UNAVAILABLE)
   const common = {
     consent: true,
     ownPhotosConfirmed: !synthetic,

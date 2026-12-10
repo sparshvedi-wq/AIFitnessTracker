@@ -54,7 +54,7 @@ export function isMailLink(url) {
   try { return new URL(url).protocol === 'mailto:' } catch { return false }
 }
 
-const methods = new Set(['appearance.set', 'storage.load', 'storage.save', 'storage.erase', 'photoDraft.read', 'photoDraft.write', 'photoDraft.clear', 'photos.load', 'photos.save', 'photos.delete', 'timer.schedule', 'timer.cancel', 'speech.say', 'haptics.buzz', 'screen.keepAwake', 'share.text', 'backup.export', 'backup.pick', 'photo.pick', 'age.range', 'api.request', 'api.cancel', 'subscription.offer', 'subscription.buy', 'subscription.status', 'subscription.restore', 'subscription.manage', 'link.open'])
+const methods = new Set(['appearance.set', 'storage.load', 'storage.save', 'storage.erase', 'photoDraft.read', 'photoDraft.write', 'photoDraft.clear', 'photos.load', 'photos.save', 'photos.delete', 'timer.schedule', 'timer.cancel', 'speech.say', 'haptics.buzz', 'screen.keepAwake', 'share.text', 'backup.export', 'backup.pick', 'photo.pick', 'age.range', 'api.request', 'api.health', 'api.cancel', 'subscription.offer', 'subscription.buy', 'subscription.status', 'subscription.restore', 'subscription.manage', 'link.open'])
 
 /** Apple's standard Terms of Use, which cover Tally's subscription. */
 export const TERMS_URL = 'https://www.apple.com/legal/internet-services/itunes/dev/stdeula/'

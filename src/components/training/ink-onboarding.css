@@ -227,7 +227,7 @@
   color: #a9c1ff;
 }
 .ink-hint {
-  margin: 14px 4px 0;
+  margin: 14px 0 0;
   color: rgb(var(--muted));
   font-size: 15px;
   line-height: 1.4;
@@ -1096,10 +1096,10 @@
   width: 32px;
 }
 .ink-projection {
-  position: relative;
+  display: grid;
   flex: none;
-  height: 390px;
   margin-top: 20px;
+  padding-top: 12px;
   overflow: hidden;
   border: 1.5px solid rgb(var(--line));
   border-radius: 28px;
@@ -1107,37 +1107,38 @@
   background: var(--ink-art-paper-light, #fcfaf5);
   color: #1b1c1f;
 }
-.ink-projection-cols {
-  position: absolute;
-  top: 12px;
-  right: 6px;
-  bottom: 52px;
-  left: 6px;
+.ink-projection-row {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 6px;
+  padding-inline: 8px;
 }
-.ink-projection-cols > div {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 6px;
-  min-height: 0;
+.ink-projection-images {
+  align-items: end;
+  padding-block: 14px 8px;
 }
-.ink-projection-cols img {
+.ink-projection-images > div {
+  position: relative;
   width: 100%;
-  min-height: 0;
-  flex: 1;
-  max-height: 72%;
+  aspect-ratio: 2 / 3;
+  overflow: hidden;
+}
+.ink-projection-images img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   object-fit: contain;
+  object-position: center bottom;
   mix-blend-mode: multiply;
 }
-.ink-projection-cols img.is-cover {
+.ink-projection-images .is-cropped img {
   object-fit: cover;
 }
 .ink-projection-chip {
-  padding: 6px 9px;
+  display: grid;
+  place-items: center;
+  padding: 6px;
   border-radius: 12px;
   background: #ebe7de;
   color: #1b1c1f;
@@ -1145,6 +1146,7 @@
   font-weight: 800;
   line-height: 1.2;
   text-align: center;
+  overflow-wrap: anywhere;
   animation: ink-pop 0.4s ease-out both;
 }
 .ink-projection-chip.is-ink {
@@ -1152,18 +1154,17 @@
   color: #f4f1ea;
 }
 .ink-projection-foot {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  align-items: center;
-  height: 48px;
+  align-content: center;
+  align-items: start;
+  min-height: 48px;
+  padding-block: 8px;
   border-top: 1.5px solid #ece7dc;
   font-size: 13px;
   font-weight: 800;
   text-align: center;
+}
+.ink-projection-foot > span:last-child {
+  color: color-mix(in srgb, rgb(var(--panel, 39 71 176)) 80%, #101114);
 }
 .ink-sign-words {
   margin: 14px 0 0;

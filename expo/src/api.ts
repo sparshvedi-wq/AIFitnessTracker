@@ -9,13 +9,33 @@ export function createAppAPI(url: string | undefined, allowsAdultAI: () => Promi
     return null
   }
 
+  function serviceURL(path: string) {
+    const base = url ? new URL(url) : null
+    if (!base || base.protocol !== 'https:' || base.username || base.password) throw new Error('The Tally service is unavailable.')
+    return new URL(path, base).href
+  }
+
+  async function health() {
+    const controller = new AbortController()
+    const timeout = setTimeout(() => controller.abort(), 5000)
+    try {
+      const response = await fetch(serviceURL('/api/health'), {
+        signal: controller.signal, redirect: 'error', cache: 'no-store',
+      })
+      if (!response.ok) return false
+      const result = await response.json()
+      return result?.service === 'tally-ink-photos' && result.configured === true
+    } finally {
+      clearTimeout(timeout)
+    }
+  }
+
   async function post({ path, body, token }: Record<string, unknown>) {
     if (typeof path !== 'string' || !PATHS.has(path) || typeof body !== 'string' || body.length > MAX_REQUEST
       || typeof token !== 'string' || !/^[a-z0-9-]{1,80}$/.test(token) || active.has(token)) {
       throw new Error('Invalid Tally request.')
     }
-    const base = url ? new URL(url) : null
-    if (!base || base.protocol !== 'https:' || base.username || base.password) throw new Error('The Tally service is unavailable.')
+    const endpoint = serviceURL(path)
     if (active.size >= 3) throw new Error('Finish the current AI request first.')
     const controller = new AbortController()
     active.set(token, controller)
@@ -26,7 +46,7 @@ export function createAppAPI(url: string | undefined, allowsAdultAI: () => Promi
       if (!allowed) {
         return { status: 403, text: JSON.stringify({ error: 'AI requires an adult age range. You can check your age group in Training preferences.' }) }
       }
-      const response = await fetch(new URL(path, base).href, {
+      const response = await fetch(endpoint, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body, signal: controller.signal, redirect: 'error',
       })
@@ -39,5 +59,5 @@ export function createAppAPI(url: string | undefined, allowsAdultAI: () => Promi
     }
   }
 
-  return { post, cancel, close: () => active.forEach((controller) => controller.abort()) }
+  return { health, post, cancel, close: () => active.forEach((controller) => controller.abort()) }
 }

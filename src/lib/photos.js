@@ -2,6 +2,30 @@ import { postAppJSON } from './app-api.js'
 import { isNativeApp, nativeRequest } from './native.js'
 
 export const PHOTO_ANGLES = ['front', 'side', 'back']
+export const PHOTO_REVIEW_UNAVAILABLE = 'Online photo review is unavailable. You can keep your photos on this device.'
+
+/** Check the public capability endpoint without sending any photos or personal data. */
+export async function photoReviewAvailable(signal) {
+  if (signal?.aborted) return false
+  const controller = new AbortController()
+  const cancel = () => controller.abort()
+  signal?.addEventListener('abort', cancel, { once: true })
+  const timeout = setTimeout(cancel, 5000)
+  try {
+    if (isNativeApp() && window.location.protocol === 'file:') {
+      return (await nativeRequest('api.health', {}, 6000)) === true && !signal?.aborted
+    }
+    const response = await fetch('/api/health', { cache: 'no-store', signal: controller.signal })
+    if (!response.ok) return false
+    const result = await response.json()
+    return result?.service === 'tally-ink-photos' && result.configured === true
+  } catch {
+    return false
+  } finally {
+    clearTimeout(timeout)
+    signal?.removeEventListener('abort', cancel)
+  }
+}
 // Three base64 views plus JSON must fit under the hosting function's body limit.
 export const MAX_PHOTO_DATA_URL = 1_200_000
 export function encodeUploadPhoto(render) {
@@ -90,7 +114,9 @@ export async function photoRequest(path, body, signal) {
           : 'Photo analysis is temporarily unavailable. Please try again shortly.',
       )
     }
-    if (!response.ok) throw new Error(result.error || 'Photo review could not finish. Try again.')
+    if (!response.ok) throw new Error(
+      result.code === 'disabled' ? PHOTO_REVIEW_UNAVAILABLE : result.error || 'Photo review could not finish. Try again.',
+    )
     return result
   } finally {
     clearTimeout(timeout)

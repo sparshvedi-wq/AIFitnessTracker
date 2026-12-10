@@ -24,6 +24,25 @@ import {
 
 const today = '2026-10-26'
 const now = Date.parse(today + 'T12:00:00Z')
+
+test('shortening drops a stranded warm-up and keeps a working set that fits', () => {
+  const bench = { exId: 'bench-press', sets: 3, reps: 12, weight: 100, restSec: 120 }
+  const squat = { exId: 'bodyweight-squat', sets: 1, reps: 8, restSec: 40 }
+  const base = { id: 'shortening', name: 'Shorten this workout', location: 'gym', lockedTargets: true }
+  const benchOnly = buildSession({ ...base, items: [bench] }, { now })
+  assert.equal(benchOnly.exercises[0].sets[0].kind, 'warmup')
+  const shortBench = shortenSession(benchOnly, 5, now)
+  assert.equal(shortBench.phase, 'done')
+  assert.ok(shortBench.exercises[0].sets.every((set) => set.status === 'skipped'))
+
+  const full = buildSession({ ...base, items: [bench, squat] }, { now })
+  const short = shortenSession(full, 5, now)
+  assert.equal(currentSet(short).ex.exId, squat.exId)
+  assert.equal(currentSet(short).set.kind, 'work')
+  const longer = shortenSession(full, 10, now)
+  assert.equal(longer.exercises[0].sets[0].status, 'todo')
+  assert.ok(longer.exercises[0].sets.some((set) => set.kind === 'work' && set.status === 'todo'))
+})
 const stateFor = () => {
   const state = defaultState()
   state.settings.training = {

@@ -155,6 +155,7 @@ export const EQUIPMENT_CAPABILITIES = {
   'Hack squat': ['hack'],
   'Belt squat': ['belt'],
   'Pendulum squat': ['pendulum'],
+  'Stationary bike': ['bike'],
   // Older planner label; still understood in saved data.
   'Gym machines': ['machine', 'cable'],
 }
@@ -170,6 +171,14 @@ export const MORE_EQUIPMENT = [
   'Sliders',
   'Ab wheel',
   'Landmine',
+]
+export const MORE_HOME_EQUIPMENT = [
+  ...MORE_EQUIPMENT,
+  'Treadmill',
+  'Rowing machine',
+  'Walking pad',
+  'Stationary bike',
+  'Elliptical',
 ]
 export const GYM_EXTRAS = [
   'Resistance bands',

@@ -235,6 +235,8 @@ const PEOPLE = {
   team: 'your team', friends: 'your friends', family: 'your family', partner: 'your partner',
   kids: 'your kids', grandkids: 'your grandkids',
 }
+// Take "are" even alone: "Your friends are right there with you."
+const PLURAL_PEOPLE = new Set(['friends', 'kids', 'grandkids'])
 const OPENING = {
   lift: 'You want to know what to do when you get there.',
   time: 'It has to work on the days when time is short.',
@@ -331,6 +333,7 @@ export function endingStory(p, { name = '' } = {}) {
   const firstName = name.trim().split(/\s+/)[0]?.slice(0, 24)
   const milestone = targetPhrase(p)
   const people = who.map((id) => PEOPLE[id]).filter(Boolean)
+  const peoplePlural = people.length > 1 || who.some((id) => PLURAL_PEOPLE.has(id))
   const ownReason = who.includes('me')
     ? 'You’re proud of yourself.'
     : who.includes('health') ? 'You chose this for your health.' : null
@@ -373,7 +376,7 @@ export function endingStory(p, { name = '' } = {}) {
     'end-them': {
       // About the people, never "share it": right after the outfit scene that reads as sharing the outfit.
       // No made-up scene about them either; their initial sits beside whoever they chose.
-      say: [audience ? audience[0].toUpperCase() + audience.slice(1) + (people.length > 1 ? ' are' : ' is') + ' right there with you.' : ownReason || 'You’re glad you started.'],
+      say: [audience ? audience[0].toUpperCase() + audience.slice(1) + (peoplePlural ? ' are' : ' is') + ' right there with you.' : ownReason || 'You’re glad you started.'],
       big: firstName ? 'This one’s yours, ' + firstName + '.' : 'This one’s yours.',
       initial: firstName ? firstName[0].toUpperCase() : '',
       people: people.map((who) => who[0].toUpperCase() + who.slice(1)),

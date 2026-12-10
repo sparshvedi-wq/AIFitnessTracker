@@ -186,15 +186,15 @@ export async function eraseLocalState() {
   })
 }
 
-export function saveState(state, { keepLocal = false } = {}) {
+export function saveState(state, { keepLocal = false, replace = false } = {}) {
   try {
     const raw = JSON.stringify(state)
-    if (isNativeApp()) return persistNativeState(raw)
+    if (isNativeApp()) return persistNativeState(raw, { replace })
     return withSaveLock(() => {
       if (localStorage.getItem(ERASE_KEY) !== eraseVersion) throw new Error('Tally data was erased in another tab.')
       const disk = readBrowserSave()
       let merged = state
-      if (disk && browserBase && (disk !== browserRaw || browserBase !== lastWritten)) {
+      if (!replace && disk && browserBase && (disk !== browserRaw || browserBase !== lastWritten)) {
         const remote = normalizeState(validateSnapshot(disk))
         try {
           merged = mergeBrowserEdits(browserBase, state, remote, { keepLocal: keepLocal && disk === conflictingRaw })

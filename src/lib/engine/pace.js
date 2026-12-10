@@ -8,7 +8,7 @@
 // work. The typical ratio over recent sessions scales the time budget of the
 // next plan, so "30 minutes" keeps meaning about 30 minutes for this person.
 //
-// Gaps longer than a break (a pause, a phone call) are left out, a few
+// Paused time is excluded, exceptionally long gaps are left out, a few
 // sessions are needed before anything changes, and the factor stays within
 // sensible bounds and is pulled toward 1 while evidence is thin.
 import { metaOf } from '../catalog/index.js'
@@ -56,8 +56,10 @@ export function sessionPace(record) {
   for (let i = 1; i < sets.length; i++) {
     const prev = sets[i - 1]
     const cur = sets[i]
-    const gap = (cur.at - prev.at) / 1000
-    if (!(gap > 0) || gap > PACE.maxGapSec) continue
+    const wallGap = (cur.at - prev.at) / 1000
+    const measured = isNum(prev.s.activeMs) && isNum(cur.s.activeMs)
+    const gap = measured ? (cur.s.activeMs - prev.s.activeMs) / 1000 : wallGap
+    if (!(gap > 0) || gap > PACE.maxGapSec || gap > wallGap) continue
     const rest = isNum(prev.e.restSec) ? prev.e.restSec : defaultRest(prev.meta)
     const item = { exId: cur.e.exId, reps: cur.s.reps, sec: cur.e.type === 'time' ? cur.s.sec : null, unilateral: cur.e.unilateral }
     let want = rest + setWorkSeconds(item, cur.meta) + TIMING.setOverheadSec
@@ -66,6 +68,10 @@ export function sessionPace(record) {
     expected += want
     gaps++
   }
+  // Older logs only have wall-clock timestamps. When even their counted gaps
+  // exceed the active workout duration, they include a pause we can't place.
+  if (isNum(record.durationSec) && record.durationSec > 0 && actual > record.durationSec + 1)
+    return { actual: 0, expected: 0, gaps: 0 }
   return { actual, expected, gaps }
 }
 

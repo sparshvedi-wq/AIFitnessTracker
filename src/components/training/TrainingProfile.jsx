@@ -935,7 +935,17 @@ export default function TrainingProfile({ onClose, onStart, initialGroup = null 
                 )}
                 {sportSearch.trim() &&
                   !SPORTS.some((s) => s.name.toLowerCase().includes(sportSearch.toLowerCase().trim())) && (
-                    <p className="mt-3 text-[14px] text-muted">No match. Try another name.</p>
+                    <>
+                      <p className={`mt-3 text-[14px] text-muted ${p.sports.length ? '' : 'text-center'}`}>
+                        {p.sports.length ? 'No match. Try another name.' : 'No match. Not every sport is listed yet.'}
+                      </p>
+                      {/* An unlisted sport is still a yes: go on without naming it. */}
+                      {!p.sports.length && (
+                        <button type="button" className="btn-ghost mt-2 min-h-11 w-full" onClick={advance}>
+                          Continue without picking one
+                        </button>
+                      )}
+                    </>
                   )}
               </>
             )}
@@ -952,7 +962,7 @@ export default function TrainingProfile({ onClose, onStart, initialGroup = null 
                   {
                     id: 'sport',
                     title:
-                      p.sports.length === 1 ? SPORTS.find((x) => x.id === p.sports[0])?.name || 'My sport' : 'My sports',
+                      p.sports.length > 1 ? 'My sports' : SPORTS.find((x) => x.id === p.sports[0])?.name || 'My sport',
                     icon: 'sport',
                   },
                 ]}

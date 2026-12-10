@@ -6,7 +6,8 @@
 // lean in (lib/engine/photo-focus.js).
 import { useEffect, useRef, useState } from 'react'
 import { useApp } from '../../store/AppContext.jsx'
-import { PHOTO_ANGLES } from '../../lib/photos.js'
+import { PHOTO_ANGLES, PHOTO_REVIEW_UNAVAILABLE } from '../../lib/photos.js'
+import usePhotoReviewAvailability from '../../lib/usePhotoReviewAvailability.js'
 import { BODY_RENDER } from '../../lib/body-regions.js'
 import { photoDraft } from '../../lib/photo-draft.js'
 import { RetakeError, runPhotoReview } from '../../lib/photo-review-run.js'
@@ -187,8 +188,13 @@ export function PhotoOffer(props) {
   const draft = useDraft()
   const { checkin } = useReviewed(profile)
   const [busy, keepPrivate] = useKeepPrivate(props)
+  const available = usePhotoReviewAvailability(true, import.meta.env.DEV && Boolean(draft?.synthetic))
   // Already looked over (they came back): go on to what it found.
   const ready = Boolean(checkin) || Boolean(draft)
+  if (available !== true && !checkin) {
+    return <PhotoPrivate headingRef={headingRef} available={available} busy={busy}
+      onContinue={draft === undefined ? null : () => keepPrivate(draft)} />
+  }
   return (
     <div className="ph-screen">
       <div className="ph-offer">
@@ -255,6 +261,11 @@ export function PhotoAllow(props) {
   const draft = useDraft()
   const [agreed, setAgreed] = useState(false)
   const [busy, keepPrivate] = useKeepPrivate(props)
+  const available = usePhotoReviewAvailability(true, import.meta.env.DEV && Boolean(draft?.synthetic))
+  if (available !== true) {
+    return <PhotoPrivate headingRef={headingRef} available={available} busy={busy}
+      onContinue={draft === undefined ? null : () => keepPrivate(draft)} />
+  }
   return (
     <div className="ph-screen">
       <Kicker>18 and over</Kicker>
@@ -295,6 +306,20 @@ export function PhotoAllow(props) {
           onClick={() => keepPrivate(draft)}
         >
           Not now
+        </button>
+      </div>
+    </div>
+  )
+}
+
+function PhotoPrivate({ headingRef, available, busy, onContinue }) {
+  return (
+    <div className="ph-screen">
+      <Title headingRef={headingRef}>Keep your photos private</Title>
+      <p className="ph-sub">{available === null ? 'Checking online review…' : 'Online review is unavailable.'}</p>
+      <div className="ink-foot ph-foot">
+        <button type="button" className="ink-cta" disabled={busy || !onContinue} onClick={onContinue}>
+          Continue without review
         </button>
       </div>
     </div>
@@ -359,7 +384,9 @@ export function PhotoRead(props) {
                 text: `Your ${e.angle} photo needs a retake.`,
                 detail: e.message.replace(/^\w+:\s*/, ''),
               }
-            : { text: 'Couldn’t look them over right now.' },
+            : e.message === PHOTO_REVIEW_UNAVAILABLE
+              ? { text: 'Online review is unavailable.', unavailable: true }
+              : { text: 'Couldn’t look them over right now.' },
         )
         setPhase('error')
       }
@@ -503,7 +530,7 @@ export function PhotoRead(props) {
               <button type="button" className="ink-cta" onClick={() => goTo('photos')}>
                 Retake photos
               </button>
-            ) : (
+            ) : !error?.unavailable && (
               <button
                 type="button"
                 className="ink-cta"
@@ -518,8 +545,8 @@ export function PhotoRead(props) {
                 Try again
               </button>
             )}
-            <button type="button" className="ink-link" disabled={busy} onClick={() => keepPrivate(draft)}>
-              Skip the look-over
+            <button type="button" className={error?.unavailable ? 'ink-cta' : 'ink-link'} disabled={busy} onClick={() => keepPrivate(draft)}>
+              Continue without review
             </button>
           </>
         )}

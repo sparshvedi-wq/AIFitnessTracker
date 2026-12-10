@@ -172,7 +172,8 @@ function InkApp() {
 
   useEffect(() => {
     const subscription = AppState.addEventListener('change', next => {
-      if (next !== 'active') web.current?.injectJavaScript("window.dispatchEvent(new Event('tally:background'));true;")
+      const event = next === 'active' ? 'tally:foreground' : 'tally:background'
+      web.current?.injectJavaScript(`window.dispatchEvent(new Event('${event}'));true;`)
     })
     return () => subscription.remove()
   }, [])
@@ -233,6 +234,10 @@ function InkApp() {
           if (!offline) throw new Error('Use the web service in development.')
           result = await api.post(request.payload)
           break
+        case 'api.health':
+          if (!offline) throw new Error('Use the web service in development.')
+          result = await api.health()
+          break
         case 'api.cancel':
           result = api.cancel(request.payload.token)
           break
@@ -244,7 +249,7 @@ function InkApp() {
           result = await purchases.buy(request.payload.plan as Plan)
           break
         case 'subscription.status':
-          result = await purchases.status()
+          result = await purchases.status(request.payload.refresh === true)
           break
         case 'subscription.restore':
           result = await purchases.restore()

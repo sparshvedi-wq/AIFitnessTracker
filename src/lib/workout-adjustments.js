@@ -1,7 +1,7 @@
 import { findExercise } from './exercises.js'
 import { profileOf, readinessOf } from './planner.js'
 import { availableLoads, fitAvailableLoad, loadsAt } from './preferences.js'
-import { currentSet, lastPerformance, makeSessionExercise, enterWork, finish, openRest } from './workout.js'
+import { currentSet, lastPerformance, makeSessionExercise, enterWork, finish, nextStep, openRest, stepOrder } from './workout.js'
 import { movementAllowed, movementPreferences, movementSummary } from './movement-preferences.js'
 import { sportScheduleContext } from './sport-schedule.js'
 import { todayKey, toKey } from './date.js'
@@ -11,7 +11,7 @@ import { metaOf } from './catalog/index.js'
 import { eligibilityContext, planningContext } from './engine/recommend.js'
 import { ineligibility } from './engine/eligibility.js'
 import { rankSubstitutes } from './engine/substitute.js'
-import { extraSetSeconds, itemSeconds } from './engine/session-time.js'
+import { fitWorkoutSets } from './engine/session-time.js'
 
 /** Planning context for adjustments to an existing session or routine. */
 function adjustmentContext(state, { location, readiness, profile, movement, today, now, liveSession }) {
@@ -294,38 +294,15 @@ function swapNote(def, weight, adaptive, unit) {
 // The estimate is a planning aid, never a deadline or a measured duration.
 export function shortenSession(session, minutes, now = Date.now()) {
   if (!Number.isFinite(minutes) || minutes < 1) return session
-  let budget = minutes * 60 / (session.pace || 1)
-  let keptPending = 0
-  const exercises = session.exercises.map((e) => {
-    const item = { exId: e.exId, reps: e.sets[0]?.reps, sec: e.type === 'time' ? e.sets[0]?.sec || 30 : null, restSec: e.restSec, unilateral: e.unilateral }
-    // The first pending set of an exercise also pays its setup and transition.
-    const setup = itemSeconds({ ...item, sets: 1 }) - extraSetSeconds(item)
-    let firstPending = !e.sets.some((s) => s.status === 'done')
-    const sets = e.sets.map((s) => {
-      if (s.status !== 'todo') return s
-      const cost =
-        extraSetSeconds({ ...item, reps: s.reps ?? item.reps, sec: e.type === 'time' ? s.sec || 30 : null }) +
-        (firstPending ? setup : 0)
-      if (budget >= cost) {
-        budget -= cost
-        keptPending++
-        firstPending = false
-        return s
-      }
-      return { ...s, status: 'skipped' }
-    })
-    return {
-      ...e,
-      sets,
-      ...(sets.some((s, i) => s.status === 'skipped' && e.sets[i].status === 'todo')
-        ? { skipReason: 'time' }
-        : {}),
-    }
+  const budget = minutes * 60 / (session.pace || 1)
+  const fitted = fitWorkoutSets(session.exercises, budget, session.circuit ? stepOrder(session) : null)
+  const exercises = session.exercises.map((e, i) => {
+    const { cut, sets } = fitted[i]
+    return cut ? { ...e, sets, skipReason: e.skipReason || 'time' } : e
   })
   const next = { ...session, exercises, shortenedToMinutes: minutes }
-  if (!keptPending) return finish(next, now)
-  const ex = exercises.findIndex((e) => e.sets.some((s) => s.status === 'todo'))
-  const cursor = { ex, set: exercises[ex].sets.findIndex((s) => s.status === 'todo') }
+  const cursor = nextStep(next, null)
+  if (!cursor) return finish(next, now)
   if (session.cursor?.ex === cursor.ex && session.cursor?.set === cursor.set)
     return next.phase === 'rest' ? openRest(next) : next
   return session.phase === 'prepared' ? { ...next, cursor } : enterWork({ ...next, cursor }, now)

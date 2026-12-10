@@ -9,6 +9,7 @@ import { capsuleDay, capsuleOpensOn, daysBetween } from '../../lib/capsule.js'
 import { onboardingImage } from '../../lib/onboarding-art.js'
 import { photoDraft } from '../../lib/photo-draft.js'
 import { PRIORITY_AREAS, areaLabel } from '../../lib/photo-priorities.js'
+import usePhotoReviewAvailability from '../../lib/usePhotoReviewAvailability.js'
 import { Kicker, Option, Svg, Text, Title } from './ink-kit.jsx'
 import { reducedMotion, useCountUp } from './story-kit.jsx'
 import './ink-capsule.css'
@@ -141,9 +142,26 @@ export function CapsuleSealed({ headingRef, profile, onPrimary }) {
   )
 }
 
-export function CapsuleAI({ headingRef, profile, set, onPrimary }) {
+export function CapsuleAI({ headingRef, profile, set, choose, onPrimary }) {
   const c = profile.photoCapsule || {}
   const pick = (ai) => set({ photoCapsule: { ...c, ai } })
+  const available = usePhotoReviewAvailability(true, import.meta.env.DEV && profile.baselineMode === 'test')
+  if (available !== true) {
+    return (
+      <div className="cap-screen">
+        <Title headingRef={headingRef}>Your photos stay sealed</Title>
+        <p className="cap-sub">{available === null ? 'Checking online review…' : 'Online review is unavailable.'}</p>
+        <div className="ink-foot cap-foot">
+          <button type="button" className="ink-cta" onClick={() => {
+            void photoDraft('clear').catch(() => {})
+            choose({ photoCapsule: { ...c, ai: 'no' } })
+          }}>
+            Continue
+          </button>
+        </div>
+      </div>
+    )
+  }
   return (
     <div className="cap-screen">
       <Kicker>Optional</Kicker>

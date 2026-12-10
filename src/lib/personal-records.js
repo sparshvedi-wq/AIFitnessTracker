@@ -42,6 +42,7 @@ export function recordBook(workouts, manual, unit, today) {
         if (
           s.kind === 'warmup' ||
           (s.status && s.status !== 'done') ||
+          (isAssisted(e.exId) && (!Number.isFinite(s.weight) || s.weight < 0)) ||
           !((s.reps || 0) > 0 || (s.sec || 0) > 0)
         )
           continue

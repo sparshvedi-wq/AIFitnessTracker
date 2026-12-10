@@ -408,9 +408,16 @@ export default function WorkoutPlayer({ session, now, onMinimize, onSaved }) {
             const live = getActiveWorkout() || session
             const at = Date.now()
             const next = markTooHeavy(live, strengthCtx(at), at)
+            // Nothing lighter to move to: keep the set as it was instead of
+            // planning the same weight for a single rep.
+            if (currentSet(next)?.set.weight === currentSet(live)?.set.weight) {
+              toast('That’s the lightest you have. Swap it or skip it.', 'info', {
+                label: 'Swap',
+                onClick: () => setAdjustment('swap'),
+              })
+              return
+            }
             dispatch({ type: 'SET_ACTIVE_WORKOUT', session: next })
-            if (currentSet(next)?.set.weight === currentSet(live)?.set.weight)
-              toast('That’s the lightest. Try fewer reps.', 'info')
           }}
           onReps={(reps) =>
             update((s, n) => {
@@ -1265,7 +1272,25 @@ function EditSet({ exercise, set, unit, loads = [], focusField, onSave, onClose 
       : startingLoadChoices(exercise.exId, unit, loads)
     : []
   const patch = setEntryPatch(exercise, { reps, sec, weight }, setKind)
-  const weightLabel = `${metaOf(exercise.exId)?.load === 'assist' ? 'Assistance' : 'Weight'} · ${unit}${metaOf(exercise.exId)?.load === 'hand' ? ' / hand' : ''}`
+  // Sits right under the weight it sets, so it never reads as rep counts.
+  const weightField = exercise.type !== 'time' && exercise.weighted
+  const choiceGrid = (className = '') =>
+    choices.length > 0 && (
+      <div className={`grid grid-cols-4 gap-2 ${className}`} role="group" aria-label="Starting weight choices">
+        {choices.map((v) => (
+          <button
+            key={v}
+            aria-pressed={Number(weight) === v}
+            className={`chip min-h-11 justify-center ${Number(weight) === v ? 'chip-active' : 'bg-surface2'}`}
+            onClick={() => setWeight(String(v))}
+          >
+            {fmtNum(v)}
+            <span className="ml-1 text-[12px] font-normal">{unit}</span>
+          </button>
+        ))}
+      </div>
+    )
+  const weightLabel =`${metaOf(exercise.exId)?.load === 'assist' ? 'Assistance' : 'Weight'} · ${unit}${metaOf(exercise.exId)?.load === 'hand' ? ' / hand' : ''}`
   const loadInfo =
     metaOf(exercise.exId)?.load === 'assist'
       ? 'The number on the machine. More makes it easier.'
@@ -1297,7 +1322,7 @@ function EditSet({ exercise, set, unit, loads = [], focusField, onSave, onClose 
           />
         ) : (
           <>
-            {exercise.weighted && (
+            {weightField && (
               <SetNumberField
                 label={weightLabel}
                 value={weight}
@@ -1308,6 +1333,7 @@ function EditSet({ exercise, set, unit, loads = [], focusField, onSave, onClose 
                 stepTo={(v, d) => stepLoad(v, d, WEIGHT_STEP[unit] || 5, loads)}
               />
             )}
+            {weightField && choiceGrid()}
             <SetNumberField
               label={exercise.unilateral ? 'Reps per side' : 'Reps'}
               value={reps}
@@ -1318,20 +1344,7 @@ function EditSet({ exercise, set, unit, loads = [], focusField, onSave, onClose 
           </>
         )}
       </div>
-      {choices.length > 0 && (
-        <div className="mt-4 grid grid-cols-4 gap-2" role="group" aria-label="Starting weight choices">
-          {choices.map((v) => (
-            <button
-              key={v}
-              aria-pressed={Number(weight) === v}
-              className={`chip min-h-11 justify-center ${Number(weight) === v ? 'chip-active' : 'bg-surface2'}`}
-              onClick={() => setWeight(String(v))}
-            >
-              {fmtNum(v)}
-            </button>
-          ))}
-        </div>
-      )}
+      {!weightField && choiceGrid('mt-4')}
       {loadKind(exercise.exId) === 'barbell' && (
         <PlateLine weight={Number(weight)} unit={unit} className="mt-3" />
       )}

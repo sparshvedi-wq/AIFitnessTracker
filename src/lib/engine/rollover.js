@@ -19,7 +19,7 @@ import {
   ROLLOVER_REASON_WEIGHT,
   ROLLOVER_SATISFIED_SHARE,
 } from './config.js'
-import { realHistory, recordOutcome, recordTime } from './ledger.js'
+import { realHistory, recordOutcome, recordTime, STRENGTH_KINDS } from './ledger.js'
 
 const DAY = 86400000
 const PLANNED_KINDS = ['adaptive', 'routine', 'pump', undefined, null]
@@ -103,17 +103,18 @@ function closure(candidate, meta, later) {
   let equivalentSets = 0
   let sameExercise = false
   for (const w of later) {
+    if (!STRENGTH_KINDS(w.kind)) continue
     for (const e of w.exercises || []) {
+      const other = metaOf(e.exId)
+      if (!other?.kinds.includes('strength')) continue
       const done = (e.sets || []).filter((s) => s.kind !== 'warmup' && (!s.status || s.status === 'done')).length
       if (!done) continue
-      const other = metaOf(e.exId)
-      if (e.exId === candidate.exId || (meta && other && other.family === meta.family)) {
+      if (e.exId === candidate.exId || other.family === meta?.family) {
         equivalentSets += done
         sameExercise ||= e.exId === candidate.exId
       }
-      if (other)
-        for (const area of new Set(other.primary.map((m) => MUSCLE_AREA[m])))
-          covered[area] = (covered[area] || 0) + CONTRIBUTION.primary * done
+      for (const area of new Set(other.primary.map((m) => MUSCLE_AREA[m])))
+        covered[area] = (covered[area] || 0) + CONTRIBUTION.primary * done
     }
   }
   const areas = Object.keys(missed)

@@ -15,6 +15,7 @@ const ENTITLEMENT = process.env.EXPO_PUBLIC_REVENUECAT_ENTITLEMENT?.trim() || 'p
 
 export type Plan = 'year' | 'month'
 export type SubscriptionStatus = { active: boolean; plan: Plan | null; trial: boolean; renews: boolean; expires: string | null }
+type PurchaseResult = SubscriptionStatus | { active: false; pending: true } | null
 export type PlanOffer = { price: number; priceString: string; currency: string; trialDays: number }
 export type Offer = { year: PlanOffer | null; month: PlanOffer | null }
 
@@ -83,7 +84,7 @@ export function createPurchases() {
   }
 
   /** The new status, or null when the person cancelled Apple's sheet. */
-  async function buy(plan: Plan): Promise<SubscriptionStatus | null> {
+  async function buy(plan: Plan): Promise<PurchaseResult> {
     ready()
     if (!packages.has(plan)) await offer()
     const pkg = packages.get(plan)
@@ -94,15 +95,16 @@ export function createPurchases() {
     } catch (error) {
       const e = error as { userCancelled?: boolean | null; code?: string }
       if (e?.userCancelled || e?.code === PURCHASES_ERROR_CODE.PURCHASE_CANCELLED_ERROR) return null
-      if (e?.code === PURCHASES_ERROR_CODE.PAYMENT_PENDING_ERROR) throw new Error('Your purchase is waiting for approval. Tally unlocks once it’s approved.')
+      if (e?.code === PURCHASES_ERROR_CODE.PAYMENT_PENDING_ERROR) return { active: false, pending: true }
       if (e?.code === PURCHASES_ERROR_CODE.PURCHASE_NOT_ALLOWED_ERROR) throw new Error('Purchases are turned off on this iPhone.')
       if (e?.code === PURCHASES_ERROR_CODE.NETWORK_ERROR) throw new Error('No connection. Try again when you’re online.')
-      throw new Error('The purchase didn’t go through. You haven’t been charged.')
+      throw new Error('We couldn’t confirm the purchase. Check its status or restore purchases before trying again.')
     }
   }
 
-  async function status(): Promise<SubscriptionStatus> {
+  async function status(refresh = false): Promise<SubscriptionStatus> {
     ready()
+    if (refresh) await Purchases.invalidateCustomerInfoCache()
     return statusOf(await Purchases.getCustomerInfo())
   }
 

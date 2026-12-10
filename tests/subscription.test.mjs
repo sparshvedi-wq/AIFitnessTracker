@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { describeOffer, formatMoney, paywallOn, storeBuild } from '../src/lib/subscription.js'
+import { createSubscriptionAccess, describeOffer, formatMoney, paywallOn, storeBuild } from '../src/lib/subscription.js'
 import { outsideLink, parseRequest, TERMS_URL } from '../expo/src/protocol.js'
 
 const usd = (n) => formatMoney(n, 'USD')
@@ -50,4 +50,40 @@ test('the subscription actions are known native requests', () => {
     const raw = JSON.stringify({ channel: 'tally-native-v1', id: '1', method, payload: {} })
     assert.equal(parseRequest(raw, origin, origin).method, method)
   }
+})
+
+test('a restore supersedes an older in-flight subscription check', async () => {
+  const modes = []
+  let finishCheck
+  const access = createSubscriptionAccess(
+    () => new Promise((resolve) => { finishCheck = resolve }),
+    (mode) => modes.push(mode),
+  )
+  const beforeRestore = access.refresh()
+  access.accept({ active: true, expires: null })
+  finishCheck({ active: false })
+  await beforeRestore
+  assert.deepEqual(modes, ['active'])
+})
+
+test('a failed membership check only preserves earlier access until the verified term expires', async () => {
+  let now = 1000
+  let result = null
+  const modes = []
+  const access = createSubscriptionAccess(
+    async () => {
+      if (!result) throw new Error('Offline')
+      return result
+    },
+    (mode) => modes.push(mode),
+    () => now,
+  )
+  await access.refresh()
+  result = { active: true, expires: new Date(2000).toISOString() }
+  await access.refresh()
+  result = null
+  await access.refresh()
+  now = 2001
+  await access.refresh()
+  assert.deepEqual(modes, ['unavailable', 'active', 'active', 'unavailable'])
 })

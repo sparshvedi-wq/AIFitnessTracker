@@ -208,7 +208,7 @@ export default function App() {
 
   if (isAgeBlocked(state.settings.training)) return <AgeBlocked />
 
-  return (
+  const training = (
     <div
       className={`min-h-full bg-bg text-ink ${display.largeText ? 'tally-large-text' : ''} ${display.reducedMotion ? 'tally-reduce-motion' : ''}`}
     >
@@ -245,12 +245,6 @@ export default function App() {
         </nav>
 
         <WorkoutHost open={playerOpen} setOpen={setPlayerOpen} showMiniBar={tab !== 'home'} />
-        {/* Checks quietly: nothing shows unless a subscription has ended. */}
-        {storeBuild() && state.settings.training.completed && (
-          <Suspense fallback={null}>
-            <SubscriptionGate />
-          </Suspense>
-        )}
         <Suspense fallback={<div className="fixed inset-0 z-40 overflow-hidden bg-bg"><BootSkeleton /></div>}>
         {setup && (
           <SessionSetup
@@ -327,8 +321,17 @@ export default function App() {
             }}
           />
         )}
-        <ToastHost />
       </div>
     </div>
+  )
+  return (
+    <>
+      {storeBuild() && state.settings.training.completed ? (
+        <Suspense fallback={<BootSkeleton />}>
+          <SubscriptionGate>{training}</SubscriptionGate>
+        </Suspense>
+      ) : training}
+      <ToastHost />
+    </>
   )
 }

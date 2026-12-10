@@ -12,6 +12,7 @@ import ConfirmDialog from '../ConfirmDialog.jsx'
 import { useApp } from '../../store/AppContext.jsx'
 import { checkinSchedule, profileOf } from '../../lib/planner.js'
 import { PHOTO_ANGLES, pickDevicePhoto, preparePhoto } from '../../lib/photos.js'
+import usePhotoReviewAvailability from '../../lib/usePhotoReviewAvailability.js'
 import { isNativeApp } from '../../lib/native.js'
 import { photoDraft } from '../../lib/photo-draft.js'
 import { uid } from '../../lib/id.js'
@@ -125,7 +126,7 @@ export default function PhotoCheckins({
     return () => {
       mounted = false
     }
-  }, [existing, initialId, p.ageGroup])
+  }, [initialId, p.ageGroup])
   useEffect(() => {
     if (!draftReady || !adding) return
     if (Object.keys(photos).length)
@@ -160,18 +161,20 @@ export default function PhotoCheckins({
       : 0.8 + (0.2 * (reviewStep + 1)) / (reviewLast + 1)
   }) : null
   const simulate = DEV && synthetic && !liveTest
-  const aiAvailable = canUseAI(p)
+  const aiEligible = canUseAI(p)
+  const aiAvailable = usePhotoReviewAvailability(adding && all && aiEligible, simulate)
   const allowed = all && (simulate || (aiAvailable && consent))
   // First-run setup for adults asks about the AI on its own screens after the
   // photos are taken, so this screen only takes them.
-  const handsOff = onboarding && Boolean(onCaptured) && (aiAvailable || captureOnly)
+  const handsOff = onboarding && Boolean(onCaptured) && (aiEligible || captureOnly)
   const handOver = async () => {
     if (!all || saving.current) return
     saving.current = true
+    draftTouched.current = true
     setBusy('Saving photos…')
     try {
       await photoDraft('write', { photos, angle, checks, qualityAge: '18+', synthetic, fixtureLoaded, at: Date.now() })
-      onCaptured({ synthetic, simulate })
+      await onCaptured({ synthetic, simulate })
     } catch {
       setError('Couldn’t keep these photos. Free some space and try again.')
     } finally {
@@ -247,6 +250,8 @@ export default function PhotoCheckins({
   const save = async (review = null) => {
     if (!all || saving.current) return
     saving.current = true
+    draftTouched.current = true
+    setError('')
     setBusy('Saving photos…')
     const checkin = {
       id: uid(),
@@ -338,7 +343,7 @@ export default function PhotoCheckins({
         open
         bodyKey={`${adding ? 'capture' : 'review'}:${reviewStep}:${reviewing}`}
         fullScreen={onboarding}
-        dismissible={!onboarding}
+        dismissible={!onboarding && busy !== 'Saving photos…'}
         onClose={close}
         className={onboarding ? 'setup-dialog setup-dialog--paper' : ''}
         bodyClassName={onboarding ? 'setup-body' : ''}
@@ -622,8 +627,10 @@ export default function PhotoCheckins({
                 <p className="flex flex-wrap gap-3 text-[13px]"><InfoButton page="privacy" /><InfoButton page="support">Report an AI result</InfoButton></p>
               </div>
             )}
-            {all && !aiAvailable && (
-              <p className="mt-4 text-[13px] text-muted">AI photo review is for adults. You can save these photos on your device.</p>
+            {all && aiAvailable === false && !handsOff && (
+              <p className="mt-4 text-[13px] text-muted">
+                {aiEligible ? 'Online review is unavailable. You can save these photos here.' : 'You can save these photos on your device.'}
+              </p>
             )}
             <details className="mt-4 border-t border-line">
               <summary className="min-h-11 cursor-pointer py-3 text-[13px] text-muted">Privacy</summary>

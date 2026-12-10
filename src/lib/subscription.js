@@ -4,10 +4,24 @@
 import { isNativeApp, nativeRequest } from './native.js'
 import { OFFER_PRICES, TRIAL_DAYS } from './onboarding-demo.js'
 
+const PENDING_KEY = 'tally:purchase-awaiting-confirmation'
+
 /** The bundled app inside the iPhone shell: the one people install. */
 export const storeBuild = () => isNativeApp() && window.location.protocol === 'file:'
 /** Where the paywall shows: the App Store build, and development as a preview. */
 export const paywallOn = () => Boolean(import.meta.env?.DEV) || storeBuild()
+
+export function readPendingPurchase() {
+  try { return storeBuild() && localStorage.getItem(PENDING_KEY) === 'yes' } catch { return false }
+}
+
+export function rememberPendingPurchase(pending) {
+  if (!storeBuild()) return
+  try {
+    if (pending) localStorage.setItem(PENDING_KEY, 'yes')
+    else localStorage.removeItem(PENDING_KEY)
+  } catch { /* Status checks still work for this visit. */ }
+}
 
 /** An amount in the plan's own currency. */
 export function formatMoney(amount, currency = 'USD') {
@@ -55,9 +69,51 @@ export async function restorePlan() {
 }
 
 /** Outside the App Store build there is nothing to check: always active. */
-export async function subscriptionStatus() {
+export async function subscriptionStatus({ refresh = false } = {}) {
   if (!storeBuild()) return { active: true, preview: true }
-  return nativeRequest('subscription.status', {}, 20_000)
+  return nativeRequest('subscription.status', { refresh }, 20_000)
+}
+
+export function isActiveSubscription(status, now = Date.now()) {
+  return status?.active === true && (status.expires == null || Date.parse(status.expires) > now)
+}
+
+/** Only the newest status response can change access. A purchase or restore supersedes every earlier check. */
+export function createSubscriptionAccess(check, update, now = Date.now) {
+  let version = 0
+  let lastStatus = null
+  const accept = (status) => {
+    version++
+    lastStatus = isActiveSubscription(status, now()) ? status : null
+    update(lastStatus ? 'active' : 'inactive', lastStatus)
+  }
+  return {
+    accept,
+    async refresh() {
+      const request = ++version
+      try {
+        const status = await check()
+        if (request === version) accept(status)
+      } catch {
+        if (request !== version) return
+        if (isActiveSubscription(lastStatus, now())) update('active', lastStatus)
+        else update('unavailable', null)
+      }
+    },
+    dispose() { version++ },
+  }
+}
+
+export function onStoreForeground(callback) {
+  const visible = () => { if (document.visibilityState === 'visible') callback() }
+  document.addEventListener('visibilitychange', visible)
+  window.addEventListener('tally:foreground', callback)
+  window.addEventListener('online', callback)
+  return () => {
+    document.removeEventListener('visibilitychange', visible)
+    window.removeEventListener('tally:foreground', callback)
+    window.removeEventListener('online', callback)
+  }
 }
 
 export async function manageSubscription() {

@@ -391,8 +391,10 @@
 .ink-end-body {
   --ink-scene-inset: 14px;
 }
-.ink-end-spot,
-.ink-end-body > .ink-end-big {
+.ink-end-body > .ink-end-say,
+.ink-end-body > .ink-end-big,
+.ink-end-body > .ink-end-day,
+.ink-end-body > .ink-end-weeks {
   padding-inline-start: var(--ink-scene-inset);
 }
 .ink-end-spot {

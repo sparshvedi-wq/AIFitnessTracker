@@ -63,6 +63,10 @@ export function convertStateUnits(state, to) {
       ...session,
       unit: to,
       exercises: exercises(session.exercises, source),
+      // The plan Undo can return to holds weights too.
+      ...(Array.isArray(session.beforeLog?.exercises)
+        ? { beforeLog: { ...session.beforeLog, exercises: exercises(session.beforeLog.exercises, source) } }
+        : {}),
       ...(session.equipmentProfile ? { equipmentProfile: equipment(session.equipmentProfile, source) } : {}),
       ...(session.priorAttempts ? { priorAttempts: exercises(session.priorAttempts, source) } : {}),
       ...(second ? { baseline: { ...session.baseline, second: { ...second, weight: weight(second.weight, source) } } } : {}),

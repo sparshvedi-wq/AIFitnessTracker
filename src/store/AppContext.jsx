@@ -6,9 +6,8 @@ import { todayKey } from '../lib/date.js'
 import { makeSampleWeights, makeSampleWorkouts } from '../lib/sample.js'
 import { AppContext } from './context.js'
 import { resetForTesting } from '../lib/testing.js'
-import { convertStateUnits } from '../lib/units.js'
 import { saveTrainingEvent } from '../lib/training-events.js'
-import { rebuildRecords } from '../lib/workout-history.js'
+import { rebuildRecords, switchUnits } from '../lib/workout-history.js'
 import { deletePreviews, keptPreviewIds, openPreviews, savePreviews } from '../lib/photo-store.js'
 import { withLearningEvent } from '../lib/engine/learning.js'
 import { validPersonalRecord } from '../lib/personal-records.js'
@@ -32,7 +31,7 @@ function reducer(state, action) {
     }
 
     case 'UPDATE_SETTINGS': {
-      state = convertStateUnits(state, action.patch.weightUnit)
+      state = switchUnits(state, action.patch.weightUnit)
       return { ...state, settings: { ...state.settings, ...action.patch } }
     }
 

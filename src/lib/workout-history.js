@@ -1,4 +1,4 @@
-import { convertWeight } from './units.js'
+import { convertStateUnits, convertWeight } from './units.js'
 import { bestsIndex, findRecords, isAssisted, totals } from './workout.js'
 import { metaOf } from './catalog/index.js'
 import { MIN_REST } from './engine/config.js'
@@ -91,6 +91,15 @@ export function correctWorkout(workout, { date, note, exercises }, today) {
     totals: totals(cleaned),
     editedAt: Date.now(),
   }
+}
+
+/**
+ * Switches weight units. Records are found again from the converted sets, so
+ * their labels match the numbers instead of drifting a little on each switch.
+ */
+export function switchUnits(state, to) {
+  const next = convertStateUnits(state, to)
+  return next === state ? state : { ...next, workouts: rebuildRecords(next.workouts) }
 }
 
 export function rebuildRecords(workouts, previous = []) {

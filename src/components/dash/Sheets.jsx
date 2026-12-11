@@ -6,6 +6,7 @@ import { Segmented } from '../Ink.jsx'
 import { EXERCISES } from '../../lib/exercises.js'
 import { fmtNum, isAssisted } from '../../lib/workout.js'
 import { shortLabel } from '../../lib/date.js'
+import { bodyWeightLimits, readBodyWeight } from '../../lib/starting-profile.js'
 
 export function LadderSheet({ onClose, onChange, name, target, unit, ladder }) {
   const { done, ahead } = ladder
@@ -116,8 +117,14 @@ export function NameSheet({ onClose, name, onSave }) {
 export function WeightSheet({ onClose, unit, today, last, onSave }) {
   const [v, setV] = useState('')
   const [date, setDate] = useState(today)
-  const n = Number(v)
-  const valid = n > 0 && n < 2000 && date && date <= today
+  const [left, setLeft] = useState(false)
+  // A text field keeps a decimal comma ("70,5"); a number field drops it.
+  const n = readBodyWeight(v, unit)
+  const limits = bodyWeightLimits(unit)
+  const typed = Number(v.trim().replace(',', '.'))
+  // Say what fits once more typing can't fix it, or the field is left.
+  const showLimits = v.trim() !== '' && n == null && (left || !Number.isFinite(typed) || typed > limits.max)
+  const valid = n != null && date && date <= today
   return (
     <SheetForm
       onClose={onClose}
@@ -128,16 +135,25 @@ export function WeightSheet({ onClose, unit, today, last, onSave }) {
       <div className="mt-2 flex items-baseline justify-center gap-2 rounded-tuck bg-surface2 py-6">
         <input
           autoFocus
-          type="number"
+          type="text"
           inputMode="decimal"
+          autoComplete="off"
           value={v}
           onChange={(e) => setV(e.target.value)}
-          placeholder={last ? String(last) : '0'}
+          onBlur={() => setLeft(true)}
+          placeholder={last ? fmtNum(last) : '0'}
           className="num w-40 bg-transparent text-center text-[56px] text-ink placeholder:text-faint focus:outline-none"
           aria-label={`Weight in ${unit}`}
+          aria-invalid={showLimits || undefined}
+          aria-describedby={showLimits ? 'weight-limits' : undefined}
         />
         <span className="text-[16px] text-muted">{unit}</span>
       </div>
+      {showLimits && (
+        <p id="weight-limits" role="status" className="mt-2 text-center text-[14px] text-muted">
+          Enter a weight from {limits.min}–{fmtNum(limits.max)} {unit}.
+        </p>
+      )}
       <label className="field-label mt-4" htmlFor="weight-date">
         Date
       </label>

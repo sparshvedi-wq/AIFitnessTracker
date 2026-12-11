@@ -1,7 +1,8 @@
 // Reconcile independent edits against the exact state this tab last saw.
 // A workout is one transaction: a stale tab cannot reopen or overwrite a
 // session another tab has finished. Keep both versions on an actual conflict.
-import { convertStateUnits } from './units.js'
+// The same unit switch as the app's own, so both sides agree on record labels.
+import { switchUnits } from './workout-history.js'
 
 const same = (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b)
 const object = (x) => x != null && typeof x === 'object' && !Array.isArray(x)
@@ -13,7 +14,7 @@ export function mergeBrowserEdits(base, local, remote, { keepLocal = false } = {
     local.settings.weightUnit !== base.settings.weightUnit
       ? local.settings.weightUnit
       : remote.settings.weightUnit
-  const align = (state) => (state.settings.weightUnit === unit ? state : convertStateUnits(state, unit))
+  const align = (state) => (state.settings.weightUnit === unit ? state : switchUnits(state, unit))
   function merge(before, ours, theirs, path) {
     if (same(before, ours)) return theirs
     if (same(before, theirs) || same(ours, theirs)) return ours

@@ -157,6 +157,8 @@ export function previewReplan(state, session, change, { now = Date.now(), today,
     placeName: place.name,
     movement: change.location ? ctx.movement : session.movement,
     ...(minutes ? { shortenedToMinutes: minutes } : {}),
+    // Undo of the last set must not bring back a plan from before this change.
+    beforeLog: null,
   }
   if (logged) {
     const ex = lastSet ? exercises.findIndex((e) => e.sets.includes(lastSet)) : -1

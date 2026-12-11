@@ -465,7 +465,11 @@ export function completeSet(session, now = Date.now(), patch = {}) {
   if (!c) return session
   const ex = session.exercises[c.ex]
   // When the set was logged: places it in time for recovery and learns pace.
-  let next = { ...patchSet(session, c, { doneAt: now, activeMs: elapsedMs(session, now), location: session.location ?? null, ...patch, status: 'done' }), lastLogged: { ...c } }
+  let next = {
+    ...patchSet(session, c, { doneAt: now, activeMs: elapsedMs(session, now), location: session.location ?? null, ...patch, status: 'done' }),
+    lastLogged: { ...c },
+    beforeLog: planBeforeLog(session, c),
+  }
   // Carry a changed weight into the sets still to come, unless you've
   // already set those yourself.
   const weight = next.exercises[c.ex].sets[c.set].weight
@@ -504,11 +508,65 @@ export function skipRest(session, now = Date.now()) {
   return enterWork(session, now)
 }
 
+// The plan as it stood before a set was logged, so Undo can put back what
+// logging it changed by itself: weights carried to later sets, and re-plans
+// from its "how did that feel?" answers, here and in related exercises.
+function planBeforeLog(session, c) {
+  return {
+    ex: c.ex,
+    set: c.set,
+    exercises: session.exercises.map((e) => ({
+      exId: e.exId,
+      sets: e.sets,
+      adjusted: e.adjusted,
+      offer: e.offer,
+      userLoad: e.userLoad,
+      attemptCount: Array.isArray(e.attempts) ? e.attempts.length : 0,
+    })),
+  }
+}
+
+// An answer about a set belongs to that log; taking the log back takes it back too.
+function unlogged(set) {
+  const next = { ...set, status: 'todo' }
+  for (const key of ['feel', 'reserve', 'feelSkipped', 'reserveSkipped']) delete next[key]
+  return next
+}
+
+function exercisesBeforeLog(session, c) {
+  const before = session.beforeLog
+  const usable = before?.ex === c.ex && before?.set === c.set && Array.isArray(before.exercises)
+  return session.exercises.map((e, i) => {
+    const was = usable ? before.exercises[i] : null
+    // Only an exercise nobody has reshaped since (no skip, swap, added set or
+    // "too heavy") goes back to its earlier plan.
+    const untouched =
+      was &&
+      was.exId === e.exId &&
+      was.sets?.length === e.sets.length &&
+      was.attemptCount === (Array.isArray(e.attempts) ? e.attempts.length : 0) &&
+      e.sets.every((s, j) => (i === c.ex && j === c.set) || (s.status === was.sets[j].status && s.kind === was.sets[j].kind))
+    if (!untouched) return i === c.ex ? { ...e, sets: e.sets.map((s, j) => (j === c.set ? unlogged(s) : s)) } : e
+    // Numbers the person typed since stay theirs.
+    const typedSince = e.sets.some((s, j) => s.manual && !was.sets[j].manual)
+    const sets = e.sets.map((s, j) => {
+      if (i === c.ex && j === c.set) return unlogged(was.sets[j])
+      return s.status === 'todo' && !s.manual ? was.sets[j] : s
+    })
+    const restored = { ...e, sets }
+    for (const key of ['adjusted', 'offer', ...(typedSince ? [] : ['userLoad'])]) {
+      if (was[key] === undefined) delete restored[key]
+      else restored[key] = was[key]
+    }
+    return restored
+  })
+}
+
 export function undoLastSet(session, now = Date.now()) {
   const c = session.lastLogged
   if (!c || session.exercises[c.ex]?.sets[c.set]?.status !== 'done') return session
-  const next = patchSet(session, c, { status: 'todo' })
-  return enterWork({ ...resume(next, now), cursor: c, lastLogged: null }, now)
+  const next = { ...session, exercises: exercisesBeforeLog(session, c) }
+  return enterWork({ ...resume(next, now), cursor: { ex: c.ex, set: c.set }, lastLogged: null, beforeLog: null }, now)
 }
 
 export function adjustTimer(session, deltaSec, now = Date.now()) {

@@ -1,8 +1,7 @@
-// Shared pieces of the Ink look: the logo, section headings, charts and the
-// big number stepper.
+// Shared pieces of the Ink look: the logo, section headings, charts and
+// small controls.
 
 import { useEffect, useRef, useState } from 'react'
-import Icon from './Icon.jsx'
 
 // The hand-drawn tally mark: four strokes and an accent slash.
 export function TallyLogo({ width = 30, className = '' }) {
@@ -115,55 +114,6 @@ export function LineChart({
   return (
     <div ref={ref} style={{ height }}>
       {svg}
-    </div>
-  )
-}
-
-// Big number with −/+ under it. Tap the number to type one.
-export function BigStepper({
-  label,
-  value,
-  onChange,
-  step = 1,
-  min = 0,
-  decimals = false,
-  size = 'text-[76px]',
-  // Optional custom stepping, e.g. to the next dumbbell someone owns.
-  stepTo,
-}) {
-  const set = (v) => onChange(Math.max(min, decimals ? Math.round(v * 10) / 10 : Math.round(v)))
-  const move = (direction) =>
-    stepTo ? onChange(stepTo(value, direction)) : set((value || 0) + direction * step)
-  return (
-    <div className="flex min-w-0 flex-1 flex-col items-center py-5">
-      <input
-        type="number"
-        inputMode={decimals ? 'decimal' : 'numeric'}
-        value={value ?? ''}
-        placeholder="0"
-        onChange={(e) => onChange(e.target.value === '' ? 0 : Math.max(min, Number(e.target.value) || 0))}
-        onFocus={(e) => e.target.select()}
-        aria-label={label}
-        className={`num w-full min-w-0 bg-transparent text-center ${size} leading-[1.05] tracking-[-0.005em] text-ink placeholder:text-faint focus:outline-none`}
-      />
-      <span className="mt-1 text-[13px] text-muted">{label}</span>
-      <div className="mt-3.5 flex gap-2.5">
-        <button
-          onClick={() => move(-1)}
-          disabled={(value || 0) <= min}
-          className="dot h-12 w-12 border-[1.5px] border-outline text-ink disabled:opacity-40"
-          aria-label={`Less ${label}`}
-        >
-          <Icon name="minus" size={16} strokeWidth={2.2} />
-        </button>
-        <button
-          onClick={() => move(1)}
-          className="dot h-12 w-12 border-[1.5px] border-outline text-ink"
-          aria-label={`More ${label}`}
-        >
-          <Icon name="plus" size={16} strokeWidth={2.2} />
-        </button>
-      </div>
     </div>
   )
 }

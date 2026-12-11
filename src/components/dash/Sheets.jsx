@@ -7,6 +7,7 @@ import { EXERCISES } from '../../lib/exercises.js'
 import { fmtNum, isAssisted } from '../../lib/workout.js'
 import { shortLabel } from '../../lib/date.js'
 import { bodyWeightLimits, readBodyWeight } from '../../lib/starting-profile.js'
+import { readDecimal } from '../../lib/decimal.js'
 
 export function LadderSheet({ onClose, onChange, name, target, unit, ladder }) {
   const { done, ahead } = ladder
@@ -175,7 +176,7 @@ export function LiftSheet({ onClose, goal, unit, onSave }) {
     goal.target || isAssisted(goal.exId) ? String(Math.round(goal.target * 10) / 10) : '',
   )
   const assistance = isAssisted(exId)
-  const value = Number(target)
+  const value = readDecimal(target)
   const lifts = EXERCISES.filter((e) => e.weighted && e.type !== 'time')
   return (
     <SheetForm
@@ -191,8 +192,9 @@ export function LiftSheet({ onClose, goal, unit, onSave }) {
       </label>
       <input
         id="lift-target"
-        type="number"
+        type="text"
         inputMode="decimal"
+        autoComplete="off"
         value={target}
         onChange={(e) => setTarget(e.target.value)}
         className="input num text-[20px]"

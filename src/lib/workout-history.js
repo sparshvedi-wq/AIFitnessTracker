@@ -10,6 +10,7 @@ const restFor = (exId) => {
 }
 import { correctedOutcome } from './engine/ledger.js'
 import { SET_LIMITS } from './set-entry.js'
+import { readDecimal } from './decimal.js'
 
 // A daily recommendation is ephemeral. Repeat the actual logged session instead.
 export function routineFromWorkout(workout, unit = workout.unit) {
@@ -58,7 +59,7 @@ export function correctWorkout(workout, { date, note, exercises }, today) {
     sets: e.sets.map((s) => {
       const reps = Number(s.reps),
         sec = Number(s.sec),
-        weight = s.weight == null || String(s.weight).trim() === '' ? NaN : Number(s.weight)
+        weight = s.weight == null || String(s.weight).trim() === '' ? NaN : readDecimal(s.weight)
       if (
         e.type === 'time'
           ? !Number.isFinite(sec) || sec <= 0 || sec > SET_LIMITS.sec

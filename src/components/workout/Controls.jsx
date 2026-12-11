@@ -1,44 +1,7 @@
 // Small shared pieces for the workout screens.
+// (Typed set numbers live in SetControls.jsx, which keeps a decimal comma.)
 
-import Icon from '../Icon.jsx'
 export { Toggle } from '../Ink.jsx'
-
-// Big −/+ control for reps, weight and seconds. Tap to step, or type a
-// number directly.
-export function Stepper({ label, value, onChange, step = 1, min = 0, decimals = false, placeholder = '0' }) {
-  const set = (v) => onChange(Math.max(min, decimals ? Math.round(v * 10) / 10 : Math.round(v)))
-  return (
-    <div className="min-w-0 flex-1">
-      <p className="eyebrow mb-1.5 text-center">{label}</p>
-      <div className="flex items-center gap-1.5 rounded-full bg-surface2 p-1.5">
-        <button
-          onClick={() => set((value || 0) - step)}
-          disabled={(value || 0) <= min}
-          className="btn-secondary h-11 w-11 shrink-0 border-0 bg-raised p-0"
-          aria-label={`Less ${label.split(' ')[0].toLowerCase()}`}
-        >
-          <Icon name="minus" size={18} strokeWidth={2.5} />
-        </button>
-        <input
-          type="number"
-          inputMode={decimals ? 'decimal' : 'numeric'}
-          value={value ?? ''}
-          placeholder={placeholder}
-          onChange={(e) => onChange(e.target.value === '' ? 0 : Math.max(min, Number(e.target.value) || 0))}
-          className="num min-w-0 flex-1 bg-transparent text-center text-[34px] text-ink placeholder:text-muted/60 focus:outline-none"
-          aria-label={label}
-        />
-        <button
-          onClick={() => set((value || 0) + step)}
-          className="btn-secondary h-11 w-11 shrink-0 border-0 bg-raised p-0"
-          aria-label={`More ${label.split(' ')[0].toLowerCase()}`}
-        >
-          <Icon name="plus" size={18} strokeWidth={2.5} />
-        </button>
-      </div>
-    </div>
-  )
-}
 
 // Circular countdown. `progress` runs from 1 (full) to 0 (empty).
 export function TimerRing({ progress, size = 220, stroke = 12, color = 'rgb(var(--accent))', children }) {

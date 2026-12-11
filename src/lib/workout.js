@@ -644,10 +644,16 @@ export function addSet(session, exIndex = session.cursor?.ex) {
 
 export function removeExercise(session, exIndex) {
   const exercises = session.exercises.filter((_, i) => i !== exIndex)
-  let cursor = session.cursor
-  if (cursor && cursor.ex === exIndex) cursor = null
-  else if (cursor && cursor.ex > exIndex) cursor = { ...cursor, ex: cursor.ex - 1 }
-  let next = { ...session, exercises, cursor }
+  // Positions after the removed exercise move up one; one inside it is gone.
+  const shift = (c) => (!c || c.ex === exIndex ? null : c.ex > exIndex ? { ...c, ex: c.ex - 1 } : c)
+  const cursor = shift(session.cursor)
+  // Undo still points at the set it was about (and its saved plan lines up).
+  const lastLogged = shift(session.lastLogged)
+  const beforeLog =
+    lastLogged && Array.isArray(session.beforeLog?.exercises)
+      ? { ...session.beforeLog, ex: lastLogged.ex, exercises: session.beforeLog.exercises.filter((_, i) => i !== exIndex) }
+      : null
+  let next = { ...session, exercises, cursor, lastLogged, beforeLog }
   if (!cursor) {
     const to = nextStep(next, null)
     next = to ? enterWork({ ...next, cursor: to }, Date.now()) : finish(next)
@@ -673,7 +679,8 @@ export function appendExercise(session, exercise) {
 export function jumpTo(session, c, now = Date.now()) {
   const target = session.exercises[c.ex]?.sets[c.set]
   if (!target || target.status !== 'todo') return session
-  let next = session.phase === 'done' ? resume(session, now) : session
+  // Finished or between exercises, the clock was stopped; going back to a set restarts it.
+  const next = ['done', 'between'].includes(session.phase) ? resume(session, now) : session
   return enterWork({ ...next, cursor: c }, now)
 }
 

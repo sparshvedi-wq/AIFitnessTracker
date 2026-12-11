@@ -247,9 +247,21 @@ export function replaceCurrentExercise(session, def, state, now = Date.now()) {
   const index = session.cursor.ex
   if (completed.length) exercises.splice(index, 1, { ...cur.ex, sets: completed }, replacement)
   else exercises.splice(index, 1, replacement)
+  // Keeping the done sets adds an exercise: Undo follows its set to where it is now.
+  const logged = session.lastLogged
+  const lastLogged =
+    !logged || !completed.length || logged.ex < index
+      ? logged
+      : logged.ex > index
+        ? { ...logged, ex: logged.ex + 1 }
+        : completed.indexOf(cur.ex.sets[logged.set]) >= 0
+          ? { ex: index, set: completed.indexOf(cur.ex.sets[logged.set]) }
+          : null
   const next = {
     ...session,
     exercises,
+    lastLogged,
+    ...(completed.length ? { beforeLog: null } : {}),
     cursor: { ex: index + (completed.length ? 1 : 0), set: 0 },
     phaseEndsAt: null,
     phaseLeft: null,

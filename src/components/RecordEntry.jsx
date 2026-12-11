@@ -4,6 +4,7 @@ import { EXERCISES, findExercise } from '../lib/exercises.js'
 import { validPersonalRecord } from '../lib/personal-records.js'
 import { isAssisted } from '../lib/workout.js'
 import { uid } from '../lib/id.js'
+import { readDecimal } from '../lib/decimal.js'
 import Modal from './Modal.jsx'
 import Icon from './Icon.jsx'
 import { metaOf } from '../lib/catalog/index.js'
@@ -43,7 +44,8 @@ export default function RecordEntry({ onClose }) {
     exId: r.exId,
     date,
     unit,
-    weight: Number(r.weight),
+    // A text field, so a decimal comma ("62,5") reaches here intact.
+    weight: r.weight === '' ? 0 : readDecimal(r.weight),
     reps: Number(r.reps),
     sec: Number(r.sec),
   }))
@@ -116,11 +118,9 @@ export default function RecordEntry({ onClose }) {
                           {metaOf(row.exId)?.load === 'hand' ? '/hand' : ''})
                         </span>
                         <input
-                          type="number"
+                          type="text"
                           inputMode="decimal"
-                          min="0"
-                          max="10000"
-                          step="any"
+                          autoComplete="off"
                           placeholder="—"
                           value={row.weight}
                           onChange={(e) => update(row.id, { weight: e.target.value })}

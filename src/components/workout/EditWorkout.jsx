@@ -123,10 +123,11 @@ export default function EditWorkout({ workout, onClose, onSaved }) {
                     <input
                       aria-label={`${e.name} set ${j + 1} weight`}
                       className="input mt-1 !bg-bg"
-                      type="number"
+                      type="text"
                       inputMode="decimal"
-                      min={0}
-                      value={s.weight ?? ''}
+                      autoComplete="off"
+                      // Saved weights show rounded; an untouched one is kept exactly.
+                      value={typeof s.weight === 'number' ? String(Math.round(s.weight * 100) / 100) : (s.weight ?? '')}
                       onChange={(ev) => patch(i, j, 'weight', ev.target.value)}
                     />
                   </label>

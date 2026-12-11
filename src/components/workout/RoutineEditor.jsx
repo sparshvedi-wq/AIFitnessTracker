@@ -12,6 +12,7 @@ import ConfirmDialog from '../ConfirmDialog.jsx'
 import ExercisePicker from './ExercisePicker.jsx'
 import { MuscleTag } from './Controls.jsx'
 import { DUMBBELL_MOVES } from '../../lib/preferences.js'
+import { readDecimal } from '../../lib/decimal.js'
 
 const blank = () => ({ id: uid(), name: '', circuit: false, items: [] })
 
@@ -274,21 +275,28 @@ function RoutineDraft({ open, routine, onClose }) {
 }
 
 function MiniField({ label, value, onChange, placeholder, decimals = false }) {
+  // What's being typed stays as typed ("", "62,"), so a field can be cleared
+  // and retyped without the saved value's minimum jumping in; leaving the
+  // field shows the saved value again.
+  const [typing, setTyping] = useState(null)
   return (
     <label className="block min-w-0">
       <span className="mb-1 block text-center text-[12px] font-medium text-muted">{label}</span>
       <input
-        type="number"
+        type="text"
         inputMode={decimals ? 'decimal' : 'numeric'}
-        step={decimals ? 'any' : '1'}
-        min="0"
-        value={value}
+        autoComplete="off"
+        value={typing ?? value ?? ''}
         placeholder={placeholder}
         onFocus={(e) => e.target.select()}
+        onBlur={() => setTyping(null)}
         onChange={(e) => {
-          const parsed = Number(e.target.value)
-          const n = Number.isFinite(parsed) ? Math.max(0, parsed) : 0
-          onChange(decimals ? n : Math.round(n))
+          const text = e.target.value
+          if (!(decimals ? /^\d*[.,]?\d*$/ : /^\d*$/).test(text)) return
+          setTyping(text)
+          if (text === '') return onChange(0)
+          const n = readDecimal(text)
+          if (Number.isFinite(n)) onChange(decimals ? n : Math.round(n))
         }}
         className="input px-2 py-2 text-center tabular-nums"
       />

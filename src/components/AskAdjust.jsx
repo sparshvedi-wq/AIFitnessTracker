@@ -232,7 +232,9 @@ export default function AskAdjust({ nav, plan }) {
                   >
                     {option.args.exId
                       ? findExercise(option.args.exId, state.customExercises)?.name
-                      : placesOf(profileOf(state)).find((p) => p.id === option.args.location)?.name}
+                      : option.args.location
+                        ? placesOf(profileOf(state)).find((p) => p.id === option.args.location)?.name
+                        : option.args.label && option.args.label[0].toUpperCase() + option.args.label.slice(1)}
                   </button>
                 ))}
               </div>

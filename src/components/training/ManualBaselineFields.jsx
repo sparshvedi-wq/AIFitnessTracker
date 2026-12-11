@@ -3,6 +3,7 @@ import ProfileNotes from './ProfileNotes.jsx'
 import { Field, Choice } from './Fields.jsx'
 import { BASELINE_FOCUS, MUSCLE_ESTIMATES, readManualBaseline } from '../../lib/starting-profile.js'
 import { convertWeight } from '../../lib/units.js'
+import { readDecimal } from '../../lib/decimal.js'
 
 export default function ManualBaselineFields({ value, onChange }) {
   const [touched, setTouched] = useState({})
@@ -12,8 +13,8 @@ export default function ManualBaselineFields({ value, onChange }) {
     if (unit === value.heightUnit) return
     const cm =
       value.heightUnit === 'ft'
-        ? (Number(value.feet) * 12 + Number(value.inches || 0)) * 2.54
-        : Number(value.height)
+        ? (readDecimal(value.feet) * 12 + readDecimal(value.inches || 0)) * 2.54
+        : readDecimal(value.height)
     const tenths = Math.round((cm / 2.54) * 10)
     set({
       heightUnit: unit,
@@ -42,8 +43,9 @@ export default function ManualBaselineFields({ value, onChange }) {
             <input
               className="input"
               aria-label="Height in feet"
-              type="number"
-              inputMode="decimal"
+              type="text"
+              inputMode="numeric"
+              autoComplete="off"
               placeholder="Feet"
               value={value.feet || ''}
               onBlur={() => setTouched((t) => ({ ...t, height: true }))}
@@ -52,8 +54,9 @@ export default function ManualBaselineFields({ value, onChange }) {
             <input
               className="input"
               aria-label="Height in inches"
-              type="number"
+              type="text"
               inputMode="decimal"
+              autoComplete="off"
               placeholder="Inches"
               value={value.inches || ''}
               onBlur={() => setTouched((t) => ({ ...t, height: true }))}
@@ -64,8 +67,9 @@ export default function ManualBaselineFields({ value, onChange }) {
           <input
             className="input"
             aria-label="Height in cm"
-            type="number"
+            type="text"
             inputMode="decimal"
+            autoComplete="off"
             placeholder="Height in cm"
             value={value.height || ''}
             onBlur={() => setTouched((t) => ({ ...t, height: true }))}
@@ -89,9 +93,9 @@ export default function ManualBaselineFields({ value, onChange }) {
                 set({
                   weightUnit: unit,
                   weight:
-                    Number(value.weight) > 0
+                    readDecimal(value.weight) > 0
                       ? String(
-                          Math.round(convertWeight(Number(value.weight), value.weightUnit, unit) * 10) / 10,
+                          Math.round(convertWeight(readDecimal(value.weight), value.weightUnit, unit) * 10) / 10,
                         )
                       : '',
                 })
@@ -102,8 +106,9 @@ export default function ManualBaselineFields({ value, onChange }) {
         <input
           className="input"
           aria-label={`Current weight in ${value.weightUnit}`}
-          type="number"
+          type="text"
           inputMode="decimal"
+          autoComplete="off"
           placeholder={`Weight in ${value.weightUnit}`}
           value={value.weight || ''}
           onBlur={() => setTouched((t) => ({ ...t, weight: true }))}

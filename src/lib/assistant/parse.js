@@ -33,6 +33,8 @@ export function normalizeText(text) {
     .replace(/[’']/g, '')
     .replace(/(\d),(?=\d)/g, '$1.')
     .replace(/[^a-z0-9\s.-]/g, ' ')
+    // "45mins", "1.5hrs": a number typed against its unit.
+    .replace(/(\d)(mins?|minutes?|minuets|mintues|hrs?|hours?)(?![a-z])/g, '$1 $2')
     .replace(/(^|[^\d])\.|\.(?!\d)/g, '$1 ')
     .replace(/\s+/g, ' ')
     .trim()
@@ -97,13 +99,21 @@ export function parseRange(text, today) {
   if (/ yesterday /.test(t)) return { from: addDays(today, -1), to: addDays(today, -1), label: 'yesterday' }
   if (/ today /.test(t) && !/ minutes? today | today i /.test(t)) return { from: today, to: today, label: 'today' }
   m = t.match(/ since (\d{4}-\d{2}-\d{2}) /)
-  if (m) return { from: m[1], to: today, label: `since ${m[1]}` }
+  // A date that doesn't exist (2026-02-30) is not quietly moved to another.
+  if (m) return toKey(fromKey(m[1])) === m[1] ? { from: m[1], to: today, label: `since ${m[1]}` } : { invalid: true, label: m[1] }
   const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december']
   m = t.match(/ (?:since|in) ([a-z]+)(?: (\d{1,2}))? /)
   if (m && MONTHS.some((name) => name.startsWith(m[1]) && m[1].length >= 3)) {
     const month = MONTHS.findIndex((name) => name.startsWith(m[1]))
-    const year = Number(today.slice(0, 4)) - (month > Number(today.slice(5, 7)) - 1 ? 1 : 0)
-    const from = toKey(new Date(year, month, m[2] ? Number(m[2]) : 1))
+    const day = m[2] ? Number(m[2]) : 1
+    const daysIn = (y) => new Date(y, month + 1, 0).getDate()
+    // The most recent such date: "since December 20" on December 10 is last year's.
+    let year = Number(today.slice(0, 4))
+    if (toKey(new Date(year, month, Math.min(day, daysIn(year)))) > today) year--
+    // February 30 and the like don't exist.
+    if (day < 1 || day > daysIn(year))
+      return { invalid: true, label: `${MONTHS[month][0].toUpperCase()}${MONTHS[month].slice(1)} ${day}` }
+    const from = toKey(new Date(year, month, day))
     const to = t.includes(' in ') && !m[2] ? toKey(new Date(year, month + 1, 0)) : today
     return { from, to: to > today ? today : to, label: `${t.includes(' in ') ? 'in' : 'since'} ${MONTHS[month]}` }
   }
@@ -325,6 +335,13 @@ export function parseRequest(text, context) {
   }
 
   const range = parseRange(t, context.today)
+  if (range?.invalid) {
+    const days = (n, label) => ({ type: 'history.show', args: { from: addDays(context.today, -(n - 1)), to: context.today, label, filter: 'all' } })
+    return {
+      ...out,
+      clarify: { question: `${range.label} isn’t a date. Which dates?`, options: [days(7, 'past 7 days'), days(30, 'past 30 days'), days(90, 'past 90 days')] },
+    }
+  }
   const wantsHistory = has(t, KEYWORDS.show) || (range && /(workout|session|trained|training|did i|history)/.test(t))
   if (wantsHistory && !out.intents.some((i) => ['exercise.progress', 'plan.explain'].includes(i.type))) {
     const filter = /\bwarm ?ups?\b/.test(t)

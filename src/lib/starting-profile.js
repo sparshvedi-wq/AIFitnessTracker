@@ -1,4 +1,5 @@
 import { convertWeight } from './units.js'
+import { readDecimal } from './decimal.js'
 
 export const MUSCLE_ESTIMATES = ['Not sure', 'Little muscle', 'Some muscle', 'Well developed']
 // Body weights Tally accepts, in setup and in the weight log.
@@ -14,9 +15,8 @@ export function bodyWeightLimits(unit) {
 
 /** A typed body weight, "70.5" or "70,5", inside the limits; otherwise null. */
 export function readBodyWeight(text, unit) {
-  const raw = String(text ?? '').trim()
-  if (!/^\d+(?:[.,]\d+)?$/.test(raw)) return null
-  const value = Number(raw.replace(',', '.'))
+  const value = readDecimal(String(text ?? ''))
+  if (!Number.isFinite(value)) return null
   const kg = convertWeight(value, unit, 'kg')
   return kg >= BODY_WEIGHT_KG.min && kg <= BODY_WEIGHT_KG.max ? value : null
 }
@@ -36,11 +36,11 @@ export function initialBaselineMetric(state, profile, date) {
   }
 }
 export function readManualBaseline(entry = {}) {
-  const heightCm =
-    entry.heightUnit === 'ft'
-      ? (Number(entry.feet) * 12 + Number(entry.inches || 0)) * 2.54
-      : Number(entry.height)
-  const weightKg = convertWeight(Number(entry.weight), entry.weightUnit || 'kg', 'kg')
+  // Typed values may use a decimal comma ("70,5").
+  const feet = readDecimal(entry.feet)
+  const inches = readDecimal(entry.inches || 0)
+  const heightCm = entry.heightUnit === 'ft' ? (feet * 12 + inches) * 2.54 : readDecimal(entry.height)
+  const weightKg = convertWeight(readDecimal(entry.weight), entry.weightUnit || 'kg', 'kg')
   const errors = {}
   if (
     !Number.isFinite(heightCm) ||
@@ -48,10 +48,7 @@ export function readManualBaseline(entry = {}) {
     heightCm > 260 ||
     (entry.heightUnit && !['cm', 'ft'].includes(entry.heightUnit)) ||
     (entry.heightUnit === 'ft' &&
-      (!Number.isInteger(Number(entry.feet)) ||
-        !Number.isFinite(Number(entry.inches || 0)) ||
-        Number(entry.inches || 0) < 0 ||
-        Number(entry.inches || 0) >= 12))
+      (!Number.isInteger(feet) || !Number.isFinite(inches) || inches < 0 || inches >= 12))
   )
     errors.height = 'Enter a height from 50–260 cm, or the equivalent in feet and inches.'
   if (
